@@ -59,7 +59,7 @@ onUnmounted(() => { if (timer) clearInterval(timer); });
       <button type="button" class="pl-world" @click="openWorld(data.world && data.world.worldId)">
         <img v-if="data.world && data.world.imageUrl" class="pl-cover" :src="data.world.imageUrl" :alt="data.world.name" @error="(e) => { e.target.style.display = 'none'; }" />
         <div class="pl-winfo">
-          <b class="pl-wname">{{ (data.world && data.world.name) || (data.world && data.world.worldId) || '未知世界' }}</b>
+          <b class="pl-wname" :title="(data.world && data.world.name) || (data.world && data.world.worldId) || '未知世界'">{{ (data.world && data.world.name) || (data.world && data.world.worldId) || '未知世界' }}</b>
           <small class="pl-wsub">
             {{ locLabel(data.location) }} · {{ data.instance && data.instance.capacity ? '容量 ' + data.instance.capacity : '' }}
             <template v-if="data.instance && data.instance.platforms && data.instance.platforms.length"> · 平台 {{ data.instance.platforms.join('/') }}</template>
@@ -75,8 +75,8 @@ onUnmounted(() => { if (timer) clearInterval(timer); });
           <span class="pl-dot" v-bind="trustDot(p.trustLevel)" :title="p.trustLevel || ''"></span>
           <Avatar :image="p.userIcon || p.avatarUrl || ''" :label="(p.displayName || '?').charAt(0).toUpperCase()" shape="circle" size="normal" />
           <div class="pl-info">
-            <b class="pl-name">{{ p.displayName }}</b>
-            <small class="pl-sub">{{ p.statusDescription || statusText(p.status) || p.userId }}</small>
+            <b class="pl-name" :title="p.displayName">{{ p.displayName }}</b>
+            <small class="pl-sub" :title="p.statusDescription || statusText(p.status) || p.userId">{{ p.statusDescription || statusText(p.status) || p.userId }}</small>
           </div>
           <span class="pl-platform" :title="platformLabel(p.platform)">
             <i v-if="platformIcon(p.platform)" :class="'pi ' + platformIcon(p.platform)"></i>

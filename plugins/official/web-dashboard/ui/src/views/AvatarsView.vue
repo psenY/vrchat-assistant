@@ -101,7 +101,7 @@ onMounted(load);
         <img v-if="a.imageUrl" class="av-cover" :src="a.imageUrl" :alt="a.name" loading="lazy" />
         <div v-else class="av-cover av-nocover"><i class="pi pi-user-edit"></i></div>
         <div class="ac-body">
-          <b class="ac-name">{{ a.name || a.avatarId || a.id }}</b>
+          <b class="ac-name" :title="a.name || a.avatarId || a.id">{{ a.name || a.avatarId || a.id }}</b>
           <small class="ac-sub">
             <template v-if="a.authorName"><span
               v-if="a.authorId && a.authorId.startsWith('usr_')"

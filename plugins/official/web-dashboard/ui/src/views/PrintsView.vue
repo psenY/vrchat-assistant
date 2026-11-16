@@ -185,7 +185,7 @@ onMounted(load);
         <div v-else class="pr-img pr-noimg"><i class="pi pi-image"></i></div>
         <div class="pr-meta">
           <small class="pr-date mono">{{ date(p.createdAt) }} {{ time(p.createdAt) }}</small>
-          <span v-if="fmtNote(p)" class="pr-note">{{ fmtNote(p) }}</span>
+          <span v-if="fmtNote(p)" class="pr-note" :title="fmtNote(p)">{{ fmtNote(p) }}</span>
         </div>
         </button>
         <button type="button" class="pr-del" :title="'删除' + (tab === 'prints' ? '照片' : '图片')" :aria-label="'删除' + (tab === 'prints' ? '照片' : '图片')" @click="removeMedia(p)">

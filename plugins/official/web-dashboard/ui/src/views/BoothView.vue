@@ -182,7 +182,7 @@ async function openDetail(item) {
           <b class="bh-name" :title="it.name">{{ it.name }}</b>
           <div class="bh-meta">
             <span class="bh-price">{{ fmtPrice(it.price) }}</span>
-            <span v-if="it.shopName" class="bh-shop">{{ it.shopName }}</span>
+            <span v-if="it.shopName" class="bh-shop" :title="it.shopName">{{ it.shopName }}</span>
           </div>
           <div class="bh-acts">
             <Button size="small" text :icon="isFav(it.id) ? 'pi pi-star-fill' : 'pi pi-star'" :severity="isFav(it.id) ? 'warn' : undefined" :aria-label="(isFav(it.id) ? '取消收藏 ' : '收藏 ') + it.name" @click="toggleFav(it)" />

@@ -119,7 +119,7 @@ onMounted(load);
             <div class="ga-line">
               <img v-if="a.imageUrl" class="ga-gav" :src="a.imageUrl" alt="" loading="lazy" />
               <button v-if="a.groupId" class="ga-group" @click.stop="openGroup(a.groupId)"><i class="pi pi-users"></i> {{ a.groupName || a.groupId }}</button>
-              <b class="ga-title">{{ a.title || '（无标题）' }}</b>
+              <b class="ga-title" :title="a.title || '（无标题）'">{{ a.title || '（无标题）' }}</b>
               <span v-if="isNew(a)" class="ga-new">新</span>
             </div>
             <small class="ga-time mono" :title="dateTime(a.createdAt)">{{ time(a.createdAt) }} {{ date(a.createdAt) }}</small>

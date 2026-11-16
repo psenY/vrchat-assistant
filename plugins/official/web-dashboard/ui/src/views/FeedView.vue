@@ -437,7 +437,7 @@ onUnmounted(() => {
         <div class="c-type"><Tag :value="TYPE_LABELS[typeOf(x)]" :severity="TYPE_SEVERITIES[typeOf(x)]" rounded><i class="pi ctype-ico" :class="TYPE_ICONS[typeOf(x)] || 'pi-circle'"></i></Tag></div>
         <div class="c-player" v-clickable.stop="(e) => (playerOpen(x))" >
           <Avatar :image="playerAvatarOf(x)" shape="circle" size="small" :label="avatarLabel(playerAvatarOf(x), playerNameOf(x))" />
-          <span class="pl-name" :style="{ color: trustColor(x.trustLevel) }">{{ playerNameOf(x) }}</span>
+          <span class="pl-name" :style="{ color: trustColor(x.trustLevel) }" :title="playerNameOf(x)">{{ playerNameOf(x) }}</span>
           <i v-if="isFav(x)" class="pi pi-star-fill pl-star" title="收藏好友"></i>
           <i v-if="store.watchlistIds.has(x.userId)" class="pi pi-eye pl-watch" title="关注名单"></i>
         </div>
@@ -477,7 +477,7 @@ onUnmounted(() => {
 
           <!-- 网页端/App 在线切换（friend-active）：显示转网页端在线/转App在线（#181 连带，summary 由后端语义化） -->
           <template v-else-if="typeOf(x) === 'status' && x.type === 'friend-active'">
-            <span class="sdesc"><i class="pi pi-globe" style="font-size:11px;margin-right:4px"></i>{{ x.summary }}</span>
+            <span class="sdesc" :title="x.summary"><i class="pi pi-globe" style="font-size:11px;margin-right:4px"></i>{{ x.summary }}</span>
           </template>
 
           <!-- 状态变动：旧状态灯 → 新状态灯 / [灯] 当前签名 -->
@@ -512,7 +512,7 @@ onUnmounted(() => {
 
           <!-- 简介变更 -->
           <template v-else-if="typeOf(x) === 'bio'">
-            <span class="bio-text">{{ x.bio || '(已清空)' }}</span>
+            <span class="bio-text" :title="x.bio || '(已清空)'" v-clickable="(e) => openUser(x.userId)">{{ x.bio || '(已清空)' }}</span>
           </template>
 
           <!-- 上线 -->

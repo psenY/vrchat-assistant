@@ -81,8 +81,8 @@ onMounted(load);
         <span class="md-dot" v-bind="dot(x.trustLevel)" :title="x.trustLevel || ''"></span>
         <Avatar :image="x.avatarImageUrl || ''" :label="avatarLabel(x.avatarImageUrl, x.displayName)" shape="circle" size="normal" />
         <button class="md-info" @click="openUser(x.userId)">
-          <b class="md-name">{{ x.displayName || x.userId }}</b>
-          <small class="md-sub">{{ x.userId }} · {{ statusLabels[x.status] || x.status || '' }}</small>
+          <b class="md-name" :title="x.displayName || x.userId">{{ x.displayName || x.userId }}</b>
+          <small class="md-sub" :title="x.userId">{{ x.userId }} · {{ statusLabels[x.status] || x.status || '' }}</small>
         </button>
         <Button size="small" severity="danger" text :loading="acting === x.userId + ':' + (tab === 'blocked' ? 'block' : 'mute')" label="解除" @click="remove(x)" />
       </div>

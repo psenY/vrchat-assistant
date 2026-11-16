@@ -110,7 +110,7 @@ onMounted(() => { loadCal(true); load(); });
             <img v-if="e.imageUrl" :src="e.imageUrl" class="ev-icon ev-calimg" alt="" loading="lazy" />
             <div v-else class="ev-icon ev-noicon"><i class="pi pi-calendar"></i></div>
             <div class="ev-info">
-              <b class="ev-name">{{ e.title }}</b>
+              <b class="ev-name" :title="e.title">{{ e.title }}</b>
               <small class="ev-sub">
                 <template v-if="e.startsAt">{{ date(e.startsAt) }} {{ time(e.startsAt) }}</template>
                 <template v-if="e.endsAt"> → {{ time(e.endsAt) }}</template>
@@ -146,7 +146,7 @@ onMounted(() => { loadCal(true); load(); });
           <img v-if="e.icon_url" :src="e.icon_url" class="ev-icon" alt="" loading="lazy" />
           <div v-else class="ev-icon ev-noicon"><i class="pi pi-calendar"></i></div>
           <div class="ev-info">
-            <b class="ev-name">{{ e.name }}</b>
+            <b class="ev-name" :title="e.name">{{ e.name }}</b>
             <small class="ev-sub">
               <template v-if="e.start_bj">{{ e.start_bj }}</template>
               <template v-if="e.category_zh"> · {{ e.category_zh }}</template>

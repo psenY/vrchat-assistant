@@ -111,7 +111,7 @@ onMounted(load);
         <div v-if="(report.topCompanions || []).length" class="cp-list">
           <button v-for="(c, i) in report.topCompanions.slice(0, 10)" :key="c.userId" class="cp-row" @click="openUser(c.userId)">
             <span class="cp-rank">{{ i + 1 }}</span>
-            <span class="cp-name">{{ c.nickname || c.displayName }}</span>
+            <span class="cp-name" :title="c.nickname || c.displayName">{{ c.nickname || c.displayName }}</span>
             <span class="cp-sub">同屏 {{ c.days }} 天 · {{ c.matchCount }} 次</span>
           </button>
         </div>
@@ -124,7 +124,7 @@ onMounted(load);
         <div class="ga-list">
           <button v-for="a in report.groupActivities" :key="a.groupId" class="ga-row" @click="openGroup(a.groupId)">
             <i class="pi pi-users ga-icon"></i>
-            <span class="ga-name">{{ a.groupName || a.groupId }}</span>
+            <span class="ga-name" :title="a.groupName || a.groupId">{{ a.groupName || a.groupId }}</span>
             <span class="ga-sub">{{ a.eventCount || a.count || 0 }} 条 · {{ a.memberCount || 0 }} 成员</span>
           </button>
         </div>
@@ -136,7 +136,7 @@ onMounted(load);
         <div class="ga-list">
           <button v-for="c in report.friendGroupCalendar" :key="c.groupId" class="ga-row" @click="openGroup(c.groupId)">
             <i class="pi pi-users ga-icon"></i>
-            <span class="ga-name">{{ c.groupName || c.groupId }}</span>
+            <span class="ga-name" :title="c.groupName || c.groupId">{{ c.groupName || c.groupId }}</span>
             <span class="ga-sub">{{ c.friendCount || 0 }} 位好友 · {{ c.eventCount || 0 }} 次活动 · {{ c.worldCount || 0 }} 个世界</span>
           </button>
         </div>

@@ -99,7 +99,7 @@ onMounted(load);
           <img v-if="s.imageUrl" :src="s.imageUrl" class="fws-thumb" alt="" loading="lazy" />
           <div v-else class="fws-thumb fws-thumb-empty"></div>
           <div class="fws-info">
-            <b class="fws-name">{{ s.worldName || s.worldId }}</b>
+            <b class="fws-name" :title="s.worldName || s.worldId">{{ s.worldName || s.worldId }}</b>
             <small class="fws-meta">
               {{ s.visitors }} 位好友去过 · {{ s.visits }} 次
               <template v-if="s.friends.length"> · {{ s.friends.join('、') }}</template>
