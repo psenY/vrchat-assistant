@@ -161,7 +161,7 @@ async function openDetail(item) {
         <img v-if="it.imageUrl" :src="it.imageUrl" class="bh-img" alt="" loading="lazy" />
         <div v-else class="bh-img bh-noimg"><i class="pi pi-box"></i></div>
         <div class="bh-info">
-          <b class="bh-name" :title="it.name">{{ it.name }}</b>
+          <b class="bh-name" :title="it.name" v-clickable="(e) => openDetail(it)">{{ it.name }}</b>
           <div class="bh-meta">
             <span class="bh-price">{{ fmtPrice(it.price) }}</span>
           </div>
@@ -179,7 +179,7 @@ async function openDetail(item) {
         <img v-if="it.imageUrl" :src="it.imageUrl" class="bh-img" alt="" loading="lazy" />
         <div v-else class="bh-img bh-noimg"><i class="pi pi-box"></i></div>
         <div class="bh-info">
-          <b class="bh-name" :title="it.name">{{ it.name }}</b>
+          <b class="bh-name" :title="it.name" v-clickable="(e) => openDetail(it)">{{ it.name }}</b>
           <div class="bh-meta">
             <span class="bh-price">{{ fmtPrice(it.price) }}</span>
             <span v-if="it.shopName" class="bh-shop" :title="it.shopName">{{ it.shopName }}</span>
@@ -238,6 +238,7 @@ async function openDetail(item) {
 .bh-noimg { display: flex; align-items: center; justify-content: center; color: var(--text-dim); font-size: 22px; }
 .bh-info { padding: 7px 9px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .bh-name { font-size: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bh-name:hover { color: var(--accent); text-decoration: underline; }
 .bh-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .bh-price { font-size: 12px; font-weight: 700; color: var(--accent); }
 .bh-shop { font-size: 10px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

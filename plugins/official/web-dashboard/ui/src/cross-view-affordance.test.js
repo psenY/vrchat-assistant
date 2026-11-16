@@ -23,10 +23,10 @@ const files = readdirSync(VIEWS)
 
 /** 元素渲染世界名的候选类名（跨视图不一致是历史原因，这里列全） */
 // ws-latest 是「最近」角标（不是世界名），waste 掉；ws-name 是世界卡片标题，才是该查的。
-const NAME_CLASSES = ['fws-name', 'ws-name', 'world-link', 'tc-wlink', 'ac-name', 'ev-glink'];
+const NAME_CLASSES = ['fws-name', 'ws-name', 'world-link', 'tc-wlink', 'ac-name', 'ev-glink', 'bh-name'];
 
 describe('世界名可点性跨视图一致', () => {
-  it('名字元素（世界/模型/群组）在能打开的视图里必须可点', () => {
+  it('名字元素（世界/模型/群组/素材）在能打开的视图里必须可点', () => {
     const bad = [];
     for (const { name, src } of files) {
       // 门槛按类名对应的打开函数分别判断（2026-11-17 修正）：
@@ -37,6 +37,7 @@ describe('世界名可点性跨视图一致', () => {
         'world-link': 'openWorld', 'tc-wlink': 'openWorld',
         'ac-name': 'openAvatar',
         'ev-glink': 'openGroup',
+        'bh-name': 'openDetail',   // BoothView 自己的函数，不是 store 的 open*
       };
       for (const cls of NAME_CLASSES) {
         const re = new RegExp('<[^>]*class="[^"]*\\b' + cls + '\\b[^"]*"[^>]*>', 'g');
@@ -50,7 +51,7 @@ describe('世界名可点性跨视图一致', () => {
         }
       }
     }
-    expect(bad, '这些视图的世界名不可点，与其它视图不一致:\n' + bad.join('\n')).toEqual([]);
+    expect(bad, '这些名字元素不可点，与其它视图不一致:\n' + bad.join('\n')).toEqual([]);
   });
 
   it('可点的名字元素必须有 hover 反馈', () => {
