@@ -101,7 +101,7 @@ onMounted(load);
         <img v-if="a.imageUrl" class="av-cover" :src="a.imageUrl" :alt="a.name" loading="lazy" />
         <div v-else class="av-cover av-nocover"><i class="pi pi-user-edit"></i></div>
         <div class="ac-body">
-          <b class="ac-name" :title="a.name || a.avatarId || a.id">{{ a.name || a.avatarId || a.id }}</b>
+          <b class="ac-name" :title="a.name || a.avatarId || a.id" v-clickable="(e) => (a.id && openAvatar(a.id))">{{ a.name || a.avatarId || a.id }}</b>
           <small class="ac-sub">
             <template v-if="a.authorName"><span
               v-if="a.authorId && a.authorId.startsWith('usr_')"
@@ -147,6 +147,7 @@ onMounted(load);
 .ac-fav:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ac-body { padding: 7px 9px; }
 .ac-name { font-size: 12px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-name:hover { color: var(--accent); text-decoration: underline; }
 .ac-sub { font-size: 10px; color: var(--text-dim); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 

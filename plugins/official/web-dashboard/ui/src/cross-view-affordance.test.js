@@ -6,8 +6,8 @@
  * 但 WorldsView 的 .fws-name 不可点 —— 只有右侧一个小外链按钮能点。
  * 用户在同一套 UI 里学到「点名字看详情」，到这个视图就失效。
  *
- * 判据：凡是渲染「世界名」的视图，如果同文件里已经 import 了 openWorld，
- * 那么名字元素必须挂 v-clickable（或 @click）。
+ * 判据：凡是渲染「世界名 / 模型名 / 群组名」的视图，如果同文件里已经 import 了对应的
+ * 打开函数（openWorld / openAvatar / openGroup），那么名字元素必须挂 v-clickable。
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -23,15 +23,25 @@ const files = readdirSync(VIEWS)
 
 /** 元素渲染世界名的候选类名（跨视图不一致是历史原因，这里列全） */
 // ws-latest 是「最近」角标（不是世界名），waste 掉；ws-name 是世界卡片标题，才是该查的。
-const NAME_CLASSES = ['fws-name', 'world-link', 'tc-wlink', 'ws-name'];
+const NAME_CLASSES = ['fws-name', 'ws-name', 'world-link', 'tc-wlink', 'ac-name', 'ev-glink'];
 
 describe('世界名可点性跨视图一致', () => {
-  it('渲染世界名且已 import openWorld 的视图，名字元素必须可点', () => {
+  it('名字元素（世界/模型/群组）在能打开的视图里必须可点', () => {
     const bad = [];
     for (const { name, src } of files) {
-      if (!/import[^;]*\bopenWorld\b/.test(src)) continue;   // 没引入 openWorld 的视图不适用
+      // 门槛按类名对应的打开函数分别判断（2026-11-17 修正）：
+      // 初版统一要求 import openWorld ⇒ ac-name（需要 openAvatar）/ ev-glink（需要 openGroup）
+      // 被整段跳过，变异测试证明它们根本没被检查。
+      const needs = {
+        'fws-name': 'openWorld', 'ws-name': 'openWorld',
+        'world-link': 'openWorld', 'tc-wlink': 'openWorld',
+        'ac-name': 'openAvatar',
+        'ev-glink': 'openGroup',
+      };
       for (const cls of NAME_CLASSES) {
         const re = new RegExp('<[^>]*class="[^"]*\\b' + cls + '\\b[^"]*"[^>]*>', 'g');
+        const fn = needs[cls];
+        if (!fn || !new RegExp('\\b' + fn + '\\b').test(src)) continue;   // 该视图没用这个打开函数 ⇒ 不适用
         for (const m of src.matchAll(re)) {
           const tag = m[0];
           if (/v-clickable|@click/.test(tag)) continue;

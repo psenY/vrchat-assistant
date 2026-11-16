@@ -115,7 +115,9 @@ export function setView(view) {
   q.set('view', view);
   if (store.feedFilter && store.feedFilter.length) q.set('filter', store.feedFilter.join(','));
   if (store.feedOnlyFav) q.set('fav', '1');
-  history.replaceState(null, '', location.pathname + location.search + '#' + q.toString());
+  // 2026-11-17：浏览器里 history 必然存在；测试/非浏览器宿主里可能没有 ⇒
+  // 用可选链兜底，避免「视图切换」这种核心路径在非浏览器环境抛错（原来被逐步兜底吃掉只留日志噪音）。
+  globalThis.history?.replaceState?.(null, '', location.pathname + location.search + '#' + q.toString());
   document.title = 'VRChat Assistant · ' + (viewMap[view] || 'VRChat Assistant');
 }
 

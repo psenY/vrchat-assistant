@@ -153,7 +153,8 @@ onMounted(() => { loadCal(true); load(); });
               <template v-if="e.languages && e.languages.length"> · {{ e.languages.join('/') }}</template>
             </small>
             <small class="ev-group">
-              <template v-if="e.group_name">{{ e.group_name }}</template>
+              <!-- 2026-11-17：群组名可点开群组弹窗（本文件已 import openGroup） -->
+              <span v-if="e.group_name" class="ev-glink" v-clickable.stop="(ev) => (e.group_id && openGroup({ groupId: e.group_id, name: e.group_name }))">{{ e.group_name }}</span>
               <template v-if="e.member_count != null"> · {{ Number(e.member_count).toLocaleString() }} 成员</template>
             </small>
           </div>
@@ -193,6 +194,7 @@ onMounted(() => { loadCal(true); load(); });
 .ev-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .ev-name { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ev-sub, .ev-group { font-size: 11px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-glink:hover { color: var(--accent); text-decoration: underline; }
 .ev-src { font-size: 9px; color: var(--text-dim); background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 999px; padding: 2px 8px; flex: none; }
 .ev-arrow { color: var(--text-dim); flex: none; font-size: 11px; }
 .ev-detail { padding: 0 12px 12px 62px; }
