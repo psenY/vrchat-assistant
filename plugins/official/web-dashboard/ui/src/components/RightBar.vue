@@ -285,7 +285,6 @@ async function submitStatus() {
 .me-text { min-width: 0; flex: 1; }
 .me-text b { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .me-text small { display: flex; align-items: center; gap: 4px; color: var(--text-dim); font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.me-model { opacity: 0.85; }
 .me-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; transform: translateY(1px); }
 
 /* 状态快速设置 */
@@ -311,12 +310,6 @@ async function submitStatus() {
 .mp-btn.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .mp-btn.selected { border-color: var(--accent); color: var(--text); background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .mp-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
-.mp-confirm { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 10%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); }
-.mp-confirm-txt { font-size: 11px; color: var(--text); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mp-ok { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 3px 10px; border-radius: 5px; border: none; background: var(--accent); color: var(--on-accent); cursor: pointer; font-family: inherit; }
-.mp-ok:disabled, .mp-cancel:disabled { opacity: 0.5; cursor: not-allowed; }
-.mp-cancel { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 5px; border: 1px solid var(--border); background: transparent; color: var(--text-dim); cursor: pointer; font-size: 11px; }
-.mp-cancel:hover { color: var(--text); border-color: var(--accent); }
 .mp-error { display: block; font-size: 10.5px; color: var(--danger); padding: 3px 4px 0; }
 .mp-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
 .mp-row { display: flex; align-items: center; gap: 6px; }

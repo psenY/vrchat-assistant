@@ -313,7 +313,7 @@ button:focus-visible, a[href]:focus-visible, [role="button"]:focus-visible {
   .nav-rail { display: none; }
   .rightbar { display: none; }
   .main-viewport { padding: 10px 12px 12px; }
-  .brand-sub { display: none; }
+
   /* B6：手机上隐藏右侧副标语，避免底部状态栏截断 */
   .footer-brand { display: none; }
   /* 移动端底部导航：flex 流内（app-shell 100dvh 的最后一个子项）而非 fixed——

@@ -205,7 +205,6 @@ onMounted(load);
 /* 移动端：stat-wide 不再跨列、每日足迹世界 chips 换行、ga-row 子项收缩 */
 @media (max-width: 899px) {
   .stat-wide { grid-column: span 1; }
-  .daily-worlds { flex-wrap: wrap; }
   .ga-row { flex-wrap: wrap; row-gap: 4px; }
   .wr-head { flex-wrap: wrap; }
   .wr-chips { flex-wrap: wrap; }

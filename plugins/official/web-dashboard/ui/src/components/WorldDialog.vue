@@ -472,7 +472,6 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
 /* .fact 已提到 style.css（同上） */
 .mono { font-family: ui-monospace, monospace; font-size: 11px; }
 .wd-local { margin-top: 12px; }
-.wd-local-head { font-size: 12px; font-weight: 700; color: var(--text-dim); margin-bottom: 6px; display: flex; align-items: center; gap: 5px; }
 .mini-list { display: flex; flex-direction: column; gap: 4px; }
 .mini-row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; cursor: pointer; font-size: 12.5px; }
 .mini-row:hover { background: var(--surface-2); }
@@ -498,7 +497,6 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
 .inst-cnt { flex: none; font-size: 11px; color: var(--text); background: var(--surface-3); border-radius: 7px; padding: 1px 7px; line-height: 16px; }
 .inst-loc { flex: none; font-size: 10.5px; color: var(--text-dim); }
 .wd-online-here { margin-top: 10px; }
-.wd-room-meta { margin-top: 10px; font-size: 11.5px; color: var(--text-dim); display: flex; align-items: center; gap: 5px; }
 .json-pre { background: var(--surface-2); border-radius: 8px; padding: 10px; font-size: 11px; max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
 .wd-note-actions { display: flex; gap: 6px; margin-top: 8px; justify-content: flex-end; }
 
