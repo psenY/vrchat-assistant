@@ -65,22 +65,24 @@ const infoFacts = computed(() => {
   const ww = world.value;
   if (!ww) return [];
   const platformStr = (Array.isArray(ww.platforms) ? ww.platforms.map(platformLabel).filter(Boolean) : []).join(', ');
+  // 分组（2026-11-17）：15 个字段原本平铺，扫读时找不到「哪些是发布信息、哪些是热度数据」。
+  // 按用户实际关心顺序重排：概览（是什么）→ 发布（什么时候上来的）→ 数据（多热）。
   const facts = [
-    { k: '世界 ID', v: ww.worldId || '—' },
-    { k: '作者添加的标签', v: (Array.isArray(ww.tags) && ww.tags.length) ? ww.tags.join(', ') : '—' },
-    { k: '地图内总在线人数', v: ww.occupants != null ? String(ww.occupants) : '—' },
-    { k: '收藏人数', v: ww.favorites ? ww.favorites.toLocaleString() : '—' },
-    { k: '总游玩人次', v: ww.visits ? ww.visits.toLocaleString() : '—' },
-    { k: '推荐人数', v: ww.recommendedCapacity ? `${ww.recommendedCapacity} (${ww.capacity || '?'})` : (ww.capacity ? `${ww.capacity} 人` : '—') },
-    { k: '创建时间', v: ww.createdAt ? dateTime(ww.createdAt) : '—' },
-    { k: '最后更新时间', v: ww.updatedAt ? dateTime(ww.updatedAt) : '—' },
-    { k: '进入实验室的日期', v: ww.labsPublicationDate ? date(ww.labsPublicationDate) : '—' },
-    { k: '正式公开于', v: ww.publicationDate ? date(ww.publicationDate) : '—' },
-    { k: '版本', v: ww.version ? String(ww.version) : '—' },
-    { k: '热度', v: ww.heat ? '🔥'.repeat(Math.min(10, Math.max(1, ww.heat))) : '—' },
-    { k: '支持的平台', v: platformStr || '—' },
-    { k: '公开状态', v: ww.releaseStatus || '—' },
-    { k: '特色世界', v: ww.featured ? '是' : '—' },
+    { g: '概览', k: '世界 ID', v: ww.worldId || '—' },
+    { g: '概览', k: '公开状态', v: ww.releaseStatus || '—' },
+    { g: '概览', k: '支持的平台', v: platformStr || '—' },
+    { g: '概览', k: '版本', v: ww.version ? String(ww.version) : '—' },
+    { g: '概览', k: '作者添加的标签', v: (Array.isArray(ww.tags) && ww.tags.length) ? ww.tags.join(', ') : '—' },
+    { g: '发布', k: '创建时间', v: ww.createdAt ? dateTime(ww.createdAt) : '—' },
+    { g: '发布', k: '进入实验室的日期', v: ww.labsPublicationDate ? date(ww.labsPublicationDate) : '—' },
+    { g: '发布', k: '正式公开于', v: ww.publicationDate ? date(ww.publicationDate) : '—' },
+    { g: '发布', k: '最后更新时间', v: ww.updatedAt ? dateTime(ww.updatedAt) : '—' },
+    { g: '发布', k: '特色世界', v: ww.featured ? '是' : '—' },
+    { g: '数据', k: '地图内总在线人数', v: ww.occupants != null ? String(ww.occupants) : '—' },
+    { g: '数据', k: '收藏人数', v: ww.favorites ? ww.favorites.toLocaleString() : '—' },
+    { g: '数据', k: '总游玩人次', v: ww.visits ? ww.visits.toLocaleString() : '—' },
+    { g: '数据', k: '推荐人数', v: ww.recommendedCapacity ? `${ww.recommendedCapacity} (${ww.capacity || '?'})` : (ww.capacity ? `${ww.capacity} 人` : '—') },
+    { g: '数据', k: '热度', v: ww.heat ? '🔥'.repeat(Math.min(10, Math.max(1, ww.heat))) : '—' },
   ];
   return facts;
 });
@@ -351,17 +353,21 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
           </TabPanel>
           <TabPanel value="info">
             <div class="facts">
-              <div v-for="s in infoFacts" :key="s.k" class="fact">
+              <!-- 组标题只在分组切换时出现（v-for 里用 index 判断前一项的 g） -->
+              <template v-for="(s, si) in infoFacts" :key="s.k">
+                <div v-if="si === 0 || infoFacts[si - 1].g !== s.g" class="facts-group">{{ s.g }}</div>
+                <div class="fact">
                 <span>{{ s.k }}</span>
                 <span v-if="s.k === '世界 ID'"><span class="mono">{{ s.v }}</span>
                   <a class="wd-web" :href="'https://vrchat.com/home/world/' + s.v" target="_blank" rel="noopener" :title="'在 VRChat 网页版查看该世界'"><i class="pi pi-external-link"></i></a>
                   <Button icon="pi pi-link" text size="small" rounded :aria-label="'复制世界网页链接'" title="复制世界网页链接" @click="copyText('https://vrchat.com/home/world/' + s.v)" />
                   <Button icon="pi pi-copy" text size="small" rounded :aria-label="'复制世界 ID'" @click="copyText(s.v)" /></span>
-                <span v-else>{{ s.v }}</span>
-              </div>
+                  <span v-else>{{ s.v }}</span>
+                </div>
+              </template>
             </div>
             <div class="wd-local" v-if="history">
-              <div class="wd-local-head"><i class="pi pi-history"></i> 本地游玩记录</div>
+              <div class="facts-group">本地游玩记录</div>
               <div class="facts">
                 <div class="fact"><span>最后游玩时间</span><span>{{ history.last ? dateTime(history.last) : '—' }}</span></div>
                 <div class="fact"><span>游玩次数</span><span>{{ history.visits || 0 }}</span></div>
@@ -414,7 +420,7 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
             </div>
             <div v-else class="empty" style="padding:12px">当前无在线实例</div>
             <div v-if="onlineHere.length" class="wd-online-here">
-              <div class="wd-local-head"><i class="pi pi-users"></i> 该世界的好友</div>
+              <div class="facts-group">该世界的好友</div>
               <div class="mini-list">
                 <div v-for="f in onlineHere" :key="f.userId" class="mini-row" v-clickable="(e) => (openUser({ userId: f.userId, displayName: f.displayName, avatarUrl: f.avatarUrl || '' }))" >
                   <img v-if="f.avatarUrl" :src="f.avatarUrl" class="mini-thumb" alt="" loading="lazy" />

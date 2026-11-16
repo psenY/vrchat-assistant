@@ -99,7 +99,7 @@ onMounted(load);
           <img v-if="s.imageUrl" :src="s.imageUrl" class="fws-thumb" alt="" loading="lazy" />
           <div v-else class="fws-thumb fws-thumb-empty"></div>
           <div class="fws-info">
-            <b class="fws-name" :title="s.worldName || s.worldId">{{ s.worldName || s.worldId }}</b>
+            <b class="fws-name" :title="s.worldName || s.worldId" v-clickable="(e) => (s.worldId && openWorld(s.worldId))">{{ s.worldName || s.worldId }}</b>
             <small class="fws-meta">
               {{ s.visitors }} 位好友去过 · {{ s.visits }} 次
               <template v-if="s.friends.length"> · {{ s.friends.join('、') }}</template>
@@ -133,7 +133,7 @@ onMounted(load);
           <span v-if="i === 0" class="ws-latest">最近</span>
         </div>
         <div class="ws-info">
-          <b class="ws-name" :title="w.worldName || w.name">{{ w.worldName || w.name || w.worldId }}</b>
+          <b class="ws-name" :title="w.worldName || w.name" v-clickable="(e) => (w.worldId && openWorld(w.worldId))">{{ w.worldName || w.name || w.worldId }}</b>
           <div class="ws-meta">
             <span class="ws-time mono" :title="date(w.lastSeen)">{{ reltime(w.lastSeen) }}<small>{{ date(w.lastSeen) }}</small></span>
             <span v-if="w.visits" class="ws-visits">× {{ w.visits }}</span>
@@ -173,6 +173,8 @@ onMounted(load);
 .ws-latest { position: absolute; top: 5px; left: 5px; font-size: 10px; background: color-mix(in srgb, var(--accent) 85%, transparent); color: var(--on-accent); border-radius: 8px; padding: 0 7px; line-height: 16px; }
 .ws-info { padding: 7px 9px 9px; }
 .ws-name { font-size: 12.5px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+/* 2026-11-17：与 fws-name 同样补可点 + hover（同一页两个世界名，此前都不能点） */
+.ws-name:hover { color: var(--accent); text-decoration: underline; }
 .ws-meta { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 10.5px; color: var(--text-dim); }
 .ws-time small { margin-left: 4px; }
 .ws-noted { color: var(--accent); }
@@ -198,6 +200,8 @@ onMounted(load);
 .fws-thumb-empty { background: var(--surface-3); }
 .fws-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .fws-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 2026-11-17：世界名此前不可点（只有右侧外链按钮能点），与 FeedView/TrackedView 不一致 —— 补上 */
+.fws-name:hover { color: var(--accent); text-decoration: underline; }
 .fws-meta { color: var(--text-dim); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fws-empty { color: var(--text-dim); font-size: 12px; padding: 8px 0; }
 @media (max-width: 640px) { .fws-thumb { width: 52px; height: 34px; } }
