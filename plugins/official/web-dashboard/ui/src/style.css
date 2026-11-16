@@ -216,7 +216,8 @@ body {
   text-align: center;
   color: var(--text-dim);
   padding: 48px 20px;
-  font-size: 13px;
+  /* font-size/line-height 在下方统一块里给（12px + 1.6）——
+     原此处还写了一份 13px，被后者静默覆盖成死代码（2026-11-17 级联审计发现）。 */
 }
 /* 空态统一图标：无显式 empty-icon 时用 ::before 补一个通用图标（跨视图 UI 一致性） */
 .empty:not(:has(.empty-icon))::before {
@@ -271,9 +272,9 @@ body {
 /* ── 移动端 ── */
 @media (max-width: 899px) {
   /* C1 触屏目标加大：chips 与工具栏按钮移动端增高，便于手指点击 */
-  .chip { height: 34px; padding: 4px 14px; font-size: 12px; }
-  .vt-actions .chip { height: 34px; padding: 4px 12px; font-size: 12px; }
-  .vt-actions .chip i { font-size: 12px; }
+  /* 2026-11-17：移动端触控目标 34→40px。实测 390px 下 13 个 chip 只有 34px 高，
+     低于常用 44px 建议（WCAG 2.2 AA 底线是 24×24，但筛选 chip 是高频操作）。
+     提高后仍单行横向滚动，不增加布局行数。 */
   /* 页脚多条目（AUTH/WS/SSE/DB/运行时长/安全模式）窄屏换行，避免 overflow 裁剪；
      margin-bottom 去除——tabbar 改流内后 footer 直接贴 tabbar（不再为 fixed 浮层预留空隙） */
   .app-footer { flex-wrap: wrap; height: auto; min-height: var(--footer-h); padding-top: 6px; padding-bottom: 6px; gap: 4px 14px; }
@@ -465,10 +466,9 @@ button { font-family: inherit; }
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
 }
 
-/* 移动端全局 chips 34px——置于文件末尾确保覆盖主定义（同 specificity 后者胜） */
-@media (max-width: 899px) {
-  .chip { height: 34px; padding: 4px 14px; font-size: 12px; }
-}
+/* 移动端全局 chips 高度统一在文件前半的 @media 块里定义（40px，2026-11-17）——
+   这里原本有一条重复的 34px 规则，因「同 specificity 后者胜」把我后来的 40px 覆盖回去了
+   （实测页面里「全部时间」40px 而「所有」34px，就是这个原因）。已删除，只保留一处定义。 */
 
 /* 2026-09-22 手机端横向溢出修复（用户截图：页面能左右滑、左边内容被切 ✗）
    实测 390px 视口下文档宽 429px ⇒ 罪魁是顶栏右侧图标组 .header-right（right=429 分毫不差 ✓）
@@ -500,4 +500,14 @@ button { font-family: inherit; }
   .ft-chips > .chip,
   .nt-chips > .chip,
   .lg-chips > .chip { scroll-snap-align: start; }
+}
+
+/* 移动端全局 chips 40px —— 必须在**文件末尾**（2026-11-17 实测教训）：
+   CSS 同特异性下后者胜，而基础 .chip 定义在 345 行、比这里的媒体块更靠后。
+   原先媒体块写在前半（277 行）⇒ 被基础定义覆盖回去，页面里日期/星标 chip 是 40px、
+   而筛选 chip 仍是 28px（两者走了不同的规则），实测 13 个 chip 高度不一致。
+   放在文件末尾才能稳定覆盖。 */
+@media (max-width: 899px) {
+  .chip { height: 40px; padding: 4px 16px; font-size: 12.5px; }
+  .vt-actions .chip { height: 40px; padding: 4px 14px; font-size: 12.5px; }
 }

@@ -237,6 +237,12 @@ onMounted(load);
 .pr-del { position: absolute; top: 6px; right: 6px; background: var(--overlay-soft); border: none; border-radius: 50%; width: 24px; height: 24px; color: var(--danger); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 11px; }
 .pr-del:hover { background: color-mix(in srgb, var(--danger) 25%, transparent); }
 .pr-cardbtn { border: none; background: none; padding: 0; cursor: pointer; text-align: left; color: inherit; font-family: inherit; display: flex; flex-direction: column; }
+/* 2026-11-17：可点卡片缺 hover 反馈 —— 全站其它可点卡片（world-card / avatar-card / friend-card）
+   都有 :hover，这里漏了 ⇒ 鼠标移上去毫无反应，用户不确定能不能点。 */
+.pr-cardbtn:hover .pr-img { transform: scale(1.03); }
+.pr-cardbtn:hover .pr-note, .pr-cardbtn:hover .pr-date { color: var(--text); }
+.pr-cardbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.pr-cardbtn:active { transform: scale(0.995); }
 .pr-meta { padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pr-date { font-size: 10px; color: var(--text-dim); }
 .pr-note { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
