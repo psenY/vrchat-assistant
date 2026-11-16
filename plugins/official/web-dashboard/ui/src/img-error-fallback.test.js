@@ -43,6 +43,10 @@ function imgTags(src) {
       }
       j++;
     }
+    // 跳过 HTML 注释里的 <img>（注释是给维护者的说明，不是真标签）
+    const before = src.lastIndexOf('<!--', i);
+    const close = src.lastIndexOf('-->', i);
+    if (before > close) { i = j + 1; continue; }
     out.push({ text: src.slice(i, j + 1), line: src.slice(0, i).split('\n').length });
     i = j + 1;
   }

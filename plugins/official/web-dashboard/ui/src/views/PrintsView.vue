@@ -202,7 +202,9 @@ onMounted(load);
           <span class="pr-navcount">{{ previewIndex() + 1 }} / {{ (items || []).length }}</span>
           <Button icon="pi pi-chevron-right" text rounded :aria-label="'下一张'" @click="nextItem" />
         </div>
-        <img :src="previewUrl" class="pr-big" alt="照片" @error="(e) => { e.target.alt = '图片加载失败（链接可能已过期）'; }" />
+        <!-- 2026-11-17：加载失败时 alt 文本会显示，但 img 元素仍是 inline、
+             中文 alt 在空图上的行高很小，看起来像「什么都没有」。加最小高度兜底。 -->
+        <img :src="previewUrl" class="pr-big" alt="照片" @error="(e) => { e.target.alt = '图片加载失败（链接可能已过期）'; e.target.classList.add('pr-big-failed'); }" />
         <div class="pr-pinfo">
           <span v-if="fmtNote(preview)" class="pr-pnote">{{ preview.note }}</span>
           <button v-if="tab === 'prints' && preview.worldId" class="pr-pworld" @click="openWorld(preview.worldId)">
@@ -250,6 +252,7 @@ onMounted(load);
 .pr-navcount { font-size: 12px; color: var(--text-dim); }
 .pr-preview { display: flex; flex-direction: column; gap: 10px; }
 .pr-big { width: 100%; border-radius: 8px; }
+.pr-big-failed { min-height: 160px; display: flex; align-items: center; justify-content: center; background: var(--surface-2); color: var(--text-dim); font-size: 13px; border-radius: 8px; }
 .pr-pinfo { display: flex; flex-direction: column; gap: 6px; }
 .pr-pnote { font-size: 13px; }
 .pr-open { font-size: 12px; color: var(--accent); display: inline-flex; align-items: center; gap: 4px; text-decoration: none; align-self: flex-start; }
