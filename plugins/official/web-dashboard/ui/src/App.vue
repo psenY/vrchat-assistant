@@ -237,6 +237,12 @@ async function onToggleNotify() {
 
 // 刷新按钮 loading 态：请求期间转圈 + 禁点，结束自动恢复
 const refreshing = ref(false);
+// 跳转链接的目标（2026-11-17）：把焦点送进主内容区。
+// main 加了 tabindex="-1"：可编程聚焦，但不会插进 Tab 顺序。
+function focusMain() {
+  const el = document.getElementById('main-content');
+  if (el) el.focus();
+}
 async function refresh() {
   if (refreshing.value) return;
   refreshing.value = true;
@@ -251,6 +257,9 @@ async function refresh() {
   </div>
   <LoginView v-else-if="loginView" :initial-error="loginReason" />
   <div v-else class="app-shell">
+    <!-- 跳转链接（2026-11-17）：实测键盘用户要按 13 次 Tab 才到主内容（4 个顶栏按钮 + 27 个导航项）。
+         只在获得键盘焦点时出现（鼠标用户看不到），点击/回车后把焦点送进 main。 -->
+    <a href="#main-content" class="skip-link" @click.prevent="focusMain">跳到主内容</a>
     <header class="app-header">
       <Button v-if="store.isMobile" icon="pi pi-bars" text rounded @click="store.navOpen = true" aria-label="打开菜单" />
       <span class="brand">VRChat Assistant</span>
@@ -281,7 +290,7 @@ async function refresh() {
         </template>
       </nav>
 
-      <main class="main-viewport">
+      <main class="main-viewport" id="main-content" tabindex="-1">
         <!-- 2026-09-22：渲染错误边界——坏视图被替代面板顶掉，其余部分仍可用 ✓ -->
         <div v-if="renderErr" class="render-err">
           <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
