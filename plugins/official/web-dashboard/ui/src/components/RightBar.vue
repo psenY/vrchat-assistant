@@ -258,6 +258,9 @@ async function submitStatus() {
           <Avatar :image="avatarOf(f)" shape="circle" size="small" :label="avatarLabel(avatarOf(f), f.displayName)" />
           <div class="rf-text">
             <b :style="{ color: trustColor(f.trustLevel) }">{{ nameFor(f) }}</b><i v-if="store.watchlistIds.has(f.userId)" class="pi pi-eye rb-watch" title="关注名单"></i>
+            <!-- 2026-11-17：离线好友补最后所在世界（生产实测 41 个离线好友里 14 个仍有 worldName）。
+                 好友页的离线卡片早就有这一行，右栏没有 —— 同型卡片的分叉，用户换个地方看就丢了信息。 -->
+            <small v-if="f.worldName" class="rb-loc" :title="'最后所在世界：' + f.worldName">{{ f.worldName }}</small>
             <small><span class="rf-dot" :style="friendDotStyle(f)"></span>{{ statusText(f) }}<i v-if="platformIcon(f.platform)" class="pi rf-plat" :class="platformIcon(f.platform)" :title="platformLabel(f.platform)"></i></small>
           </div>
         </div>
@@ -424,6 +427,7 @@ async function submitStatus() {
 .rf-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; transform: translateY(1px); }
 .rf-text { min-width: 0; flex: 1; }
 .rf-text b { display: block; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rb-loc { display: block; font-size: 10px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.85; }
 .rf-text small { display: flex; align-items: center; gap: 4px; color: var(--text-dim); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rf-plat {
   flex: none;
