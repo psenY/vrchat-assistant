@@ -81,4 +81,38 @@ describe('同型卡片功能对齐', () => {
         .toContain('openNotificationTarget');
     }
   });
+
+  it('RightBar 同实例组头必须显示「我所在房间」（与好友页口径一致）', () => {
+    // 缺陷：好友页同实例组头早就有 locLabelFull 的 chip，右栏没有 ——
+    // 同一组人在两处看，一处能确认「我们确实在同一个房间」，另一处不能。
+    const rb = readFileSync(path.join(SRC, 'components/RightBar.vue'), 'utf8');
+    const fv = readFileSync(path.join(SRC, 'views/FriendsView.vue'), 'utf8');
+    expect(fv, '好友页应显示我所在房间').toContain('locLabelFull(store.me.location)');
+    // ⚠️ 断言要钉到「chip 里真的渲染了变量」（2026-11-17 修正）：
+    // 初版只查 myRoomLabel 与 wg-loc 共现，把插值改成空串测试照样绿（变异实测）。
+    // 注意：class 与插值之间隔着 @click / :title 和一个 '>'，光用 [^>]* 跨不过标签闭合。
+    expect(rb, '右栏缺「我所在房间」chip').toMatch(/class="wg-loc"[^>]*>\s*\{\{ myRoomLabel \}\}/);
+    // 两处必须用同一个格式化函数，否则标签口径会分叉
+    expect(rb, '右栏应复用 locLabelFull').toContain('locLabelFull(loc)');
+  });
+
+  it('同一个 class 不得在单文件里重复定义（后写会覆盖前一条）', () => {
+    // 本轮自己踩过：给 .wg-loc 补样式时又在文件末尾写了一份，把已有 chip 样式冲掉。
+    const targets = ['components/RightBar.vue', 'views/FriendsView.vue', 'style.css'];
+    const bad = [];
+    for (const rel of targets) {
+      const s = readFileSync(path.join(SRC, rel), 'utf8');
+      const blocks = [...s.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]);
+      const css = blocks.length ? blocks.join('\n') : s;
+      const seen = new Map();
+      for (const m of css.matchAll(/^\.([a-zA-Z][\w-]*)\s*\{/gm)) {
+        const n = seen.get(m[1]) || 0;
+        seen.set(m[1], n + 1);
+      }
+      for (const [cls, n] of seen) {
+        if (n > 1) bad.push(rel + '  .' + cls + ' 定义 ' + n + ' 次');
+      }
+    }
+    expect(bad, '这些 class 重复定义:\n' + bad.join('\n')).toEqual([]);
+  });
 });

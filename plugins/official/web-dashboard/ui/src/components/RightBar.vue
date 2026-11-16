@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { store, openUser, applyStatus, openInstance } from '../store.js';
-import { trustColor, locLabel, statusLabels, avatarLabel, platformLabel, platformIcon } from '../utils.js';
+import { trustColor, locLabel, locLabelFull, statusLabels, avatarLabel, platformLabel, platformIcon } from '../utils.js';
 import { toast } from '../toast.js';
 import { useFriendGroups, statusColor, friendDotStyle } from '../composables/useFriendGroups.js';
 
@@ -50,6 +50,11 @@ function meStatusText() {
   if (me.statusDescription) return me.statusDescription;
   return statusLabels[me.status] || '在线';
 }
+// 我所在房间的完整标签（组头 chip 用）；调用 locLabelFull 保证与好友页口径一致
+const myRoomLabel = computed(() => {
+  const loc = (store.me && store.me.location) || '';
+  return loc && loc !== 'offline' ? locLabelFull(loc) : '';
+});
 function meLocText() {
   const me = store.me;
   if (!me) return '';
@@ -159,6 +164,9 @@ async function submitStatus() {
           <div class="wg-head" title="折叠 / 展开" v-clickable="(e) => (toggleGroup('same'))" >
             <i class="pi pi-map-marker"></i>
             <span>同实例好友</span>
+            <!-- 2026-11-17：补「我在哪个房间」——好友页的同实例组头早就有这个 chip，
+                 右栏没有。用户在两处看同一组人，一处能确认「我们确实在同一个房间」，另一处不能。 -->
+            <span v-if="myRoomLabel" class="wg-loc" @click.stop="openInstance(store.me.location)" :title="'查看我所在房间'">{{ myRoomLabel }}</span>
             <span class="wg-num">{{ sameInstance.length }}</span>
             <i class="pi wg-arrow" :class="isCollapsed('same') ? 'pi-chevron-down' : 'pi-chevron-up'"></i>
           </div>
@@ -314,7 +322,6 @@ async function submitStatus() {
 .mp-btn.selected { border-color: var(--accent); color: var(--text); background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .mp-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
 .mp-error { display: block; font-size: 10.5px; color: var(--danger); padding: 3px 4px 0; }
-.mp-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
 .mp-row { display: flex; align-items: center; gap: 6px; }
 .mp-input {
   flex: 1;
