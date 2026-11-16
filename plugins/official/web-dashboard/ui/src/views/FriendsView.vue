@@ -172,7 +172,7 @@ function offlineSince(f) {
         </div>
       </div>
 
-      <div v-if="!grouped.same.length && !(grouped.sworld && grouped.sworld.length) && !grouped.groups.length && !grouped.offline.length" class="empty">无匹配好友</div>
+      <div v-if="!grouped.same.length && !(grouped.sworld && grouped.sworld.length) && !grouped.groups.length && !grouped.offline.length" class="empty">无匹配好友——试试清空搜索或切换分组</div>
     </template>
   </div>
 </template>

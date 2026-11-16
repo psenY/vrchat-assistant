@@ -91,7 +91,7 @@ onMounted(load);
             </div>
           </div>
         </div>
-        <div v-else class="empty" style="padding:12px">暂无在线时段数据</div>
+        <div v-else class="empty" style="padding:12px">暂无在线时段数据（需要几天的上下线记录）</div>
       </div>
 
       <div class="chart-sec">
@@ -102,7 +102,7 @@ onMounted(load);
             <span class="bar-lbl">{{ h.label.slice(0, 2) }}</span>
           </div>
         </div>
-        <div v-else class="empty" style="padding:12px">暂无上线时段数据</div>
+        <div v-else class="empty" style="padding:12px">暂无上线时段数据（需要几天的上下线记录）</div>
       </div>
 
       <div class="chart-sec">
@@ -113,7 +113,7 @@ onMounted(load);
             <span class="day-lbl">{{ String(d.day).slice(5).replace('-', '/') }}</span>
           </div>
         </div>
-        <div v-else class="empty" style="padding:12px">暂无每日数据</div>
+        <div v-else class="empty" style="padding:12px">暂无每日数据（需要跨天的记录）</div>
       </div>
 
       <div class="chart-sec">
@@ -125,7 +125,7 @@ onMounted(load);
             <span class="top-count">{{ f.count }} 条</span>
           </button>
         </div>
-        <div v-else class="empty" style="padding:12px">暂无好友活动数据</div>
+        <div v-else class="empty" style="padding:12px">暂无好友活动数据（好友有动态后自动累积）</div>
       </div>
 
       <div class="chart-sec">
@@ -137,7 +137,7 @@ onMounted(load);
             <span class="tp-count">{{ t.count }}</span>
           </div>
         </div>
-        <div v-else class="empty" style="padding:12px">暂无事件数据</div>
+        <div v-else class="empty" style="padding:12px">暂无事件数据（事件库为空或筛选过窄）</div>
       </div>
     </div>
   </div>

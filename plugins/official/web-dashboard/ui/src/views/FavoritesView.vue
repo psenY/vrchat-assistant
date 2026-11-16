@@ -228,7 +228,7 @@ const statusText = (f) => {
         <!-- 世界收藏 -->
         <TabPanel value="worlds">
           <div v-if="loading && !worlds" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
-          <div v-else-if="worlds && !worlds.length" class="empty" style="padding:24px">暂无收藏世界</div>
+          <div v-else-if="worlds && !worlds.length" class="empty" style="padding:24px">暂无收藏世界——在 Worlds 页点 ☆ 收藏，或从动态里打开世界后收藏</div>
           <div v-else>
             <div v-if="worldChips.length > 2" class="fv-chips" role="group" aria-label="收藏夹筛选">
               <button v-for="c in worldChips" :key="c.key" class="chip" :class="{ active: worldSel === c.key }" @click="folderSel.worlds = c.key">{{ c.label }}<span class="chip-n">{{ c.count }}</span></button>
@@ -280,7 +280,7 @@ const statusText = (f) => {
         <!-- 模型收藏 -->
         <TabPanel value="avatars">
           <div v-if="loading && !avatars" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
-          <div v-else-if="avatars && !avatars.length" class="empty" style="padding:24px">暂无收藏的模型</div>
+          <div v-else-if="avatars && !avatars.length" class="empty" style="padding:24px">暂无收藏的模型——在 Avatars 页点 ☆ 收藏</div>
           <div v-else>
             <div v-if="avatarChips.length > 2" class="fv-chips" role="group" aria-label="收藏夹筛选">
               <button v-for="c in avatarChips" :key="c.key" class="chip" :class="{ active: avatarSel === c.key }" @click="folderSel.avatars = c.key">{{ c.label }}<span class="chip-n">{{ c.count }}</span></button>
@@ -305,7 +305,7 @@ const statusText = (f) => {
         <!-- 好友收藏 -->
         <TabPanel value="friends">
           <div v-if="loading && !friends" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
-          <div v-else-if="friends && !friends.length" class="empty" style="padding:24px">暂无收藏的好友</div>
+          <div v-else-if="friends && !friends.length" class="empty" style="padding:24px">暂无收藏的好友——在好友卡片或资料弹窗点 ☆ 收藏</div>
           <div v-else>
             <div v-if="friendChips.length > 2" class="fv-chips" role="group" aria-label="收藏夹筛选">
               <button v-for="c in friendChips" :key="c.key" class="chip" :class="{ active: friendSel === c.key }" @click="folderSel.friends = c.key">{{ c.label }}<span class="chip-n">{{ c.count }}</span></button>

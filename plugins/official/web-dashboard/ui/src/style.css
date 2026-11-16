@@ -212,13 +212,7 @@ body {
 .f-dot.dim { background: var(--text-dim); }
 
 /* 通用 */
-.empty {
-  text-align: center;
-  color: var(--text-dim);
-  padding: 48px 20px;
-  /* font-size/line-height 在下方统一块里给（12px + 1.6）——
-     原此处还写了一份 13px，被后者静默覆盖成死代码（2026-11-17 级联审计发现）。 */
-}
+
 /* 空态统一图标：无显式 empty-icon 时用 ::before 补一个通用图标（跨视图 UI 一致性） */
 .empty:not(:has(.empty-icon))::before {
   content: '\e961';
@@ -377,9 +371,11 @@ button:focus-visible, a[href]:focus-visible, [role="button"]:focus-visible {
 
 
 /* 空态：居中、弱化、留白 */
+/* 空态统一样式（2026-11-17 合并：原本分散成两块，第一块的 font-size 被第二块覆盖成死代码） */
 .empty {
   text-align: center;
   color: var(--text-dim);
+  padding: 48px 20px;
   font-size: 12px;
   line-height: 1.6;
 }

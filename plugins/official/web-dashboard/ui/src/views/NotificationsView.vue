@@ -176,7 +176,7 @@ onUnmounted(() => clearInterval(timer));
       <!-- 当前通知（可操作） -->
       <div class="nt-sec"><i class="pi pi-bell"></i> 当前通知</div>
       <div v-if="!currentShown.length" class="empty" style="padding:14px">
-        <i class="pi pi-bell empty-icon" aria-hidden="true"></i>暂无待处理通知</div>
+        <i class="pi pi-bell empty-icon" aria-hidden="true"></i>暂无待处理通知——好友请求、邀请、群组公告会出现在这里</div>
       <div v-else class="nt-list">
         <div v-for="x in currentShown" :key="x.id" class="nt-row" :class="{ unseen: !x.seen }">
         <span v-if="!x.seen" class="nt-dot" aria-hidden="true"></span>
@@ -212,7 +212,7 @@ onUnmounted(() => clearInterval(timer));
 
       <!-- 历史通知（只读回看） -->
       <div class="nt-sec"><i class="pi pi-history"></i> 历史通知</div>
-      <div v-if="!historyShown.length" class="empty" style="padding:14px">暂无历史通知</div>
+      <div v-if="!historyShown.length" class="empty" style="padding:14px">暂无历史通知——已处理的通知会归档到这里</div>
       <div v-else class="nt-list">
         <div v-for="x in historyShown" :key="x.eventId" class="nt-row nt-ro">
           <img v-if="isGroupNotif(x) && x.imageUrl" class="nt-av" :src="x.imageUrl" alt="" loading="lazy" />

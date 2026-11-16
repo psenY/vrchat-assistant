@@ -88,7 +88,7 @@ onMounted(load);
             </div>
           </div>
         </div>
-        <div v-else class="empty" style="padding:12px">暂无世界足迹</div>
+        <div v-else class="empty" style="padding:12px">暂无世界足迹——和好友同屏后自动累积</div>
       </div>
 
       <!-- 世界 Top -->
@@ -102,7 +102,7 @@ onMounted(load);
             <span class="tw-min">{{ fmtMin(w.minutes) }}</span>
           </button>
         </div>
-        <div v-else class="empty" style="padding:12px">暂无世界数据</div>
+        <div v-else class="empty" style="padding:12px">暂无世界数据——和好友一起逛过世界后自动统计</div>
       </div>
 
       <!-- 同屏伙伴 Top -->
@@ -115,7 +115,7 @@ onMounted(load);
             <span class="cp-sub">同屏 {{ c.days }} 天 · {{ c.matchCount }} 次</span>
           </button>
         </div>
-        <div v-else class="empty" style="padding:12px">暂无同屏记录</div>
+        <div v-else class="empty" style="padding:12px">暂无同屏记录——与好友在同实例待过即计入</div>
       </div>
 
       <!-- 群组活动 -->

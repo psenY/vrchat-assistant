@@ -301,7 +301,7 @@ onMounted(load);
         <div v-if="expanded === x.userId" class="tk-detail">
           <div v-if="loadingChanges === x.userId" class="loading-mini"><ProgressSpinner style="width:22px;height:22px" strokeWidth="4" /></div>
           <div v-else-if="!(changesMap[x.userId] || []).length" class="tk-empty">暂无资料变化记录（bio/状态稳定，或尚未开始每小时快照）</div>
-          <div v-else-if="!filteredChanges(x.userId).length" class="tk-empty">该类型暂无变化记录</div>
+          <div v-else-if="!filteredChanges(x.userId).length" class="tk-empty">该类型暂无变化记录——每小时快照一次，有差异才会记</div>
           <div v-else>
             <div class="tc-filters" role="group" aria-label="变化类型筛选">
               <button v-for="t in CHANGE_TYPES" :key="t.v" class="chip tc-chip" :class="{ active: changeFilter === t.v }" @click="changeFilter = t.v">{{ t.l }}</button>
