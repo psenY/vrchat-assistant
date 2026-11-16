@@ -47,6 +47,10 @@ function prevInstLabel(e) {
 
 
 /* ── 类型定义（对齐 VRCX Feed filters：GPS/Online/Offline/Status/Avatar/Bio）── */
+// 2026-11-17：补上生产实测里出现但此前**没有筛选入口**的类型 ——
+// boop(14 条) / twitchdrop.fulfilled / hypetrain.reward / instanceAnnouncement。
+// 它们此前被判成笼统的「通知」，既无独立标签也无法筛选；现在 typeOf 已区分，
+// 这里同步补上筛选按钮（label 与 TYPE_LABELS 保持一致）。
 const filterOptions = [
   { value: 'all', label: '所有' },
   { value: 'location', label: '位置变动' },
@@ -56,6 +60,10 @@ const filterOptions = [
   { value: 'avatar', label: '模型变动' },
   { value: 'bio', label: '简介变更' },
   { value: 'trustLevel', label: '等级变动' },
+  { value: 'boop', label: '戳一戳' },
+  { value: 'twitchDrop', label: 'Twitch 掉宝' },
+  { value: 'hypeTrain', label: 'HypeTrain 奖励' },
+  { value: 'instanceAnnouncement', label: '实例公告' },
 ];
 
 /* ── 日期范围筛选（VRCX 式日历范围选择：只选首尾，中间某天没数据也可选）── */

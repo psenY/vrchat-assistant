@@ -60,4 +60,53 @@ describe('事件类型覆盖', () => {
     const bad = samples.filter((s) => !TYPE_LABELS[typeOf(s)]);
     expect(bad.map((s) => s.type), '这些 type 归一后没有对应标签').toEqual([]);
   });
+
+describe('生产 content type 全覆盖（2026-11-17）', () => {
+  // 值来自生产库只读抽样（events 表 7.6 万条，20 种 content_json.type）。
+  // 缺陷：boop / twitchdrop.fulfilled / hypetrain.reward / instance.announcement
+  // 此前全部被判成笼统的「通知」，而它们各有明确语义。
+  const real = ['status','avatar','bio','Online','Offline','group.announcement','user_icon','trust_level','invite','requestInvite','instance.announcement','friendRequest','boop','group.event.created','pronouns','location','group.invite','twitchdrop.fulfilled','hypetrain.reward','group.informative'];
+  const UPD = ['status','avatar','bio','user_icon','trust_level','pronouns'];
+
+  it('生产出现过的每个 content type 都能归到一个有标签的展示类型', () => {
+    const bad = [];
+    for (const t of real) {
+      const x = UPD.includes(t)
+        ? { type: 'friend-update', updateType: t }
+        : { type: 'notification-v2', notificationType: t };
+      const norm = typeOf(x);
+      if (!TYPE_LABELS[norm]) bad.push(t + ' -> ' + norm);
+    }
+    expect(bad, '这些类型归一后没有标签: ' + bad.join(', ')).toEqual([]);
+  });
+
+  it('四类有明确语义的通知不得混在笼统的「通知」里', () => {
+    const cases = [
+      ['boop', 'boop'],
+      ['twitchdrop.fulfilled', 'twitchDrop'],
+      ['hypetrain.reward', 'hypeTrain'],
+      ['instance.announcement', 'instanceAnnouncement'],
+    ];
+    for (const [ct, expectNorm] of cases) {
+      const norm = typeOf({ type: 'notification-v2', notificationType: ct });
+      expect(norm, ct + ' 仍被判成笼统类型').toBe(expectNorm);
+      expect(TYPE_LABELS[norm], ct + ' 的标签缺失').toBeTruthy();
+      expect(TYPE_ICONS[norm], ct + ' 的图标缺失').toBeTruthy();
+      expect(TYPE_SEVERITIES[norm], ct + ' 的严重度缺失').toBeTruthy();
+    }
+  });
+});
+
+  it('每个可在动态流筛选的类型都必须有筛选按钮（2026-11-17）', () => {
+    // 缺陷：boop / twitchDrop / hypeTrain / instanceAnnouncement 此前能归一化但**无法筛选**，
+    // 用户看到「戳一戳」却找不到对应筛选项。
+    const feed = readFileSync(path.join(SRC, 'views/FeedView.vue'), 'utf8');
+    const opts = [...feed.matchAll(/\{ value: '([\w]+)', label:/g)].map((m) => m[1]);
+    expect(opts.length, '筛选按钮解析失败').toBeGreaterThanOrEqual(8);
+    // 这三个是「有明确语义且生产里出现过」的，必须有筛选入口
+    for (const t of ['boop', 'twitchDrop', 'hypeTrain', 'instanceAnnouncement']) {
+      expect(opts, t + ' 没有筛选按钮').toContain(t);
+      expect(TYPE_LABELS[t], t + ' 没有展示标签').toBeTruthy();
+    }
+  });
 });
