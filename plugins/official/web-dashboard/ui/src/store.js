@@ -594,7 +594,11 @@ function mergeFeedEvents(latest) {
     seen.add(k);
     merged.push(ev);
   }
-  store.feedEvents = merged;
+  // 上限保护（2026-11-17）：SSE 每来一条新事件都会走这里，而「本地已有尾部」会被
+  // 无条件并回来 ⇒ 长时间开着面板（实测用户会挂一整天）数组只增不减，渲染成本随之线性上升。
+  // 截到前 FEED_MAX 条：屏幕上本来就只显示这么多，「加载更多」会重新拉取更早的历史。
+  const FEED_MAX = 600;
+  store.feedEvents = merged.length > FEED_MAX ? merged.slice(0, FEED_MAX) : merged;
   // 清理裸 DTO 重复：富化版（带 eventId）已存在时，移除同 userId+type+时间窗（±2s）的无 id 副本
   const bare = store.feedEvents.filter((x) => !x.eventId);
   if (!bare.length) return;
