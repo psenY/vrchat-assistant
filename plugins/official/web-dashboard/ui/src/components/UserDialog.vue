@@ -3,7 +3,7 @@ import { ref, computed, watch } from 'vue';
 import { createSeqGuard } from '../utils/seq-guard.js';
 import { store, closeUser, openWorld, openGroup, copyText, openPreview, toggleWatch } from '../store.js';
 import { get, post } from '../api.js';
-import { trustColor, trustName, locLabelFull, statusLabels, fmtMin, time, date, avatarLabel } from '../utils.js';
+import { trustColor, trustName, locLabelFull, statusLabels, fmtMin, time, date, avatarLabel, platformLabel } from '../utils.js';
 import { toast } from '../toast.js';
 import { confirm } from '../confirm.js';
 import TrustBadge from './TrustBadge.vue';
@@ -316,6 +316,13 @@ const rawJson = computed(() => {
             <div class="fact"><span>账号创建日期</span><span>{{ pStats.dateJoined || '-' }}</span></div>
             <div v-if="isFriend" class="fact"><span>添加为好友的时间</span><span>{{ pStats.dateFriended ? date(pStats.dateFriended) : '-' }}</span></div>
             <div class="fact"><span>是否允许克隆模型</span><span>{{ pStats.allowAvatarCopying ? '允许' : '不允许' }}</span></div>
+            <!-- 2026-11-17: 后端 /friends 已提供 platform / pronouns / lastSeen / lastOnline
+                 但弹窗此前一个都没显示 —— 补上，且空值不占行。 -->
+            <div v-if="user.platform" class="fact"><span>平台</span><span>{{ platformLabel(user.platform) }}</span></div>
+            <div v-if="user.pronouns" class="fact"><span>代词</span><span>{{ user.pronouns }}</span></div>
+            <div v-if="user.isOnline && user.lastOnline" class="fact"><span>本次上线时间</span><span>{{ date(user.lastOnline) }} {{ time(user.lastOnline) }}</span></div>
+            <div v-if="!user.isOnline && user.lastOffline" class="fact"><span>上次下线时间</span><span>{{ date(user.lastOffline) }} {{ time(user.lastOffline) }}</span></div>
+            <div v-if="!user.isOnline && user.lastSeen" class="fact"><span>最后活跃</span><span>{{ date(user.lastSeen) }} {{ time(user.lastSeen) }}</span></div>
             <!-- 2026-09-22 用户：备注在弹窗里改（替代卡片上那个会引发白屏的常驻 Dialog） -->
             <div v-if="!isFriend" class="fact fact-wide">
               <span>本地备注</span>

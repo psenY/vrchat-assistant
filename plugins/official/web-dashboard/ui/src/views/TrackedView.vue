@@ -3,7 +3,7 @@ import { ref, onMounted, computed, onUnmounted } from 'vue';
 import { get, post } from '../api.js';
 import { time, date, dateTime, avatarLabel , reltime, statusLabels, trustColor, platformIcon, platformLabel } from '../utils.js';
 import { statusColor } from '../composables/useFriendGroups.js';
-import { openUser } from '../store.js';
+import { openUser, openWorld } from '../store.js';
 import { toast } from '../toast.js';
 
 // 非好友追踪（VRCX-Luo 对齐）：历史非好友 + 手动添加追踪的用户，
@@ -348,7 +348,14 @@ onMounted(load);
                   </template>
                   <template v-else-if="c.type === 'location'">
                     <span class="tc-old">旧：{{ locLabel(c.previousLocation) }}</span>
-                    <span class="tc-new">新：{{ locLabel(c.location) }}{{ c.worldName ? '（' + c.worldName + '）' : '' }}</span>
+                    <span class="tc-new">新：{{ locLabel(c.location) }}<span
+                      v-if="c.worldName"
+                      class="tc-wlink"
+                      role="button"
+                      tabindex="0"
+                      :title="'点击查看世界：' + c.worldName"
+                      v-clickable="(e) => (c.worldId && openWorld(c.worldId))"
+                    >（{{ c.worldName }}）</span></span>
                   </template>
                   <span v-else class="tc-new">{{ JSON.stringify(c).slice(0, 120) }}</span>
                 </div>
@@ -415,7 +422,10 @@ onMounted(load);
   .tk-detail { margin-left: 0; }
   /* 2026-10-16 审查 ⚠️1：这条来自 main（原第 495 行），本轮重构时漏还原 ⇒ 窄屏下长 bio/状态旧值
      从「换行」退化成「单行省略号截断」= 信息可见性下降，已还原 ✓ */
-  .tc-old, .tc-new { white-space: normal; }
+  .tc-old, .tc-wlink { color: var(--accent); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
+.tc-wlink:hover { text-decoration: underline solid; }
+.tc-wlink:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 3px; }
+.tc-new { white-space: normal; }
 }
 
 /* ── tk-polish-2026-09-22（用户："非好友追踪这个界面是不是太丑了"）────────────────

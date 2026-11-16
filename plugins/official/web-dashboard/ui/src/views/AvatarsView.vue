@@ -3,7 +3,7 @@ import { ref, onMounted, computed } from 'vue';
 import { get, post } from '../api.js';
 import { toast } from '../toast.js';
 import { confirm } from '../confirm.js';
-import { openAvatar } from '../store.js';
+import { openAvatar, openUser } from '../store.js';
 
 // 我的模型 + 收藏模型（对齐 VRCX Avatars）：/avatars?userId=me（更新排序）
 // + /favorites?type=avatar；后端 30min 缓存 + stale-while-revalidate。
@@ -103,7 +103,14 @@ onMounted(load);
         <div class="ac-body">
           <b class="ac-name">{{ a.name || a.avatarId || a.id }}</b>
           <small class="ac-sub">
-            <template v-if="a.authorName">作者 {{ a.authorName }} · </template>{{ releaseLabel(a.releaseStatus) }}
+            <template v-if="a.authorName"><span
+              v-if="a.authorId && a.authorId.startsWith('usr_')"
+              class="av-author"
+              role="button"
+              tabindex="0"
+              :title="'查看作者：' + a.authorName"
+              v-clickable.stop="(e) => openUser({ userId: a.authorId, displayName: a.authorName })"
+            >作者 {{ a.authorName }}</span><span v-else>作者 {{ a.authorName }}</span> · </template>{{ releaseLabel(a.releaseStatus) }}
           </small>
         </div>
         <button v-if="tab === 'my'" type="button" class="ac-fav ac-select" :title="'设为当前模型'" :aria-label="'设为当前模型 ' + (a.name || '')" @click.stop="selectAvatar(a)">
@@ -149,4 +156,7 @@ onMounted(load);
   /* C1 触控目标：模型卡片收藏/选中按钮 26px→34px */
   .ac-fav { width: 34px; height: 34px; font-size: 15px; }
 }
+.av-author { color: var(--accent); cursor: pointer; }
+.av-author:hover { text-decoration: underline; }
+.av-author:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 3px; }
 </style>

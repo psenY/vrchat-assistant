@@ -464,3 +464,23 @@ button { font-family: inherit; }
   .header-left, .app-header > :first-child { min-width: 0; }
   .app-header .brand, .app-header .app-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+
+
+/* ═══ 2026-11-17：移动端横向 chips 的「可滑动」可见性 ═══
+   问题（实测 390px）：.ft-chips 是 nowrap + overflow-x:auto，右侧 3 个 chip（模型变动/简介变更/
+   等级变动）被裁在滚动区外，而界面**没有任何暗示可以滑**（无渐隐、无滚动条）⇒ 用户以为筛选只有
+   前 4 个。这里加右侧渐隐遮罩 + 滚动吸附，让「还有内容」在视觉上成立。 */
+@media (max-width: 899px) {
+  .ft-chips,
+  .nt-chips,
+  .lg-chips {
+    scroll-snap-type: x proximity;
+    /* 右缘渐隐：滑到底时遮罩自然消失（scroll-driven 支持度不足，用固定遮罩 + 内容 padding 兜底） */
+    padding-right: 18px;
+    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 18px), transparent 100%);
+            mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 18px), transparent 100%);
+  }
+  .ft-chips > .chip,
+  .nt-chips > .chip,
+  .lg-chips > .chip { scroll-snap-align: start; }
+}

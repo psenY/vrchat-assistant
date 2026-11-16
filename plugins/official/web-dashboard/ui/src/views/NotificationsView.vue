@@ -132,6 +132,13 @@ function nameOf(x) {
   const f = (store.friends || []).find(fr => fr.userId === (x.senderUserId || x.userId));
   return (f && (f.memo || f.displayName)) || x.senderUsername || x.displayName || '?';
 }
+
+// 通知标题跳转：群组通知 -> 群组；用户通知 -> 用户；两者都没有则不可点。
+function openNotificationTarget(x) {
+  if (!x) return;
+  if (x.notiGroupId && String(x.notiGroupId).startsWith('grp_')) return openGroup(x.notiGroupId);
+  if (x.senderUserId && String(x.senderUserId).startsWith('usr_')) return openUser({ userId: x.senderUserId, displayName: nameOf(x) });
+}
 // 通知类型 → 图标（对齐 VRCX 通知样式：好友申请/邀请/私信/群组/系统）
 function typeIcon(x) {
   const k = kindOf(x);
@@ -177,7 +184,13 @@ onUnmounted(() => clearInterval(timer));
           <div v-else class="nt-av nt-av-empty">{{ avatarLabel('', x.groupName || nameOf(x)) }}</div>
           <div class="nt-body">
             <div class="nt-top">
-              <b class="nt-name" :style="{ color: trustColor((store.friends || []).find(fr => fr.userId === x.senderUserId)?.trustLevel) }" v-clickable="(e) => (x.senderUserId?.startsWith('usr_') && openUser({ userId: x.senderUserId, displayName: nameOf(x) }))">{{ x.groupName || nameOf(x) }}</b>
+              <!-- 2026-11-17: group notifications must open the group; previously always openUser -->
+              <b
+                class="nt-name"
+                :class="{ 'nt-link': x.senderUserId?.startsWith('usr_') || x.notiGroupId }"
+                :style="{ color: trustColor((store.friends || []).find(fr => fr.userId === x.senderUserId)?.trustLevel) }"
+                v-clickable="(e) => openNotificationTarget(x)"
+              >{{ x.groupName || nameOf(x) }}</b>
               <span class="nt-type"><i class="pi nt-ico" :class="typeIcon(x)"></i>{{ typeLabel(x) }}</span>
               <span class="nt-time mono" :title="date(x.created_at)">{{ time(x.created_at) }}</span>
             </div>

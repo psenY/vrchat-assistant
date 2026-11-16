@@ -33,6 +33,7 @@ async function loadAvatarsPayload(api, limit) {
     version: avatar.version || 0,
     unityVersion: avatar.unityVersion || '',
     authorName: avatar.authorName || '',
+    authorId: avatar.authorId || '',   // 2026-11-17: 供前端点作者名跳用户卡（此前只有名字，无法跳转）
     featured: !!avatar.featured,
   }));
   const favoriteAvatars = (favoriteResult.status === 'fulfilled' && Array.isArray(favoriteResult.value)
