@@ -23,7 +23,24 @@ const isFriend = computed(() => !!(store.friends || []).find((f) => f.userId ===
   // 误判"非好友"。改用权威数据：user-profile 的 localFriend（本地 friends 表）+ user.isFriend（VRChat API）
   || !!(profile.value && (profile.value.localFriend || (profile.value.user && profile.value.user.isFriend))));
 const activeTab = ref('info');
-const profile = ref(null);   // /api/dashboard/user-profile 聚合结果
+// 2026-11-17：初始值从 null 改为「全字段空对象」。
+// 模板里有 31 处 profile.xxx 的裸访问（mutualFriends / groups / worlds / avatars …），
+// profile 为 null 时任何一次访问都会抛 TypeError —— 靠 App.vue 的 onErrorCaptured 兜住
+// 会整块替换成「渲染出错」面板，用户看到的不是「加载中」而是错误。
+// 给每个字段一个空值，就能走各 tab 自己的空态文案（「暂无共同好友」等），语义更准确。
+const EMPTY_PROFILE = {
+  representedGroup: '',
+  mutualFriendCount: 0,
+  mutualGroupCount: 0,
+  mutualFriends: [],
+  mutualGroups: [],
+  groups: [],
+  worlds: [],
+  avatars: [],
+  favoriteWorlds: [],
+  avatarName: '',
+};
+const profile = ref({ ...EMPTY_PROFILE });   // /api/dashboard/user-profile 聚合结果
 const loading = ref(false);
 const error = ref('');
 const events = ref(null);
@@ -195,12 +212,14 @@ async function loadProfile() {
   const rec = profileGuard.begin(user.value.userId);
   loading.value = true;
   error.value = '';
-  profile.value = null;
+  profile.value = { ...EMPTY_PROFILE };
   try {
     const d = await get(`/api/dashboard/user-profile?userId=${encodeURIComponent(rec.key)}`, 60000);
     if (!profileGuard.isCurrent(rec) || user.value.userId !== rec.key) return;   // 过期 ⇒ 丢弃
     if (d && d.error) { error.value = String(d.error); }
-    else profile.value = d || {};
+    // 与默认值合并：接口某些分支（非好友 / 隐私受限）不返回全部字段，
+    // 直接赋值会让模板里 profile.xxx 变成 undefined（再 .length 就抛错）。
+    else profile.value = { ...EMPTY_PROFILE, ...(d || {}) };
   } catch (e) {
     if (!profileGuard.isCurrent(rec) || user.value.userId !== rec.key) return;
     error.value = '加载失败：' + (e.message || e);
