@@ -46,7 +46,7 @@ watch(() => store.instanceModal, async (m) => {
 </script>
 
 <template>
-  <Dialog v-model:visible="visible" header="房间信息" :style="{ width: 'min(440px, 94vw)' }" :dismissable-mask="true" :modal="true" :closeOnEscape="true">
+  <Dialog v-model:visible="visible" header="房间信息" :style="{ width: 'min(440px, 92vw)' }" :dismissable-mask="true" :modal="true" :closeOnEscape="true">
     <div v-if="inst" class="inst">
       <!-- 世界信息 -->
       <div class="inst-world" v-clickable="(e) => (openWorld(inst.worldId))" >

@@ -73,7 +73,7 @@ function instInfo(inst) {
 </script>
 
 <template>
-  <Dialog v-model:visible="visible" :header="g.name || '群组'" :style="{ width: 'min(600px, 94vw)' }" :dismissable-mask="true" :modal="true" :maximizable="!store.isMobile" :closeOnEscape="true">
+  <Dialog v-model:visible="visible" :header="g.name || '群组'" :style="{ width: 'min(600px, 92vw)' }" :dismissable-mask="true" :modal="true" :maximizable="!store.isMobile" :closeOnEscape="true">
     <div v-if="loading" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
     <div v-else-if="!g.groupId" class="empty" style="padding:20px">群组信息不可用</div>
     <div v-else class="gd">

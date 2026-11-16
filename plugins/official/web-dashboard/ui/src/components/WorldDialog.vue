@@ -272,7 +272,7 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
 </script>
 
 <template>
-  <Dialog v-model:visible="visible" :style="{ width: 'min(680px, 95vw)' }" :dismissable-mask="true" :modal="true" :maximizable="!store.isMobile" :closeOnEscape="true">
+  <Dialog v-model:visible="visible" :style="{ width: 'min(680px, 92vw)' }" :dismissable-mask="true" :modal="true" :maximizable="!store.isMobile" :closeOnEscape="true">
     <template #header>
       <div class="wd-head">
         <div class="wd-cover">

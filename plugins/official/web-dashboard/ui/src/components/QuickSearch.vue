@@ -56,7 +56,7 @@ function pick(u) {
 </script>
 
 <template>
-  <Dialog v-model:visible="visible" header="快速搜索" :style="{ width: 'min(460px, 94vw)' }" :dismissable-mask="true" @after-show="focusInput">
+  <Dialog v-model:visible="visible" header="快速搜索" :style="{ width: 'min(460px, 92vw)' }" :dismissable-mask="true" @after-show="focusInput">
     <InputText v-model="q" placeholder="输入玩家名…（Enter 打开资料）" class="qs-input w-full" autocomplete="off" autofocus />
     <div v-if="searching" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
     <div v-else-if="!q.trim()" class="empty" style="padding:16px">输入名字搜索好友 / VRChat 用户</div>

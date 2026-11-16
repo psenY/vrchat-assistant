@@ -373,7 +373,7 @@ async function refresh() {
 
     <!-- 移动端好友抽屉（A1：桌面右侧栏在手机上由此打开；含好友分组/收藏/状态设置） -->
     <Drawer v-if="store.isMobile" v-model:visible="store.friendsOpen" position="right" header="好友列表"
-      class="friends-drawer" :style="{ width: 'min(380px, 94vw)' }">
+      class="friends-drawer" :style="{ width: 'min(380px, 92vw)' }">
       <RightBar />
     </Drawer>
 
@@ -384,7 +384,7 @@ async function refresh() {
     <GroupDialog />
     <InstanceDialog />
     <AvatarDialog />
-    <Dialog v-model:visible="store.previewUrl" header="图片预览" :style="{ width: 'min(720px, 96vw)' }" :dismissable-mask="true">
+    <Dialog v-model:visible="store.previewUrl" header="图片预览" :style="{ width: 'min(720px, 92vw)' }" :dismissable-mask="true">
       <img v-if="store.previewUrl" :src="store.previewUrl" style="width:100%; border-radius:8px" alt="预览" />
     </Dialog>
     <Toast position="bottom-center" />

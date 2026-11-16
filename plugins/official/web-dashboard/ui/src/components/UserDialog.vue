@@ -252,7 +252,7 @@ const rawJson = computed(() => {
 </script>
 
 <template>
-  <Dialog v-model:visible="visible" :style="{ width: 'min(720px, 95vw)' }" :dismissable-mask="true" :modal="true" :maximizable="!store.isMobile" :closeOnEscape="true">
+  <Dialog v-model:visible="visible" :style="{ width: 'min(720px, 92vw)' }" :dismissable-mask="true" :modal="true" :maximizable="!store.isMobile" :closeOnEscape="true">
     <template #header>
       <!-- 加载中：头部只转圈（单个），资料加载完一次性显示 -->
       <div v-if="loading" class="ud-head ud-head-loading">

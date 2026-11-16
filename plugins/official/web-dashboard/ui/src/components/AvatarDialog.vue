@@ -42,7 +42,7 @@ function copyId() {
 </script>
 
 <template>
-  <Dialog v-model:visible="visible" :header="data && data.name ? '模型 · ' + data.name : '模型详情'" :style="{ width: 'min(520px, 94vw)' }"
+  <Dialog v-model:visible="visible" :header="data && data.name ? '模型 · ' + data.name : '模型详情'" :style="{ width: 'min(520px, 92vw)' }"
     :dismissable-mask="true" :modal="true" :closeOnEscape="true" @show="load">
     <div v-if="loading" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
     <div v-else-if="loadError" class="empty" style="padding:20px">
