@@ -502,4 +502,44 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
 .json-pre { background: var(--surface-2); border-radius: 8px; padding: 10px; font-size: 11px; max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
 .wd-note-actions { display: flex; gap: 6px; margin-top: 8px; justify-content: flex-end; }
 
+
+/* 创建房间区（2026-11-17 补）：这一块此前**完全没有样式** ——
+   .inst-create / .ic-title / .ic-row / .ic-label / .ic-go / .ic-result / .ic-loc / .ic-note
+   在模板里用了但 CSS 里从未定义（实测计算样式全是默认值：padding 0、font-size 13、无边框）。
+   表现为「创建房间」四个字和下面的 chip 挤在一起，看不出是一个独立功能区。 */
+.inst-create {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  background: var(--surface-2);
+}
+.ic-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 10px;
+}
+.ic-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.ic-row:last-child { margin-bottom: 0; }
+.ic-label { font-size: 11.5px; color: var(--text-dim); min-width: 28px; }
+.ic-go { margin-left: auto; }
+.ic-result {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-soft);
+}
+.ic-loc { font-size: 12px; word-break: break-all; }
+.ic-note { font-size: 11px; color: var(--text-dim); width: 100%; }
+@media (max-width: 899px) {
+  .inst-create { padding: 12px; }
+  .ic-go { margin-left: 0; }
+}
 </style>

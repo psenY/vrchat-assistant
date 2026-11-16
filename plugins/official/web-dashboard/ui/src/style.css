@@ -583,6 +583,87 @@ button { font-family: inherit; }
 }
 
 
+
+/* ── 2026-11-17：补齐「模板用了但 CSS 从未定义」的类（35 个中的视觉相关部分）──
+   这批类的共同点：不报错、不空白，只是排版散架 —— 靠肉眼很难发现是「缺样式」而不是「设计如此」。 */
+
+/* 右侧栏：标题 / 搜索框 / 关注图标 */
+
+/* 2026-11-17 第二批：搜索框 / 空态 / 列表头的样式补齐 */
+.fv-head { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-dim); margin-bottom: 8px; }
+.chip-src { font-size: 9.5px; color: var(--text-dim); margin-left: 4px; opacity: 0.8; }
+.nt-unseen { font-weight: 600; color: var(--text); }
+.sv-input, .ta-input, .ws-input {
+  width: 100%; height: 34px; padding: 0 12px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
+  color: var(--text); font-size: 13px; font-family: inherit;
+}
+.sv-input:focus-visible, .ta-input:focus-visible, .ws-input:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent);
+}
+.sv-input::placeholder, .ta-input::placeholder, .ws-input::placeholder { color: var(--text-dim); }
+.page-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.set-loading { font-size: 12px; color: var(--text-dim); padding: 8px 0; }
+.ws-visits { font-size: 11px; color: var(--text-dim); }
+
+.rb-title { font-size: 12.5px; font-weight: 600; color: var(--text); letter-spacing: 0.02em; }
+.rs-input {
+  flex: 1; min-width: 0; height: 30px; padding: 0 10px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
+  color: var(--text); font-size: 12.5px; font-family: inherit;
+}
+.rs-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.rs-input::placeholder { color: var(--text-dim); }
+.rb-watch { font-size: 10px; color: var(--accent-2); margin-left: 4px; flex: none; }
+
+/* 快速搜索输入框 */
+.qs-input { width: 100%; }
+
+/* 页脚图标与安全模式徽章 */
+.f-dot-ico { font-size: 10px; margin-right: 4px; }
+.safe-badge { color: var(--warn); }
+
+/* 世界弹窗：作者世界列表 / 相册网格 / 备注 / 外链 */
+.aw-list { display: flex; flex-direction: column; gap: 6px; }
+.aw-item { display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 8px; }
+.aw-item:hover { background: var(--surface-2); }
+.aw-thumb { width: 44px; height: 28px; border-radius: 6px; object-fit: cover; flex: none; background: var(--surface-3); }
+.aw-name { flex: 1; min-width: 0; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aw-fav { font-size: 10px; color: var(--text-dim); flex: none; }
+
+.wp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.wp-card { position: relative; padding: 0; border: 1px solid var(--border-soft); border-radius: 8px; overflow: hidden; background: var(--surface-2); cursor: pointer; }
+.wp-card:hover { border-color: var(--accent); }
+.wp-img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
+.wp-date { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 6px; font-size: 10px; color: var(--on-overlay); background: var(--overlay-soft); }
+
+.wd-web { display: inline-flex; align-items: center; margin-left: 4px; color: var(--accent); }
+.wd-note { font-size: 11.5px; color: var(--text-dim); }
+
+/* 模型弹窗徽章 / 玩家 ID / BOOTH 输入框 / 省略号 */
+.wd-badge { font-size: 10px; color: var(--text-dim); }
+.id-text { word-break: break-all; font-size: 11.5px; }
+.bh-input {
+  width: 100%; height: 34px; padding: 0 12px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
+  color: var(--text); font-size: 13px; font-family: inherit;
+}
+.bh-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.bh-input::placeholder { color: var(--text-dim); }
+.ellipsis { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 动态：类型图标 / 展开动作 / 无限滚动哨兵 */
+.ctype-ico { font-size: 11px; color: var(--text-dim); }
+.ed-actions { display: flex; gap: 4px; align-items: center; }
+.feed-sentinel { height: 1px; }
+
+/* 好友页容器（此前无 padding，内容贴边） */
+.friends-view { padding: 0; }
+
+/* 世界足迹：最小化标记 */
+.ws-min { font-size: 10px; color: var(--text-dim); }
+
+
 /* ═══ 2026-11-17：移动端横向 chips 的「可滑动」可见性 ═══
    问题（实测 390px）：.ft-chips 是 nowrap + overflow-x:auto，右侧 3 个 chip（模型变动/简介变更/
    等级变动）被裁在滚动区外，而界面**没有任何暗示可以滑**（无渐隐、无滚动条）⇒ 用户以为筛选只有
