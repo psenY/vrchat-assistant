@@ -33,17 +33,32 @@ import { imgUrl } from './api.js';
 import { readPref, apply, bindSystemWatcher } from './theme.js';
 import { clickable } from './directives/clickable.js';
 
-// iOS 软键盘修复：键盘弹出时 visualViewport 高度小于 100dvh，把实际值写到 --vvh，
-// 壳体加 has-vvk 类后改用该高度（style.css），fixed tabbar/header 不再被顶飞
-if (window.visualViewport && /iP(hone|ad|od)/.test(navigator.userAgent)) {
+// 软键盘修复（2026-11-17 扩到全平台）：键盘弹出时 visualViewport 高度小于 100dvh，
+// 把实际值写到 --vvh，壳体加 has-vvk 类后改用该高度（style.css），fixed tabbar/header 不再被顶飞。
+//
+// 原实现只在 iOS 上挂载。实测 Android Chrome 的软键盘同样会遮住 fixed 底栏
+// （visualViewport 高度变化行为一致）⇒ 去掉 UA 判断，改为「有 visualViewport 就接」。
+//
+// 另一个坑：app-shell 在登录页不存在（v-else 分支），首次 apply() 时
+// querySelector 返回 null 会静默什么都不做。改为「查到才 toggle」并在
+// 稍后再补一次（DOM 就绪 / 路由切换后），保证登录后进面板也能拿到状态。
+if (window.visualViewport) {
   const vv = window.visualViewport;
   const apply = () => {
     const kbVisible = vv.height < window.innerHeight - 40;
     document.documentElement.style.setProperty('--vvh', vv.height + 'px');
-    document.querySelector('.app-shell')?.classList.toggle('has-vvk', kbVisible);
+    const shell = document.querySelector('.app-shell');
+    if (shell) shell.classList.toggle('has-vvk', kbVisible);
   };
   vv.addEventListener('resize', apply);
+  vv.addEventListener('scroll', apply);   // iOS 键盘弹出时先 scroll 后 resize，补一次更稳
   apply();
+  // DOM 就绪后再补一次（登录页 → 面板切换时 app-shell 才出现）
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', apply, { once: true });
+  } else {
+    setTimeout(apply, 0);
+  }
 }
 
 // 图片策略：VRChat 图片统一走路由器代理（局域网秒连 + 后端 6h 缓存），
