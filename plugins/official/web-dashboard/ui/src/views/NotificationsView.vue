@@ -136,7 +136,12 @@ function nameOf(x) {
 // 通知标题跳转：群组通知 -> 群组；用户通知 -> 用户；两者都没有则不可点。
 function openNotificationTarget(x) {
   if (!x) return;
-  if (x.notiGroupId && String(x.notiGroupId).startsWith('grp_')) return openGroup(x.notiGroupId);
+  // 2026-11-17：这个端点是 server/routes/social.js 构造的 DTO，群组字段名是 **groupId**，
+  // 而前端一直读 notiGroupId（那是 dashboard 服务的字段名）⇒ 字段名不匹配，群组通知点不开。
+  // 实测：/api/dashboard/notifications 返回 50 条里 39 条有 groupId，但 notiGroupId 一条都没有。
+  // 两个名字都认，兼容两种 DTO 来源。
+  const gid = x.notiGroupId || x.groupId;
+  if (gid && String(gid).startsWith('grp_')) return openGroup(String(gid));
   if (x.senderUserId && String(x.senderUserId).startsWith('usr_')) return openUser({ userId: x.senderUserId, displayName: nameOf(x) });
 }
 // 通知类型 → 图标（对齐 VRCX 通知样式：好友申请/邀请/私信/群组/系统）
@@ -187,7 +192,7 @@ onUnmounted(() => clearInterval(timer));
               <!-- 2026-11-17: group notifications must open the group; previously always openUser -->
               <b
                 class="nt-name"
-                :class="{ 'nt-link': x.senderUserId?.startsWith('usr_') || x.notiGroupId }"
+                :class="{ 'nt-link': x.senderUserId?.startsWith('usr_') || x.notiGroupId || x.groupId }"
                 :style="{ color: trustColor((store.friends || []).find(fr => fr.userId === x.senderUserId)?.trustLevel) }"
                 v-clickable="(e) => openNotificationTarget(x)"
               >{{ x.groupName || nameOf(x) }}</b>

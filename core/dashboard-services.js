@@ -582,7 +582,13 @@ export function registerDashboardServices(loader, ctx) {
         notiMessage: src.message || '',
         notiTitle: src.title || '',
         notiGroupName: ((src.data && src.data.groupName) || gName || (src.title ? String(src.title).split(':')[0].trim() : '') || ''),
-        notiGroupId: ((src.data && src.data.groupId) || ''),
+                // 2026-11-17：groupId 也可能藏在 link 里（生产实测 'group:grp_xxx' 形态），
+        // 只读 data.groupId 会让这类通知点不开群组。link 的两种形态：
+        //   group:grp_xxx            → 群组
+        //   event:grp_xxx,cal_yyy    → 群组活动
+        notiGroupId: ((src.data && src.data.groupId)
+          || (String(src.link || '').match(/^(?:group|event):(grp_[0-9a-f-]+)/i) || [])[1]
+          || ''),
         groupId: content.groupId || (content.role && content.role.groupId) || '',
         // group-role-updated 角色详情（content.role 嵌套；字段错位 T4）供前端详单
         roleName: (content.role && content.role.name) || '',

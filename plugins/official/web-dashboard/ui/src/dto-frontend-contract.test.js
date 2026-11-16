@@ -56,4 +56,47 @@ describe('后端 DTO × 前端读取', () => {
     const missing = fe.filter((f) => !be.has(f));
     expect(missing, '这些字段前端在读但后端不提供，永远是 undefined: ' + missing.join(', ')).toEqual([]);
   });
+
+describe('通知 DTO 的 groupId 提取（2026-11-17）', () => {
+  // 生产实测（106 条 group.* 通知）：94 条能从 data.groupId 取到，
+  // 12 条没有 data.groupId、但 link 里有 'group:grp_xxx' / 'event:grp_xxx,cal_yyy'。
+  // 修复前这 12 条点不开群组。
+  const src = readFileSync(path.join(REPO, 'core/dashboard-services.js'), 'utf8');
+
+  it('notiGroupId 必须同时支持 data.groupId 与 link 提取', () => {
+    expect(src, '缺 data.groupId 分支').toMatch(/src\.data && src\.data\.groupId/);
+    expect(src, '缺 link 提取分支').toMatch(/group\|event\):\(grp_/);
+  });
+
+  it('link 提取的正则能覆盖生产里的两种形态', () => {
+    const re = /^(?:group|event):(grp_[0-9a-f-]+)/i;
+    expect('group:grp_6f7facb6-14d1-49a3-8079-2cf89433d397'.match(re)[1])
+      .toBe('grp_6f7facb6-14d1-49a3-8079-2cf89433d397');
+    expect('event:grp_b33be984-4b29-46f2-a19b-3acfff8aac00,cal_9fa5b304'.match(re)[1])
+      .toBe('grp_b33be984-4b29-46f2-a19b-3acfff8aac00');
+    // 不该误伤：user: 链接不是群组
+    expect('user:usr_f5dece68-ac1a-4195-a563-c9f36cac77de'.match(re)).toBeNull();
+  });
+});
+
+describe('通知群组跳转的字段名（2026-11-17）', () => {
+  // 缺陷：/api/dashboard/notifications 由 server/routes/social.js 构造 DTO，群组字段名是 groupId；
+  // 而 NotificationsView 一直读 notiGroupId（dashboard 服务的字段名）⇒ 群组通知点不开。
+  // 生产实测：50 条通知里 39 条有 groupId，notiGroupId 一条都没有。
+  const view = readFileSync(path.join(SRC, 'views/NotificationsView.vue'), 'utf8');
+  const social = readFileSync(path.join(REPO, 'plugins/official/web-dashboard/server/routes/social.js'), 'utf8');
+
+  it('后端 DTO 里群组字段的实际名字（用来钉住这份契约）', () => {
+    expect(social, 'social.js 应产出 groupId').toMatch(/groupId:\s*\(n\.data/);
+  });
+
+  it('前端必须同时认 notiGroupId 与 groupId（两个 DTO 来源字段名不同）', () => {
+    expect(view, '缺 groupId 兼容（const gid 赋值处）').toMatch(/const gid = x\.notiGroupId \|\| x\.groupId;/);
+    expect(view, '打开群组时应使用合并后的变量').toMatch(/openGroup\(String\(gid\)\)/);
+  });
+
+  it('可点状态也要认 groupId（否则能点但不变色）', () => {
+    expect(view).toMatch(/'nt-link':[^}]*x\.groupId/);
+  });
+});
 });
