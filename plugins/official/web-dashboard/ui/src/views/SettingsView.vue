@@ -137,7 +137,7 @@ onMounted(load);
         </div>
         <div class="set-actions">
           <Button :loading="saving" label="保存" icon="pi pi-check" @click="save" />
-          <Button text label="刷新" icon="pi pi-refresh" @click="load" />
+          <Button text label="刷新" icon="pi pi-refresh" :loading="loading" @click="load" />
         </div>
       </template>
     </div>

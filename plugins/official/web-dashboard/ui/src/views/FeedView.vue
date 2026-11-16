@@ -699,7 +699,7 @@ onUnmounted(() => {
              撤掉对用户可见的"上限"语义：上限只作**自动触底**的静默保护，手动按钮永远可用。 -->
         <div v-if="store.feedMoreError" class="feed-more-err">
           <span>加载更多失败：{{ store.feedMoreError }}</span>
-          <Button label="重试" size="small" text icon="pi pi-refresh" @click="loadMoreFeed()" />
+          <Button label="重试" size="small" text icon="pi pi-refresh" :loading="store.feedLoadingMore" @click="loadMoreFeed()" />
         </div>
         <Button v-else-if="store.feedHasMore" :label="store.feedLoadingMore ? '加载中…' : '加载更多'" text size="small" icon="pi pi-angle-down" @click="loadMoreFeed()" />
         <span v-else-if="store.feedEvents.length" class="feed-end">— 已加载全部动态 —</span>

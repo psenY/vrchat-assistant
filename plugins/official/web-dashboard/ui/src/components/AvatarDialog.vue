@@ -48,7 +48,7 @@ function copyId() {
     <div v-else-if="loadError" class="empty" style="padding:20px">
       <i class="pi pi-id-card empty-icon" aria-hidden="true"></i>
       模型加载失败：{{ loadError }}
-      <div style="margin-top:12px"><Button size="small" icon="pi pi-refresh" label="重试" @click="load" /></div>
+      <div style="margin-top:12px"><Button size="small" icon="pi pi-refresh" label="重试" :loading="loading" @click="load" /></div>
     </div>
     <div v-else-if="data" class="avd-body">
       <img v-if="data.imageUrl" :src="data.imageUrl" :alt="data.name" class="avd-img" loading="lazy" />

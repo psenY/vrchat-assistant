@@ -215,7 +215,7 @@ const statusText = (f) => {
     <div class="fv-head">
       <h2><i class="pi pi-star"></i> 收藏</h2>
       <span class="fv-count">{{ loading ? '加载中…' : ((worlds ? worlds.length : 0) + (avatars ? avatars.length : 0) + (friends ? friends.length : 0)) + ' 项' }}</span>
-      <Button size="small" text icon="pi pi-refresh" title="刷新" @click="reload" aria-label="刷新" />
+      <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="reload" aria-label="刷新" />
     </div>
 
     <Tabs v-model:value="tab" :scrollable="true">

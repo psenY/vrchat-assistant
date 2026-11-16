@@ -50,7 +50,7 @@ onUnmounted(() => { if (timer) clearInterval(timer); });
     <div class="pl-head">
       <h2><i class="pi pi-id-card"></i> 房间玩家</h2>
       <span class="pl-count">当前实例同房好友 · 30 秒自动刷新</span>
-      <Button size="small" text icon="pi pi-refresh" title="刷新" @click="load" aria-label="刷新" />
+      <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="load" aria-label="刷新" />
     </div>
 
     <div v-if="data === null" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>

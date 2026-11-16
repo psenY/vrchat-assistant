@@ -78,7 +78,7 @@ onMounted(load);
         <button v-for="s in SORTS" :key="s.v" class="chip" :class="{ active: sortBy === s.v }" @click="setSort(s.v)">{{ s.l }}</button>
       </div>
       <span class="ws-count">最近去过的世界</span>
-      <Button size="small" text icon="pi pi-refresh" title="刷新" @click="reload" aria-label="刷新" />
+      <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="reload" aria-label="刷新" />
     </div>
 
     <!-- 好友地图统计：好友群体最近 N 天去过的世界热度（发现好玩的图） -->

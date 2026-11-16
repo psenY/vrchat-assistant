@@ -297,7 +297,7 @@ async function refresh() {
         <div v-if="store.loadError" class="load-error-banner">
           <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
           <span>加载失败：{{ store.loadError }}</span>
-          <Button label="重试" size="small" text icon="pi pi-refresh" @click="load()" />
+          <Button label="重试" size="small" text icon="pi pi-refresh" :loading="store.feedLoading" @click="load()" />
         </div>
         <Transition name="view-fade" mode="out-in">
           <FeedView v-if="store.view === 'feed'" key="feed" />
