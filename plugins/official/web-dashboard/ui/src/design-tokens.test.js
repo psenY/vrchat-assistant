@@ -89,4 +89,20 @@ describe('CSS 令牌卫生', () => {
     // 所以这里只报告，不强制失败——真正的目标是「不要留一堆没人用的颜色令牌」。
     expect(dead.length, '无人引用的令牌：' + dead.join(', ')).toBeLessThanOrEqual(6);
   });
+
+  it('style.css 自身也不得写死颜色（第 4 轮只查了 .vue）', () => {
+    // 允许：令牌定义行（--x: #hex）、mask 渐变里的 #000（遮罩需要纯黑）。
+    // ⚠️ 注释必须先剥掉：块注释的续行不以 * 开头（如「浅色令牌里 accent 变深（#7c3aed）」），
+    //    按行首判断会把这些历史说明当成真颜色（第一版就是这么误报 3 条的）。
+    const stripped = styleCss.replace(/\/\*[\s\S]*?\*\//g, '');
+    const ALLOW_LINE = [/^\s*--[\w-]+:\s*#/, /mask-image:/, /^\s*\/\//];
+    const bad = [];
+    for (const line of stripped.split('\n')) {
+      if (ALLOW_LINE.some((re) => re.test(line))) continue;
+      for (const m of line.matchAll(/#[0-9a-fA-F]{3,8}\b/g)) {
+        bad.push(m[0] + '  ::  ' + line.trim().slice(0, 60));
+      }
+    }
+    expect(bad, 'style.css 里的硬编码颜色绕过了明暗两套令牌:\n' + bad.join('\n')).toEqual([]);
+  });
 });
