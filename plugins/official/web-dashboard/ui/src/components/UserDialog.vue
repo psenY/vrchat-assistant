@@ -226,8 +226,10 @@ async function openJoin() {
   try {
     const d = await post('/api/dashboard/invite-request', { userId: user.value.userId });
     toast(d.ok ? '已发送加入请求' : (d.error || '发送失败'), d.ok ? 'success' : 'error');
-  } catch {
-    toast('发送请求失败', 'error');
+  } catch (e) {
+    // 其它 65 处错误 toast 都带原始原因（'XXX失败：' + e.message），只有这里吞掉 ——
+    // 用户看到「发送请求失败」但不知道是网络、未登录还是该用户不接受邀请。2026-11-17。
+    toast('发送请求失败：' + (e.message || e), 'error');
   }
 }
 
