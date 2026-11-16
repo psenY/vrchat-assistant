@@ -118,7 +118,7 @@ async function act(x, action) {
     toast(action === 'accept' ? '已接受好友申请' : action === 'decline' ? '已拒绝' : action === 'see' ? '已标为已读' : '已隐藏', 'success');
   } catch (e) {
     current.value = prev;
-    toast('操作失败：' + (e.message || e), 'error');
+    toast(({accept:'接受好友申请失败', decline:'拒绝失败', see:'标记已读失败', hide:'隐藏失败'}[action] || '操作失败') + '：' + (e.message || e), 'error');
   } finally {
     acting.value.delete(key);
   }

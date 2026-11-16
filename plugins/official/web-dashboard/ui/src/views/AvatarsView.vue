@@ -56,7 +56,7 @@ async function toggleFav(a) {
     else favAvatars.value = [a, ...favAvatars.value];
     toast(fav ? '已取消收藏' : '已收藏', 'success');
   } catch (e) {
-    toast('操作失败：' + (e.message || e), 'error');
+    toast((fav ? '取消收藏失败：' : '收藏失败：') + (e.message || e), 'error');
   }
 }
 

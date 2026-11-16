@@ -69,7 +69,7 @@ async function onToggleFavFriend() {
       } else toast((r && r.error) || '收藏失败', 'error');
     }
   } catch (e) {
-    toast('操作失败：' + (e.message || e), 'error');
+    toast((isFavFriend.value ? '取消收藏失败：' : '收藏失败：') + (e.message || e), 'error');
   } finally {
     favBusy = false;
   }
@@ -94,7 +94,7 @@ async function onToggleTracked() {
       toast('已添加追踪，正在拉取资料…', 'success');
     }
   } catch (e) {
-    toast('操作失败：' + (e.message || e), 'error');
+    toast((isTrackedUser.value ? '移除追踪失败：' : '添加追踪失败：') + (e.message || e), 'error');
   } finally {
     trackBusy = false;
   }

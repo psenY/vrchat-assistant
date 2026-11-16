@@ -198,7 +198,7 @@ async function toggleFav() {
       else toast(d.error || '收藏失败', 'error');
     }
   } catch (e) {
-    toast('操作失败：' + (e.message || e), 'error');
+    toast((faved.value ? '取消收藏失败：' : '收藏失败：') + (e.message || e), 'error');
   } finally { favBusy.value = false; }
 }
 
