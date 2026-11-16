@@ -57,6 +57,8 @@ async function load() {
   if (worldGuard.isCurrent(rec)) loading.value = false;
 }
 const worldGuard = createSeqGuard();
+const printsGuard = createSeqGuard();
+const authorGuard = createSeqGuard();
 watch(() => store.worldModal, (v) => { if (v) load(); });
 
 const infoFacts = computed(() => {
@@ -232,16 +234,22 @@ const wpPreviewOpen = ref(false);
 function previewPrint(p) { wpPreview.value = p; wpPreviewOpen.value = true; }
 async function loadWorldPrints() {
   if (printsLoaded || photosLoading.value || !world.value || !world.value.worldId) return;
+  // 竞态守卫（2026-11-17 竞态审计）：原实现在 await 之后才读 world.value.worldId，”
+  // 若加载期间切到别的世界，会把**新世界**的相册当成已加载（printsLoaded=true），
+  // 而过滤用的又是新 id ⇒ 世界 B 的相册永远不再请求。改为先锁住发起时的 worldId。”
+  const wid = world.value.worldId;
+  const rec = printsGuard.begin(wid);
   photosLoading.value = true;
   try {
     const r = await get('/api/dashboard/prints?limit=100');
+    if (!printsGuard.isCurrent(rec)) return;   // 已切世界 ⇒ 丢弃，且不标 loaded
     const all = (r && r.prints) || [];
-    worldPrints.value = all.filter((p) => p.worldId === world.value.worldId);
+    worldPrints.value = all.filter((p) => p.worldId === wid);
     printsLoaded = true;
   } catch {
     /* 相册加载失败静默 */
   } finally {
-    photosLoading.value = false;
+    if (printsGuard.isCurrent(rec)) photosLoading.value = false;
   }
 }
 watch(() => [activeTab, world.value && world.value.worldId], ([t]) => {
@@ -256,15 +264,20 @@ async function loadAuthorWorlds() {
   const aid = world.value && world.value.authorId;
   if (!aid || authorLoading.value) return;
   if (authorLoaded.value) return;
+  // 竞态守卫（同上）：aid 在 await 前捕获了，但响应回来不校验 —— 切到别的世界后
+  // 会把原作者的其它世界填进新世界的「作者世界」tab，并置 authorLoaded=true。
+  const rec = authorGuard.begin(aid);
   authorLoading.value = true;
   try {
     const r = await get('/api/dashboard/worlds-by-author?authorId=' + encodeURIComponent(aid) + '&limit=10');
+    if (!authorGuard.isCurrent(rec)) return;
     authorWorlds.value = (r && r.worlds) || [];
     authorLoaded.value = true;
   } catch (e) {
+    if (!authorGuard.isCurrent(rec)) return;
     toast('加载作者世界失败：' + (e.message || e), 'error');
   } finally {
-    authorLoading.value = false;
+    if (authorGuard.isCurrent(rec)) authorLoading.value = false;
   }
 }
 

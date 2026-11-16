@@ -3,6 +3,7 @@ import { ref, computed, watch } from 'vue';
 import { store, closeGroup, copyText, openWorld } from '../store.js';
 import { get, imgUrl } from '../api.js';
 import { date } from '../utils.js';
+import { createSeqGuard } from '../utils/seq-guard.js';
 
 const visible = computed({
   get: () => !!store.groupModal,
@@ -20,9 +21,13 @@ watch(visible, (v) => {
   if (v && store.groupModal) loadGroup();
 });
 
+const loadGuard = createSeqGuard();
 async function loadGroup() {
   const gid = typeof store.groupModal === 'string' ? store.groupModal : (store.groupModal && store.groupModal.groupId);
   if (!gid) return;
+  // 竞态守卫（2026-11-17）：弹窗可切换群组，先发出的请求后返回会把 A 的数据写进 B。
+  // 这里用 Promise.allSettled 并发三路，晚到的整批一起丢弃（不能只判断其中一路）。
+  const rec = loadGuard.begin(gid);
   loading.value = true;
   try {
     // 群组信息（缓存 30min）+ 本地历史公告（秒回）并行
@@ -31,13 +36,16 @@ async function loadGroup() {
       get(`/api/dashboard/group-announcements?groupId=${encodeURIComponent(gid)}`),
       get(`/api/dashboard/group-posts?groupId=${encodeURIComponent(gid)}&n=30`),
     ]);
+    if (!loadGuard.isCurrent(rec)) return;   // 已切换到别的群组 ⇒ 整批丢弃
     g.value = (d.status === 'fulfilled' && d.value && !d.value.error) ? d.value : { groupId: gid };
     announcements.value = (a.status === 'fulfilled' && a.value && a.value.announcements) || [];
     posts.value = (p.status === 'fulfilled' && p.value && p.value.posts) || [];
   } catch {
+    if (!loadGuard.isCurrent(rec)) return;
     g.value = { groupId: gid };
+  } finally {
+    if (loadGuard.isCurrent(rec)) loading.value = false;
   }
-  loading.value = false;
   // 默认 tab：有公告进公告，有帖子进帖子，否则进房间
   tab.value = hasAnnouncements.value ? 'ann' : (hasPosts.value ? 'posts' : 'rooms');
 }

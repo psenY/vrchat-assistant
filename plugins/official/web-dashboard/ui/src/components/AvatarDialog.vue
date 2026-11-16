@@ -2,6 +2,7 @@
 import { ref, computed } from 'vue';
 import { store, closeAvatar, copyText } from '../store.js';
 import { get } from '../api.js';
+import { createSeqGuard } from '../utils/seq-guard.js';
 
 const visible = computed({
   get: () => !!store.avatarModal,
@@ -15,20 +16,27 @@ const loading = ref(false);
 // 弹窗打开时按 avatarId 拉详情（缓存 5 分钟）
 const avatarId = computed(() => (store.avatarModal && (store.avatarModal.avatarId || store.avatarModal)) || '');
 
+const loadGuard = createSeqGuard();
 async function load() {
   if (!avatarId.value) return;
+  // 竞态守卫（2026-11-17）：弹窗可切换对象（点开模型 A 的详情 → 未等响应就点开 B）。
+  // 原实现 await 后直接赋值，先发出的请求后返回会把 A 的数据写进 B 的界面。
+  const rec = loadGuard.begin(avatarId.value);
   loading.value = true;
   loadError.value = '';
   try {
-    const r = await get(`/api/dashboard/avatar?avatarId=${encodeURIComponent(avatarId.value)}`);
+    const r = await get(`/api/dashboard/avatar?avatarId=${encodeURIComponent(rec.key)}`);
+    if (!loadGuard.isCurrent(rec) || avatarId.value !== rec.key) return;   // 过期 ⇒ 丢弃
     if (r && r.error) throw new Error(r.error);
     data.value = r && r.avatarId ? r : null;
     if (!data.value) throw new Error('模型不存在');
   } catch (e) {
+    if (!loadGuard.isCurrent(rec) || avatarId.value !== rec.key) return;
     loadError.value = String(e.message || e);
     data.value = null;
+  } finally {
+    if (loadGuard.isCurrent(rec)) loading.value = false;
   }
-  loading.value = false;
 }
 
 // 打开 VRChat 模型页（网页版模型链接）
