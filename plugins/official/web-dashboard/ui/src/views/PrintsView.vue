@@ -163,8 +163,8 @@ onMounted(load);
     <div class="pr-head">
       <h2><i class="pi pi-images"></i> 媒体</h2>
       <div class="pr-tabs" role="group" aria-label="媒体类型">
-        <button class="chip" :class="{ active: tab === 'prints' }" @click="switchTab('prints')">相册{{ prints ? ' (' + prints.length + ')' : '' }}</button>
-        <button class="chip" :class="{ active: tab === 'gallery' }" @click="switchTab('gallery')">画廊{{ gallery ? ' (' + gallery.length + ')' : '' }}</button>
+        <button class="chip" :class="{ active: tab === 'prints' }" :aria-pressed="(tab === 'prints').toString()" @click="switchTab('prints')">相册{{ prints ? ' (' + prints.length + ')' : '' }}</button>
+        <button class="chip" :class="{ active: tab === 'gallery' }" :aria-pressed="(tab === 'gallery').toString()" @click="switchTab('gallery')">画廊{{ gallery ? ' (' + gallery.length + ')' : '' }}</button>
       </div>
       <span class="pr-count">{{ tab === 'prints' ? 'VRChat Plus 照片' : '资料展示图' }}</span>
       <Button size="small" icon="pi pi-upload" :loading="uploading" :label="tab === 'prints' ? '上传' : '上传'" :title="tab === 'prints' ? '上传照片到 VRChat Plus 相册' : '上传图片到 VRChat Plus 画廊'" @click="pickImage" />
@@ -173,8 +173,8 @@ onMounted(load);
     </div>
 
     <div v-if="tab === 'prints' && worldChips.length" class="ws-chips" role="group" aria-label="按世界筛选">
-      <button class="chip" :class="{ active: worldFilter === 'all' }" @click="worldFilter = 'all'">全部</button>
-      <button v-for="w in worldChips" :key="w.key" class="chip" :class="{ active: worldFilter === w.key }" @click="worldFilter = w.key">{{ w.name }}<span class="chip-n">{{ w.n }}</span></button>
+      <button class="chip" :class="{ active: worldFilter === 'all' }" :aria-pressed="(worldFilter === 'all').toString()" @click="worldFilter = 'all'">全部</button>
+      <button v-for="w in worldChips" :key="w.key" class="chip" :class="{ active: worldFilter === w.key }" :aria-pressed="(worldFilter === w.key).toString()" @click="worldFilter = w.key">{{ w.name }}<span class="chip-n">{{ w.n }}</span></button>
     </div>
     <div v-if="loading && !items.length" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
     <div v-else-if="error && !items.length" class="empty" style="padding:24px">{{ error }}</div>

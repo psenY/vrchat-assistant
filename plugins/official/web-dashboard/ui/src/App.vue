@@ -258,7 +258,7 @@ async function refresh() {
         <Button v-if="store.isMobile" icon="pi pi-users" text rounded aria-label="好友列表" title="好友列表"
           @click="store.friendsOpen = true" />
         <Button :icon="store.notifyEnabled ? 'pi pi-bell' : 'pi pi-bell-slash'" text rounded
-          :aria-label="store.notifyEnabled ? '关闭通知提醒' : '开启通知提醒'" :title="store.notifyEnabled ? '通知提醒已开启' : '开启通知提醒（好友请求/邀请时桌面弹窗）'"
+          :aria-label="store.notifyEnabled ? '关闭通知提醒' : '开启通知提醒'" :title="store.notifyEnabled ? '关闭通知提醒（当前已开启）' : '开启通知提醒（好友请求/邀请时桌面弹窗）'"
           :class="{ 'notify-on': store.notifyEnabled }" @click="onToggleNotify">
           <span v-if="store.notifCount" class="header-bell-dot" :title="store.notifCount + ' 条未读通知'">{{ store.notifCount > 99 ? '99+' : store.notifCount }}</span>
         </Button>
@@ -274,7 +274,7 @@ async function refresh() {
       <nav class="nav-rail">
         <template v-for="gr in NAV_GROUPS" :key="'r-' + gr.g">
           <div class="rail-group">{{ gr.g }}</div>
-          <button v-for="item in gr.items" :key="item.view" class="nav-item" :class="{ active: store.view === item.view }" @click="setView(item.view)">
+          <button v-for="item in gr.items" :key="item.view" class="nav-item" :class="{ active: store.view === item.view }" :aria-current="store.view === item.view ? 'page' : undefined" @click="setView(item.view)">
             <span class="ni-ico"><i :class="item.ico"></i></span>
             <span>{{ item.label }}<span v-if="item.view === 'notifications' && store.notifCount" class="nav-badge">{{ store.notifCount > 99 ? '99+' : store.notifCount }}</span><span v-else-if="item.view === 'announcements' && store.annHasNew" class="nav-badge">新</span></span>
           </button>
@@ -363,7 +363,7 @@ async function refresh() {
       <div class="drawer-nav">
         <template v-for="gr in NAV_GROUPS" :key="gr.g">
           <div class="drawer-group">{{ gr.g }}</div>
-          <button v-for="item in gr.items" :key="item.view" class="nav-item" :class="{ active: store.view === item.view }" @click="setView(item.view)">
+          <button v-for="item in gr.items" :key="item.view" class="nav-item" :class="{ active: store.view === item.view }" :aria-current="store.view === item.view ? 'page' : undefined" @click="setView(item.view)">
             <span class="ni-ico"><i :class="item.ico"></i></span>
             <span>{{ item.label }}<span v-if="item.view === 'notifications' && store.notifCount" class="nav-badge">{{ store.notifCount > 99 ? '99+' : store.notifCount }}</span><span v-else-if="item.view === 'announcements' && store.annHasNew" class="nav-badge">新</span></span>
           </button>

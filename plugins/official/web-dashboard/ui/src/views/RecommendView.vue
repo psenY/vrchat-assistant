@@ -93,7 +93,7 @@ onMounted(load);
     </div>
 
     <div class="rc-chips" role="group" aria-label="推荐主题">
-      <button v-for="t in THEMES" :key="t.v" class="chip" :class="{ active: theme === t.v }" @click="setTheme(t.v)">{{ t.l }}</button>
+      <button v-for="t in THEMES" :key="t.v" class="chip" :class="{ active: theme === t.v }" :aria-pressed="(theme === t.v).toString()" @click="setTheme(t.v)">{{ t.l }}</button>
     <div class="rc-legend" title="综合评分 = 收藏×2 + 在线人数×10 + Planet热度 + 主题加分 + 新图加分 + 作者偏好">分数 = 收藏×2 + 在线×10 + Planet热度 + 主题/新图/作者加分</div>
     </div>
 

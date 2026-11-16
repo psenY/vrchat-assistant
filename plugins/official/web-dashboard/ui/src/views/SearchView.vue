@@ -87,7 +87,7 @@ onUnmounted(() => clearTimeout(debounceTimer));
     </div>
 
     <div class="sv-types" role="group" aria-label="搜索类型">
-      <button v-for="t in TYPES" :key="t.v" class="chip" :class="{ active: type === t.v }" @click="setType(t.v)">{{ t.l }}</button>
+      <button v-for="t in TYPES" :key="t.v" class="chip" :class="{ active: type === t.v }" :aria-pressed="(type === t.v).toString()" @click="setType(t.v)">{{ t.l }}</button>
     </div>
 
     <div v-if="recent.length" class="sv-recent" role="group" aria-label="最近搜索">

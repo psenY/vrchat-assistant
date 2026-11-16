@@ -53,7 +53,7 @@ onMounted(load);
     </div>
 
     <div class="wr-chips" role="group" aria-label="报告天数">
-      <button v-for="d in [7, 14, 30]" :key="d" class="chip" :class="{ active: days === d }" @click="setDays(d)">近 {{ d }} 天</button>
+      <button v-for="d in [7, 14, 30]" :key="d" class="chip" :class="{ active: days === d }" :aria-pressed="(days === d).toString()" @click="setDays(d)">近 {{ d }} 天</button>
     </div>
 
     <div v-if="loading && !report" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>

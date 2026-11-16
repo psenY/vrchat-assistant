@@ -93,13 +93,13 @@ onMounted(() => { loadCal(true); load(); });
     </div>
 
     <div class="ev-chips" role="group" aria-label="活动来源">
-      <button class="chip" :class="{ active: source === 'vrc' }" @click="setSource('vrc')">VRChat 日历</button>
-      <button class="chip" :class="{ active: source === 'community' }" @click="setSource('community')">社区聚合</button>
+      <button class="chip" :class="{ active: source === 'vrc' }" :aria-pressed="(source === 'vrc').toString()" @click="setSource('vrc')">VRChat 日历</button>
+      <button class="chip" :class="{ active: source === 'community' }" :aria-pressed="(source === 'community').toString()" @click="setSource('community')">社区聚合</button>
     </div>
 
     <template v-if="source === 'vrc'">
       <div class="ev-chips" role="group" aria-label="日历范围">
-        <button v-for="s in CAL_SCOPES" :key="s.v" class="chip" :class="{ active: calScope === s.v }" @click="setCalScope(s.v)">{{ s.l }}</button>
+        <button v-for="s in CAL_SCOPES" :key="s.v" class="chip" :class="{ active: calScope === s.v }" :aria-pressed="(calScope === s.v).toString()" @click="setCalScope(s.v)">{{ s.l }}</button>
       </div>
 
       <div v-if="calLoading && !calEvents.length" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>

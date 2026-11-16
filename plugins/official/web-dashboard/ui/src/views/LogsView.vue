@@ -140,15 +140,15 @@ onUnmounted(() => {
     </div>
 
     <div v-if="src === 'db'" class="lv-chips" role="group" aria-label="日志类别筛选">
-      <button v-for="k in KINDS" :key="k.v" class="chip" :class="{ active: kindSel === k.v }" @click="setKind(k.v)">{{ k.l }}</button>
+      <button v-for="k in KINDS" :key="k.v" class="chip" :class="{ active: kindSel === k.v }" :aria-pressed="(kindSel === k.v).toString()" @click="setKind(k.v)">{{ k.l }}</button>
     </div>
 
     <div v-else class="lv-filebar">
       <div class="lv-chips" role="group" aria-label="日志级别筛选">
-        <button v-for="l in LEVELS_FILTER" :key="l.v" class="chip" :class="{ active: lvlSel === l.v }" @click="setLevel(l.v)">{{ l.l }}</button>
+        <button v-for="l in LEVELS_FILTER" :key="l.v" class="chip" :class="{ active: lvlSel === l.v }" :aria-pressed="(lvlSel === l.v).toString()" @click="setLevel(l.v)">{{ l.l }}</button>
       </div>
       <div class="lv-chips" role="group" aria-label="日志来源标签筛选">
-        <button v-for="n in NAMES" :key="n.v" class="chip" :class="{ active: nameSel === n.v }" @click="setName(n.v)">{{ n.l }}</button>
+        <button v-for="n in NAMES" :key="n.v" class="chip" :class="{ active: nameSel === n.v }" :aria-pressed="(nameSel === n.v).toString()" @click="setName(n.v)">{{ n.l }}</button>
       </div>
       <input class="lv-q" type="text" placeholder="关键词…" aria-label="按关键词筛选日志" v-model="qSel" @input="onQInput" />
     </div>

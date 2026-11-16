@@ -101,8 +101,8 @@ onMounted(load);
     </div>
 
     <div v-if="groupChips.length > 1" class="ga-chips" role="group" aria-label="按群组筛选">
-      <button class="chip" :class="{ active: groupFilter === 'all' }" @click="groupFilter = 'all'">全部</button>
-      <button v-for="g in groupChips" :key="g.g" class="chip" :class="{ active: groupFilter === g.g }" @click="groupFilter = g.g">{{ g.name }}<span class="chip-n">{{ g.n }}</span></button>
+      <button class="chip" :class="{ active: groupFilter === 'all' }" :aria-pressed="(groupFilter === 'all').toString()" @click="groupFilter = 'all'">全部</button>
+      <button v-for="g in groupChips" :key="g.g" class="chip" :class="{ active: groupFilter === g.g }" :aria-pressed="(groupFilter === g.g).toString()" @click="groupFilter = g.g">{{ g.name }}<span class="chip-n">{{ g.n }}</span></button>
     </div>
 
     <div v-if="loading && !data" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>

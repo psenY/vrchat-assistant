@@ -166,7 +166,7 @@ onUnmounted(() => clearInterval(timer));
     </div>
 
     <div class="nt-chips" role="group" aria-label="通知类型筛选">
-      <button v-for="k in KINDS" :key="k.v" class="chip" :class="{ active: kindSel === k.v }" @click="setKind(k.v)">{{ k.l }}</button>
+      <button v-for="k in KINDS" :key="k.v" class="chip" :class="{ active: kindSel === k.v }" :aria-pressed="(kindSel === k.v).toString()" @click="setKind(k.v)">{{ k.l }}</button>
       <button class="chip nt-unseen" :class="{ active: onlyUnseen }" @click="onlyUnseen = !onlyUnseen"><i class="pi pi-bell"></i> 只看未读</button>
     </div>
 

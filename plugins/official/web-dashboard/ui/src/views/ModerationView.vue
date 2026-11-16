@@ -70,8 +70,8 @@ onMounted(load);
     </div>
 
     <div class="md-chips" role="group" aria-label="列表筛选">
-      <button class="chip" :class="{ active: tab === 'blocked' }" @click="tab = 'blocked'">黑名单 ({{ blocked.length }})</button>
-      <button class="chip" :class="{ active: tab === 'muted' }" @click="tab = 'muted'">静音列表 ({{ muted.length }})</button>
+      <button class="chip" :class="{ active: tab === 'blocked' }" :aria-pressed="(tab === 'blocked').toString()" @click="tab = 'blocked'">黑名单 ({{ blocked.length }})</button>
+      <button class="chip" :class="{ active: tab === 'muted' }" :aria-pressed="(tab === 'muted').toString()" @click="tab = 'muted'">静音列表 ({{ muted.length }})</button>
     </div>
 
     <div v-if="loading && !list.length" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>

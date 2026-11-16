@@ -75,7 +75,7 @@ onMounted(load);
     <div class="ws-head">
       <h2><i class="pi pi-map"></i> 足迹</h2>
       <div class="ws-sorts" role="group" aria-label="足迹排序">
-        <button v-for="s in SORTS" :key="s.v" class="chip" :class="{ active: sortBy === s.v }" @click="setSort(s.v)">{{ s.l }}</button>
+        <button v-for="s in SORTS" :key="s.v" class="chip" :class="{ active: sortBy === s.v }" :aria-pressed="(sortBy === s.v).toString()" @click="setSort(s.v)">{{ s.l }}</button>
       </div>
       <span class="ws-count">最近去过的世界</span>
       <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="reload" aria-label="刷新" />
@@ -88,9 +88,9 @@ onMounted(load);
         <b>好友常去的世界</b>
         <span class="fws-sub">最近 {{ fwsDays }} 天 · 按去过的好友数排序</span>
         <span class="fws-spacer"></span>
-        <button class="chip" :class="{ active: fwsDays === 7 }" @click="fwsDays = 7; loadFws()">7天</button>
-        <button class="chip" :class="{ active: fwsDays === 30 }" @click="fwsDays = 30; loadFws()">30天</button>
-        <button class="chip" :class="{ active: fwsDays === 90 }" @click="fwsDays = 90; loadFws()">90天</button>
+        <button class="chip" :class="{ active: fwsDays === 7 }" :aria-pressed="(fwsDays === 7).toString()" @click="fwsDays = 7; loadFws()">7天</button>
+        <button class="chip" :class="{ active: fwsDays === 30 }" :aria-pressed="(fwsDays === 30).toString()" @click="fwsDays = 30; loadFws()">30天</button>
+        <button class="chip" :class="{ active: fwsDays === 90 }" :aria-pressed="(fwsDays === 90).toString()" @click="fwsDays = 90; loadFws()">90天</button>
       </div>
       <div v-if="fws === null" class="fws-empty">加载中…</div>
       <div v-else-if="!fws.length" class="fws-empty">暂无好友世界记录（统计自动累积）</div>
@@ -116,8 +116,8 @@ onMounted(load);
         <input v-model="q" placeholder="过滤世界名…" class="ws-input" aria-label="过滤世界名" />
         <i v-if="q" class="pi pi-times ws-clear" title="清空" @click="q = ''"></i>
       </div>
-      <button class="chip" :class="{ active: onlyNoted }" @click="onlyNoted = !onlyNoted">只看有备注</button>
-      <button class="chip" :class="{ active: onlyFav }" @click="onlyFav = !onlyFav"><i class="pi pi-star"></i> 只看收藏</button>
+      <button class="chip" :class="{ active: onlyNoted }" :aria-pressed="(onlyNoted).toString()" @click="onlyNoted = !onlyNoted">只看有备注</button>
+      <button class="chip" :class="{ active: onlyFav }" :aria-pressed="(onlyFav).toString()" @click="onlyFav = !onlyFav"><i class="pi pi-star"></i> 只看收藏</button>
     </div>
 
     <div v-if="loading && !worlds" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>

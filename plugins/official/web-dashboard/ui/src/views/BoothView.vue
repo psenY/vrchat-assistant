@@ -144,7 +144,7 @@ async function openDetail(item) {
     </div>
 
     <div class="bh-tools">
-      <button class="chip" :class="{ active: favFilter }" @click="favFilter = !favFilter"><i class="pi pi-star"></i> 收藏 ({{ favs.size }})</button>
+      <button class="chip" :class="{ active: favFilter }" :aria-pressed="(favFilter).toString()" @click="favFilter = !favFilter"><i class="pi pi-star"></i> 收藏 ({{ favs.size }})</button>
       <button v-if="favs.size" class="chip" title="复制收藏清单（名称 价格 链接）" @click="exportFavs"><i class="pi pi-copy"></i> 导出</button>
     </div>
     <div v-if="recent.length" class="bh-recent" role="group" aria-label="最近搜索">

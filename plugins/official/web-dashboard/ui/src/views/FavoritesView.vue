@@ -231,7 +231,7 @@ const statusText = (f) => {
           <div v-else-if="worlds && !worlds.length" class="empty" style="padding:24px">暂无收藏世界——在 Worlds 页点 ☆ 收藏，或从动态里打开世界后收藏</div>
           <div v-else>
             <div v-if="worldChips.length > 2" class="fv-chips" role="group" aria-label="收藏夹筛选">
-              <button v-for="c in worldChips" :key="c.key" class="chip" :class="{ active: worldSel === c.key }" @click="folderSel.worlds = c.key">{{ c.label }}<span class="chip-n">{{ c.count }}</span></button>
+              <button v-for="c in worldChips" :key="c.key" class="chip" :class="{ active: worldSel === c.key }" :aria-pressed="(worldSel === c.key).toString()" @click="folderSel.worlds = c.key">{{ c.label }}<span class="chip-n">{{ c.count }}</span></button>
             </div>
             <div v-for="[g, list] in visibleWorldGroups" :key="g" class="fv-group">
               <div class="fv-group-head"><i class="pi pi-bookmark"></i>{{ favName(g) }} <span class="fv-group-count">{{ list.length }}</span>
@@ -244,7 +244,7 @@ const statusText = (f) => {
                 </div>
                 <div class="fgm-row fgm-vis">
                   <span class="fgm-label">可见性</span>
-                  <button v-for="v in ['private', 'friends', 'public']" :key="v" class="chip" :class="{ active: grpVis === v }" @click="grpVis = v">{{ v === 'public' ? '公开' : v === 'friends' ? '好友' : '私密' }}</button>
+                  <button v-for="v in ['private', 'friends', 'public']" :key="v" class="chip" :class="{ active: grpVis === v }" :aria-pressed="(grpVis === v).toString()" @click="grpVis = v">{{ v === 'public' ? '公开' : v === 'friends' ? '好友' : '私密' }}</button>
                   <Button label="应用可见性" size="small" text :loading="grpBusy" @click="saveGroup(g, true)" />
                 </div>
                 <div class="fgm-note">设为公开后收藏夹对他人可见（敏感操作）</div>
@@ -283,7 +283,7 @@ const statusText = (f) => {
           <div v-else-if="avatars && !avatars.length" class="empty" style="padding:24px">暂无收藏的模型——在 Avatars 页点 ☆ 收藏</div>
           <div v-else>
             <div v-if="avatarChips.length > 2" class="fv-chips" role="group" aria-label="收藏夹筛选">
-              <button v-for="c in avatarChips" :key="c.key" class="chip" :class="{ active: avatarSel === c.key }" @click="folderSel.avatars = c.key">{{ c.label }}<span class="chip-n">{{ c.count }}</span></button>
+              <button v-for="c in avatarChips" :key="c.key" class="chip" :class="{ active: avatarSel === c.key }" :aria-pressed="(avatarSel === c.key).toString()" @click="folderSel.avatars = c.key">{{ c.label }}<span class="chip-n">{{ c.count }}</span></button>
             </div>
             <div v-for="[g, list] in visibleAvatarGroups" :key="g" class="fv-group">
               <div class="fv-group-head"><i class="pi pi-bookmark"></i>{{ favName(g) }} <span class="fv-group-count">{{ list.length }}</span></div>
@@ -308,7 +308,7 @@ const statusText = (f) => {
           <div v-else-if="friends && !friends.length" class="empty" style="padding:24px">暂无收藏的好友——在好友卡片或资料弹窗点 ☆ 收藏</div>
           <div v-else>
             <div v-if="friendChips.length > 2" class="fv-chips" role="group" aria-label="收藏夹筛选">
-              <button v-for="c in friendChips" :key="c.key" class="chip" :class="{ active: friendSel === c.key }" @click="folderSel.friends = c.key">{{ c.label }}<span class="chip-n">{{ c.count }}</span></button>
+              <button v-for="c in friendChips" :key="c.key" class="chip" :class="{ active: friendSel === c.key }" :aria-pressed="(friendSel === c.key).toString()" @click="folderSel.friends = c.key">{{ c.label }}<span class="chip-n">{{ c.count }}</span></button>
             </div>
             <div v-for="[g, list] in visibleFriendGroups" :key="g" class="fv-group">
               <div class="fv-group-head"><i class="pi pi-bookmark"></i>{{ favName(g) }} <span class="fv-group-count">{{ list.length }}</span></div>

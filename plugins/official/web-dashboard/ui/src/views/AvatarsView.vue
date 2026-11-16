@@ -90,8 +90,8 @@ onMounted(load);
     </div>
 
     <div class="av-chips" role="group" aria-label="模型类别筛选">
-      <button class="chip" :class="{ active: tab === 'my' }" @click="tab = 'my'">我的模型 ({{ myAvatars.length }})</button>
-      <button class="chip" :class="{ active: tab === 'fav' }" @click="tab = 'fav'">收藏模型 ({{ favAvatars.length }})</button>
+      <button class="chip" :class="{ active: tab === 'my' }" :aria-pressed="(tab === 'my').toString()" @click="tab = 'my'">我的模型 ({{ myAvatars.length }})</button>
+      <button class="chip" :class="{ active: tab === 'fav' }" :aria-pressed="(tab === 'fav').toString()" @click="tab = 'fav'">收藏模型 ({{ favAvatars.length }})</button>
     </div>
 
     <div v-if="loading && !myAvatars.length" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>

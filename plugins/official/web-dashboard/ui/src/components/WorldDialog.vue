@@ -382,11 +382,11 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
               <div class="ic-title"><i class="pi pi-plus-circle"></i> 创建房间</div>
               <div class="ic-row">
                 <span class="ic-label">类型</span>
-                <button v-for="t in INST_TYPES" :key="t.v" class="chip" :class="{ active: instType === t.v }" @click="instType = t.v">{{ t.l }}</button>
+                <button v-for="t in INST_TYPES" :key="t.v" class="chip" :class="{ active: instType === t.v }" :aria-pressed="(instType === t.v).toString()" @click="instType = t.v">{{ t.l }}</button>
               </div>
               <div class="ic-row">
                 <span class="ic-label">区域</span>
-                <button v-for="r in ['jp', 'us', 'eu']" :key="r" class="chip" :class="{ active: instRegion === r }" @click="instRegion = r">{{ r.toUpperCase() }}</button>
+                <button v-for="r in ['jp', 'us', 'eu']" :key="r" class="chip" :class="{ active: instRegion === r }" :aria-pressed="(instRegion === r).toString()" @click="instRegion = r">{{ r.toUpperCase() }}</button>
                 <Button size="small" icon="pi pi-plus" :loading="instCreating" label="创建" class="ic-go" @click="createInstance()" />
               </div>
               <div v-if="instResult" class="ic-result">

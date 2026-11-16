@@ -399,7 +399,7 @@ onUnmounted(() => {
     <div class="feed-toolbar">
       <div class="ft-row">
         <div class="ft-chips" role="group" aria-label="事件类型筛选">
-          <button v-for="o in filterOptions" :key="o.value" class="chip" :class="{ active: isFilterActive(o.value) }" @click="toggleFilter(o.value)">{{ o.label }}</button>
+          <button v-for="o in filterOptions" :key="o.value" class="chip" :class="{ active: isFilterActive(o.value) }" :aria-pressed="(isFilterActive(o.value)).toString()" @click="toggleFilter(o.value)">{{ o.label }}</button>
         </div>
         <div class="ft-search">
           <i class="pi pi-search"></i>
