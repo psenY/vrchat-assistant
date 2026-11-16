@@ -393,6 +393,37 @@ button:focus-visible, a[href]:focus-visible, [role="button"]:focus-visible {
 }
 .loading-mini.dense { padding: 12px; }
 
+
+/* ═══ 弹窗事实行（用户 / 世界 / 房间弹窗共用）═══
+   2026-11-17：原本 UserDialog 与 WorldDialog 各写一份，差异是
+   gap 12 vs 10、溢出处理 word-break vs ellipsis，且只有 UserDialog 有移动端覆盖。
+   同一套 UI 里同名的东西两套行为 ⇒ 抽到全局统一。
+
+   选择器用 > 直接子元素（原 UserDialog 用的是后代选择器，会被嵌套 span 误命中）。 */
+.fact {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 12.5px;
+  padding: 4px 0;
+  border-bottom: 1px dashed var(--border-soft);
+}
+.fact > span:first-child { color: var(--text-dim); flex: none; }
+.fact > span:last-child { text-align: right; min-width: 0; word-break: break-word; }
+/* 整行占两列（玩家 ID、备注编辑这类长内容） */
+.fact.fact-wide { flex-wrap: wrap; gap: 6px; }
+.fact.fact-wide > span:last-child { text-align: left; }
+/* 事实行容器：两列网格（2026-11-17 统一，原两个弹窗各写一份相同的定义） */
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; }
+.facts > .fact-wide { grid-column: 1 / -1; }
+@media (max-width: 899px) {
+  /* 移动端行高加大，便于辨识（原只有 UserDialog 有这条） */
+  .fact { padding: 8px 0; font-size: 13px; }
+  /* 移动端事实行改单列（原只在 UserDialog 的 scoped 块里） */
+  .facts { grid-template-columns: 1fr; gap: 0; }
+}
+
 /* ═══ 全局交互统一（第二波） ═══ */
 
 /* 文本选区：accent 色调 */

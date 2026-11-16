@@ -488,10 +488,8 @@ const rawJson = computed(() => {
 .ud-loc { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text); margin-bottom: 10px; padding: 6px 10px; background: var(--surface-2); border-radius: 8px; }
 .ud-note { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); border-radius: 8px; padding: 6px 10px; margin-bottom: 10px; }
 .bio { font-size: 12.5px; color: var(--text-dim); background: var(--surface-2); border-radius: 8px; padding: 10px; white-space: pre-wrap; margin-bottom: 10px; }
-.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; }
-.fact { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; padding: 4px 0; border-bottom: 1px dashed var(--border-soft); }
-.fact span:first-child { color: var(--text-dim); flex: none; }
-.fact span:last-child { text-align: right; word-break: break-all; }
+/* .facts 已提到 style.css（两个弹窗一模一样） */
+/* .fact 已提到 style.css（2026-11-17：两个弹窗各写一份，gap 10 vs 12、溢出处理不同） */
 .ud-actions { display: flex; gap: 8px; margin-top: 12px; justify-content: flex-end; }
 .memo-cell { display: flex; align-items: center; gap: 8px; justify-content: flex-end; flex: 1; }
 .memo-input { flex: 1; max-width: 360px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 5px 9px; font-size: 12.5px; }

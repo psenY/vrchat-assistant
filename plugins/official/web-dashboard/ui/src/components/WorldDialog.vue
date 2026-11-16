@@ -449,10 +449,8 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
 .wd-heat { font-size: 11px; }
 .wd-ver { font-size: 10.5px; background: var(--surface-3); border-radius: 6px; padding: 0 6px; line-height: 15px; }
 .wd-desc { font-size: 12.5px; color: var(--text-dim); background: var(--surface-2); border-radius: 8px; padding: 10px; margin-bottom: 10px; line-height: 1.5; white-space: pre-wrap; max-height: 120px; overflow-y: auto; }
-.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; }
-.fact { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; padding: 4px 0; border-bottom: 1px dashed var(--border-soft); }
-.fact > span:first-child { color: var(--text-dim); flex: none; }
-.fact > span:last-child { text-align: right; overflow: hidden; text-overflow: ellipsis; }
+/* .facts 已提到 style.css（同上） */
+/* .fact 已提到 style.css（同上） */
 .mono { font-family: ui-monospace, monospace; font-size: 11px; }
 .wd-local { margin-top: 12px; }
 .wd-local-head { font-size: 12px; font-weight: 700; color: var(--text-dim); margin-bottom: 6px; display: flex; align-items: center; gap: 5px; }
