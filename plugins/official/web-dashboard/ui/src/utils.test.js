@@ -142,4 +142,33 @@ describe('isWebOnline 兜底（对齐 VRCX isRealInstance）', () => {
     expect(locLabelFull('traveling:wrld_abc:1')).toBe(locLabelFull('wrld_abc:1'));
   });
 
+
+describe('platformLabel / platformIcon 兜底（2026-11-17）', () => {
+  // 缺陷：兜底 `return v` 会把英文裸值原样上屏（实测 vive / quest），
+  // 与其它值的中文标签混排；platformIcon 兜底返回空串会渲染成空白方框。
+  it('已知平台给出中文标签与图标', () => {
+    expect(platformLabel('standalonewindows')).toBe('PC');
+    expect(platformLabel('web')).toBe('网页');
+    expect(platformLabel('android')).toBe('安卓');
+    expect(platformLabel('ios')).toBe('iOS');
+    expect(platformIcon('standalonewindows')).toBe('pi-desktop');
+    expect(platformIcon('web')).toBe('pi-globe');
+  });
+
+  it('未知平台不得返回英文裸值（中文标签 + 非空图标）', () => {
+    for (const v of ['vive', 'quest', 'oculus', 'some-new-platform']) {
+      const label = platformLabel(v);
+      expect(label, v + ' 的标签仍是英文裸值').not.toBe(v);
+      expect(label, v + ' 缺中文标签').toMatch(/[\u4e00-\u9fa5]/);
+      expect(platformIcon(v), v + ' 的图标为空（会渲染成空白方框）').toBeTruthy();
+    }
+  });
+
+  it('空值不产生标签也不产生图标（不给空数据编造内容）', () => {
+    expect(platformLabel('')).toBe('');
+    expect(platformLabel(null)).toBe('');
+    expect(platformIcon('')).toBe('');
+    expect(platformIcon(null)).toBe('');
+  });
+});
 });

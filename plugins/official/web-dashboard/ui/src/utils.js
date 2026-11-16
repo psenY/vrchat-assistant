@@ -215,7 +215,12 @@ export function platformLabel(p) {
   if (v.includes('android')) return '安卓';
   if (v.includes('ios')) return 'iOS';
   if (v.includes('standalone')) return 'PC';
-  return v;
+  // 2026-11-17：兜底不能直接返回英文裸值（实测 vive / quest 会原样上屏，
+  // 与其它值的中文标签混排）。补两类：独立头显与未知值。
+  // 生产实测 platform 只有 standalonewindows / web / null 三种，
+  // 这条兜底是为将来 VRChat 新增平台时不再出现中英混排。
+  if (v.includes('quest') || v.includes('vive') || v.includes('oculus')) return '一体机';
+  return '其他平台';
 }
 // 平台图标（PrimeIcons，已随构建内联）：PC/网页/安卓/iOS 各对应一个，title 显示文字
 export function platformIcon(p) {
@@ -224,7 +229,10 @@ export function platformIcon(p) {
   if (v.includes('android')) return 'pi-android';
   if (v.includes('ios')) return 'pi-apple';
   if (v.includes('standalone')) return 'pi-desktop';
-  return '';
+  // 与 platformLabel 的兜底对应（2026-11-17）：一体机给个通用图标，不再返回空串
+  // （空串会让 <i class="pi"> 渲染成一个空白方框）。
+  if (v.includes('quest') || v.includes('vive') || v.includes('oculus')) return 'pi-box';
+  return v ? 'pi-question-circle' : '';
 }
 
 // ── 信用等级（对齐 VRCX，已核对 VRCX-Luo 源码 stores/settings/appearance.js TRUST_COLOR_DEFAULTS）──
