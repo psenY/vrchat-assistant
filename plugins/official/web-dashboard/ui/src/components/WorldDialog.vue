@@ -324,7 +324,7 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
         <TabPanels>
           <!-- 信息 -->
           <TabPanel value="photos">
-            <div v-if="photosLoading" class="loading-mini"><ProgressSpinner style="width:24px;height:24px" strokeWidth="4" /></div>
+            <div v-if="photosLoading" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
             <div v-else-if="!worldPrints.length" class="empty" style="padding:16px">此世界暂无相册照片（VRChat Plus 照片带世界记录）</div>
             <div v-else class="wp-grid">
               <button v-for="p in worldPrints" :key="p.printId" type="button" class="wp-card" @click="previewPrint(p)">

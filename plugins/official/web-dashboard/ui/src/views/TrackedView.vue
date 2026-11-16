@@ -299,7 +299,7 @@ onMounted(load);
 </div>
         <!-- 展开：变化时间线 -->
         <div v-if="expanded === x.userId" class="tk-detail">
-          <div v-if="loadingChanges === x.userId" class="loading-mini"><ProgressSpinner style="width:22px;height:22px" strokeWidth="4" /></div>
+          <div v-if="loadingChanges === x.userId" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
           <div v-else-if="!(changesMap[x.userId] || []).length" class="tk-empty">暂无资料变化记录（bio/状态稳定，或尚未开始每小时快照）</div>
           <div v-else-if="!filteredChanges(x.userId).length" class="tk-empty">该类型暂无变化记录——每小时快照一次，有差异才会记</div>
           <div v-else>
@@ -415,7 +415,6 @@ onMounted(load);
 .tc-avlabel { font-size: 10px; color: var(--text-dim); }
 .tc-avarrow { color: var(--text-dim); font-size: 11px; }
 
-.loading-mini { display: flex; justify-content: center; padding: 12px; }
 @media (max-width: 899px) {
   .tk-search { width: 100%; order: 2; }
   .tk-tools { order: 3; }

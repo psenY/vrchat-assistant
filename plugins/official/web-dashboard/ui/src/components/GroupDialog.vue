@@ -74,7 +74,7 @@ function instInfo(inst) {
 
 <template>
   <Dialog v-model:visible="visible" :header="g.name || '群组'" :style="{ width: 'min(600px, 94vw)' }" :dismissable-mask="true" :modal="true" :maximizable="!store.isMobile" :closeOnEscape="true">
-    <div v-if="loading" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="3" /></div>
+    <div v-if="loading" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
     <div v-else-if="!g.groupId" class="empty" style="padding:20px">群组信息不可用</div>
     <div v-else class="gd">
       <div v-if="bannerUrl" class="gd-banner"><img :src="imgUrl(bannerUrl)" alt="" loading="lazy" /></div>
@@ -167,7 +167,6 @@ function instInfo(inst) {
 </template>
 
 <style scoped>
-.loading-mini { display: flex; justify-content: center; padding: 30px; }
 .gd { display: flex; flex-direction: column; gap: 12px; }
 .gd-banner {
   border-radius: 10px;

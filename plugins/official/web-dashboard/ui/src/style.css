@@ -381,11 +381,17 @@ button:focus-visible, a[href]:focus-visible, [role="button"]:focus-visible {
 }
 
 /* 加载中：居中迷你 spinner */
+/* 加载态统一容器（2026-11-17）：
+   原本 5 处各自定义 .loading-mini，padding 分别是 24/12/12/30/20px —— 同一套 UI 里
+   同名的东西五种间距，视觉上「有的地方松有的地方挤」。统一到一处，
+   需要更紧的地方用 .loading-mini.dense（12px）。 */
 .loading-mini {
   display: flex;
   justify-content: center;
+  align-items: center;
   padding: 24px;
 }
+.loading-mini.dense { padding: 12px; }
 
 /* ═══ 全局交互统一（第二波） ═══ */
 

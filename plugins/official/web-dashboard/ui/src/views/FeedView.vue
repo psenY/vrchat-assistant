@@ -411,7 +411,7 @@ onUnmounted(() => {
 
     <!-- 加载态 -->
     <div v-if="store.feedLoading && !store.feedEvents.length" class="feed-loading">
-      <ProgressSpinner style="width: 34px; height: 34px" strokeWidth="3" />
+      <ProgressSpinner style="width:32px;height:32px" strokeWidth="4" />
       <div class="text-dim">正在加载动态…</div>
     </div>
     <div v-else-if="!rows.length" class="empty">

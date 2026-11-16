@@ -449,7 +449,7 @@ const rawJson = computed(() => {
 
         <!-- 活动记录 -->
         <TabPanel value="activity">
-          <div v-if="!events" class="loading-mini"><ProgressSpinner style="width:24px;height:24px" strokeWidth="4" /></div>
+          <div v-if="!events" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
           <div v-else-if="!events.length" class="empty" style="padding:16px">暂无活动记录</div>
           <div v-else class="ev-list">
             <div v-for="e in events" :key="e.eventId" class="ev-item">

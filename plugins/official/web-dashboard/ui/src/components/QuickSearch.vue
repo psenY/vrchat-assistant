@@ -58,7 +58,7 @@ function pick(u) {
 <template>
   <Dialog v-model:visible="visible" header="快速搜索" :style="{ width: 'min(460px, 94vw)' }" :dismissable-mask="true" @after-show="focusInput">
     <InputText v-model="q" placeholder="输入玩家名…（Enter 打开资料）" class="qs-input w-full" autocomplete="off" autofocus />
-    <div v-if="searching" class="loading-mini"><ProgressSpinner style="width:22px;height:22px" strokeWidth="4" /></div>
+    <div v-if="searching" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
     <div v-else-if="!q.trim()" class="empty" style="padding:16px">输入名字搜索好友 / VRChat 用户</div>
     <div v-else>
       <div v-if="local.length" class="qs-sec">
@@ -84,7 +84,6 @@ function pick(u) {
 
 <style scoped>
 .w-full { width: 100%; }
-.loading-mini { display: flex; justify-content: center; padding: 20px; }
 .qs-sec { margin-top: 12px; }
 .qs-label { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 6px; }
 .qs-item { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; cursor: pointer; }
