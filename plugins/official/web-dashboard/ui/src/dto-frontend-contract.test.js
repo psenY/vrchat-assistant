@@ -57,6 +57,7 @@ describe('后端 DTO × 前端读取', () => {
     expect(missing, '这些字段前端在读但后端不提供，永远是 undefined: ' + missing.join(', ')).toEqual([]);
   });
 
+});
 describe('通知 DTO 的 groupId 提取（2026-11-17）', () => {
   // 生产实测（106 条 group.* 通知）：94 条能从 data.groupId 取到，
   // 12 条没有 data.groupId、但 link 里有 'group:grp_xxx' / 'event:grp_xxx,cal_yyy'。
@@ -98,5 +99,39 @@ describe('通知群组跳转的字段名（2026-11-17）', () => {
   it('可点状态也要认 groupId（否则能点但不变色）', () => {
     expect(view).toMatch(/'nt-link':[^}]*x\.groupId/);
   });
+
+  it('历史通知区必须复用 openNotificationTarget（不能只管用户跳转）', () => {
+    // 缺陷：历史区此前只写 `openUser(...)`，群组通知点不开 ——
+    // 与「当前通知」区同型的分叉（第 43 轮修了前者、漏了后者）。
+    const hist = view.slice(view.indexOf('历史通知'), view.indexOf('图片放大预览'));
+    expect(hist, '历史区找不到 openNotificationTarget').toContain('openNotificationTarget(x)');
+    expect(hist, '历史区仍在直接调 openUser').not.toMatch(/v-clickable="\(e\) => \(x\.senderUserId\?\.startsWith\('usr_'\) && openUser/);
+    expect(hist, '历史区的可点状态漏了 groupId').toMatch(/'nt-link':[^}]*x\.groupId/);
+  });
 });
+
+describe('friends DTO 契约（2026-11-17）', () => {
+  // 生产实测 /api/dashboard/friends 返回 20 个字段。
+  // 其中 worldCacheUpdatedAt 前端 0 次引用；bio / pronouns 只在事件对象上用，friend 对象上未用。
+  // 这组用例钉住「前端确实在用的那批字段」后端必须给，防止将来字段改名后静默 undefined。
+  const view = readFileSync(path.join(SRC, 'views/FriendsView.vue'), 'utf8');
+  const comp = readFileSync(path.join(SRC, 'composables/useFriendGroups.js'), 'utf8');
+  const svc = readFileSync(path.join(REPO, 'core/dashboard-services.js'), 'utf8');
+
+  it('好友卡片显示用到的字段后端都必须提供', () => {
+    // 从模板里反推：这些字段出现在 friend 卡片的绑定里
+    const used = ['userId', 'displayName', 'trustLevel', 'memo', 'worldName', 'worldId', 'platform', 'status'];
+    for (const f of used) {
+      expect(view + comp, '前端在读 ' + f + '，但模板里找不到').toContain('.' + f);
+    }
+    // 后端 friends DTO 必须产出这些（选择器/键名）
+    for (const f of ['userId', 'displayName', 'trustLevel', 'memo', 'worldName', 'worldId', 'platform', 'status']) {
+      expect(svc, '后端 friends DTO 缺 ' + f).toMatch(new RegExp('\\b' + f + ':'));
+    }
+  });
+
+  it('avatarOf 必须兼容 userIcon 与 avatarUrl 两种字段名', () => {
+    expect(comp, 'avatarOf 只看一个字段，另一个来源会丢头像')
+      .toMatch(/f\.userIcon \|\| f\.avatarUrl/);
+  });
 });

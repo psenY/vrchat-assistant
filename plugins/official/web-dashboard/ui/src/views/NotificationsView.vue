@@ -225,7 +225,14 @@ onUnmounted(() => clearInterval(timer));
           <div v-else class="nt-av nt-av-empty">{{ avatarLabel('', x.groupName || x.senderUsername || '?') }}</div>
           <div class="nt-body">
             <div class="nt-top">
-              <b class="nt-name" :style="{ color: trustColor((store.friends || []).find(fr => fr.userId === x.senderUserId)?.trustLevel) }" v-clickable="(e) => (x.senderUserId?.startsWith('usr_') && openUser({ userId: x.senderUserId, displayName: x.senderUsername || x.groupName || '' }))">{{ x.groupName || x.senderUsername || '系统' }}</b>
+              <!-- 2026-11-17：历史区此前**只**打开用户，群组通知点不开 —— 与「当前通知」区同型的分叉。
+                   改为复用 openNotificationTarget（它已同时认 notiGroupId / groupId）。 -->
+              <b
+                class="nt-name"
+                :class="{ 'nt-link': x.senderUserId?.startsWith('usr_') || x.notiGroupId || x.groupId }"
+                :style="{ color: trustColor((store.friends || []).find(fr => fr.userId === x.senderUserId)?.trustLevel) }"
+                v-clickable="(e) => openNotificationTarget(x)"
+              >{{ x.groupName || x.senderUsername || '系统' }}</b>
               <span class="nt-type"><i class="pi nt-ico" :class="typeIcon(x)"></i>{{ typeLabel(x) }}</span>
               <span class="nt-time mono" :title="date(x.createdAt)">{{ time(x.createdAt) }}<small>{{ date(x.createdAt) }}</small></span>
             </div>
