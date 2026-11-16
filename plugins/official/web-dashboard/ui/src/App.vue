@@ -394,7 +394,7 @@ async function refresh() {
     <InstanceDialog />
     <AvatarDialog />
     <Dialog v-model:visible="store.previewUrl" header="图片预览" :style="{ width: 'min(720px, 92vw)' }" :dismissable-mask="true">
-      <img v-if="store.previewUrl" :src="store.previewUrl" style="width:100%; border-radius:8px" alt="预览" />
+      <img v-if="store.previewUrl" :src="store.previewUrl" style="width:100%; border-radius:8px" alt="预览" @error="(e) => { e.target.style.display = 'none'; }" />
     </Dialog>
     <Toast position="bottom-center" />
     <ConfirmDialog />

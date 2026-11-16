@@ -251,7 +251,7 @@ const statusText = (f) => {
               </div>
               <div class="world-grid">
                 <div v-for="w in list" :key="w.worldId" class="world-card" v-clickable="(e) => (openWorld(w.worldId))" >
-                  <img v-if="w.imageUrl" :src="w.imageUrl" class="world-img" alt="" loading="lazy" />
+                  <img v-if="w.imageUrl" :src="w.imageUrl" class="world-img" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
                   <div v-else class="world-img world-img-empty"><i class="pi pi-globe"></i></div>
                   <div class="world-info">
                     <b class="ellipsis" :title="w.worldName">{{ w.worldName }}</b>
@@ -289,7 +289,7 @@ const statusText = (f) => {
               <div class="fv-group-head"><i class="pi pi-bookmark"></i>{{ favName(g) }} <span class="fv-group-count">{{ list.length }}</span></div>
               <div class="avatar-grid">
                 <div v-for="a in list" :key="a.avatarId" class="avatar-card" v-clickable="(e) => (openPreview(a.imageUrl || ''))" >
-                  <img v-if="a.imageUrl" :src="a.imageUrl" class="avatar-img" alt="" loading="lazy" />
+                  <img v-if="a.imageUrl" :src="a.imageUrl" class="avatar-img" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
                   <div v-else class="avatar-img avatar-img-empty"><i class="pi pi-user"></i></div>
                   <div class="avatar-info">
                     <b class="ellipsis" :title="a.name">{{ a.name }}</b>
@@ -314,7 +314,7 @@ const statusText = (f) => {
               <div class="fv-group-head"><i class="pi pi-bookmark"></i>{{ favName(g) }} <span class="fv-group-count">{{ list.length }}</span></div>
               <div class="fav-friend-list">
                 <div v-for="f in list" :key="f.userId" class="fav-friend" v-clickable="(e) => (openUser({ userId: f.userId, displayName: f.name, avatarUrl: f.avatarUrl || '' }))" >
-                  <img v-if="f.avatarUrl" :src="f.avatarUrl" class="fav-friend-av" alt="" loading="lazy" />
+                  <img v-if="f.avatarUrl" :src="f.avatarUrl" class="fav-friend-av" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
                   <div v-else class="fav-friend-av fav-friend-av-empty">{{ (f.name || '?')[0] }}</div>
                   <div class="fav-friend-info">
                     <b>{{ f.name }}</b>

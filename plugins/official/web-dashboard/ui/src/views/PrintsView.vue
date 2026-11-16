@@ -181,7 +181,7 @@ onMounted(load);
     <div v-else class="pr-grid">
       <div v-for="p in items" :key="p.printId || p.fileId" class="pr-card">
         <button type="button" class="pr-cardbtn" @click="openPreview(p)">
-        <img v-if="p.downloadUrl" :src="imgUrl(p.downloadUrl)" class="pr-img" :alt="fmtNote(p) || '照片'" loading="lazy" />
+        <img v-if="p.downloadUrl" :src="imgUrl(p.downloadUrl)" class="pr-img" :alt="fmtNote(p) || '照片'" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
         <div v-else class="pr-img pr-noimg"><i class="pi pi-image"></i></div>
         <div class="pr-meta">
           <small class="pr-date mono">{{ date(p.createdAt) }} {{ time(p.createdAt) }}</small>
@@ -202,7 +202,7 @@ onMounted(load);
           <span class="pr-navcount">{{ previewIndex() + 1 }} / {{ (items || []).length }}</span>
           <Button icon="pi pi-chevron-right" text rounded :aria-label="'下一张'" @click="nextItem" />
         </div>
-        <img :src="previewUrl" class="pr-big" alt="照片" />
+        <img :src="previewUrl" class="pr-big" alt="照片" @error="(e) => { e.target.alt = '图片加载失败（链接可能已过期）'; }" />
         <div class="pr-pinfo">
           <span v-if="fmtNote(preview)" class="pr-pnote">{{ preview.note }}</span>
           <button v-if="tab === 'prints' && preview.worldId" class="pr-pworld" @click="openWorld(preview.worldId)">

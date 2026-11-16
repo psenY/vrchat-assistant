@@ -180,7 +180,7 @@ onUnmounted(() => clearInterval(timer));
       <div v-else class="nt-list">
         <div v-for="x in currentShown" :key="x.id" class="nt-row" :class="{ unseen: !x.seen }">
         <span v-if="!x.seen" class="nt-dot" aria-hidden="true"></span>
-          <img v-if="(x.isGroup ? (x.groupImageUrl || x.imageUrl) : friendAvatarOf(x.senderUserId))" class="nt-av" :src="(x.isGroup ? (x.groupImageUrl || x.imageUrl) : friendAvatarOf(x.senderUserId))" alt="" loading="lazy" />
+          <img v-if="(x.isGroup ? (x.groupImageUrl || x.imageUrl) : friendAvatarOf(x.senderUserId))" class="nt-av" :src="(x.isGroup ? (x.groupImageUrl || x.imageUrl) : friendAvatarOf(x.senderUserId))" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
           <div v-else class="nt-av nt-av-empty">{{ avatarLabel('', x.groupName || nameOf(x)) }}</div>
           <div class="nt-body">
             <div class="nt-top">
@@ -195,7 +195,7 @@ onUnmounted(() => clearInterval(timer));
               <span class="nt-time mono" :title="date(x.created_at)">{{ time(x.created_at) }}</span>
             </div>
             <div class="nt-msg" :class="{ 'nt-msg-clamp': !isMsgExpanded(x) }" :title="!isMsgExpanded(x) ? (x.message || x.details || '') : ''" v-clickable="(e) => (toggleMsg(x))" >{{ x.message || x.details || typeLabel(x) }}</div>
-            <img v-if="x.imageUrl && !isGroupNotif(x)" class="nt-img" :src="x.imageUrl" alt="" loading="lazy" title="查看原图" v-clickable="(e) => (openImage(x.imageUrl))" />
+            <img v-if="x.imageUrl && !isGroupNotif(x)" class="nt-img" :src="x.imageUrl" alt="" loading="lazy" title="查看原图" v-clickable="(e) => (openImage(x.imageUrl))" @error="(e) => { e.target.style.display = 'none'; }" />
           </div>
           <div class="nt-acts">
             <template v-if="kindOf(x) === 'friendRequest'">
@@ -215,8 +215,8 @@ onUnmounted(() => clearInterval(timer));
       <div v-if="!historyShown.length" class="empty" style="padding:14px">暂无历史通知——已处理的通知会归档到这里</div>
       <div v-else class="nt-list">
         <div v-for="x in historyShown" :key="x.eventId" class="nt-row nt-ro">
-          <img v-if="isGroupNotif(x) && x.imageUrl" class="nt-av" :src="x.imageUrl" alt="" loading="lazy" />
-          <img v-else-if="friendAvatarOf(x.senderUserId)" class="nt-av" :src="friendAvatarOf(x.senderUserId)" alt="" loading="lazy" />
+          <img v-if="isGroupNotif(x) && x.imageUrl" class="nt-av" :src="x.imageUrl" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
+          <img v-else-if="friendAvatarOf(x.senderUserId)" class="nt-av" :src="friendAvatarOf(x.senderUserId)" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
           <div v-else class="nt-av nt-av-empty">{{ avatarLabel('', x.groupName || x.senderUsername || '?') }}</div>
           <div class="nt-body">
             <div class="nt-top">
@@ -225,7 +225,7 @@ onUnmounted(() => clearInterval(timer));
               <span class="nt-time mono" :title="date(x.createdAt)">{{ time(x.createdAt) }}<small>{{ date(x.createdAt) }}</small></span>
             </div>
             <div class="nt-msg" :class="{ 'nt-msg-clamp': !isMsgExpanded(x) }" :title="!isMsgExpanded(x) ? (x.message || x.title || '') : ''" v-clickable="(e) => (toggleMsg(x))" >{{ x.message || x.title || typeLabel(x) }}</div>
-            <img v-if="x.imageUrl && !isGroupNotif(x)" class="nt-img" :src="x.imageUrl" alt="" loading="lazy" title="查看原图" v-clickable="(e) => (openImage(x.imageUrl))" />
+            <img v-if="x.imageUrl && !isGroupNotif(x)" class="nt-img" :src="x.imageUrl" alt="" loading="lazy" title="查看原图" v-clickable="(e) => (openImage(x.imageUrl))" @error="(e) => { e.target.style.display = 'none'; }" />
           </div>
         </div>
       </div>
@@ -233,7 +233,7 @@ onUnmounted(() => clearInterval(timer));
 
     <!-- 图片放大预览（lightbox） -->
     <div v-if="previewImg" class="nt-preview" @click.self="closePreview" role="dialog" aria-modal="true" aria-label="图片预览">
-      <img :src="previewImg" class="nt-preview-img" alt="通知图片预览" @click.self="closePreview" />
+      <img :src="previewImg" class="nt-preview-img" alt="通知图片预览" @click.self="closePreview" @error="(e) => { e.target.alt = '图片加载失败（链接可能已过期）'; }" />
       <Button icon="pi pi-times" rounded text class="nt-preview-close" aria-label="关闭预览" @click="closePreview" />
       <a class="nt-preview-open" :href="previewImg" target="_blank" rel="noopener">新标签打开</a>
     </div>

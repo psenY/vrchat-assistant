@@ -50,7 +50,7 @@ watch(() => store.instanceModal, async (m) => {
     <div v-if="inst" class="inst">
       <!-- 世界信息 -->
       <div class="inst-world" v-clickable="(e) => (openWorld(inst.worldId))" >
-        <img v-if="inst.worldImageUrl" :src="inst.worldImageUrl" class="inst-img" alt="" loading="lazy" />
+        <img v-if="inst.worldImageUrl" :src="inst.worldImageUrl" class="inst-img" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
         <div class="inst-wtext">
           <!-- 2026-11-17：与侧栏分组同一口径（参照 VRCX getLocationText）——
                有 worldId 却查不到名字时显示 worldId 本身，不乱造「未公开」标签；
@@ -70,7 +70,7 @@ watch(() => store.instanceModal, async (m) => {
       </div>
       <!-- 房主（实例详情） -->
       <div v-if="detail && detail.ownerId" class="inst-owner-row" v-clickable="(e) => (openUser(detail.ownerId))" >
-        <img v-if="detail.ownerAvatar" :src="detail.ownerAvatar" class="io-av" alt="" loading="lazy" />
+        <img v-if="detail.ownerAvatar" :src="detail.ownerAvatar" class="io-av" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
         <i v-else class="pi pi-user io-ic"></i>
         <div class="io-text">
           <b>{{ detail.ownerName || detail.ownerId.slice(0, 8) + '…' }}</b>

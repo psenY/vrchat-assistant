@@ -192,7 +192,7 @@ async function submitStatus() {
         </div>
         <div v-for="(g, gi) in groups" :key="(g.worldId || g.label) + '#' + gi" class="wg">
           <div class="wg-head" title="折叠 / 展开" v-clickable="(e) => (toggleGroup('w:' + (g.worldId || g.label) + '#' + gi))" >
-            <img v-if="groupIcon(g)" :src="groupIcon(g)" class="wg-thumb" alt="" loading="lazy" />
+            <img v-if="groupIcon(g)" :src="groupIcon(g)" class="wg-thumb" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
             <span class="wg-label" :title="g.nameUnavailable ? g.label + '（世界名待补，服务会在后台回源；稍后刷新即可）' : g.label">{{ g.label }}</span>
             <!-- 2026-11-17：nameUnavailable 此前是死字段（复审 Lian-Hu 💡3 / EMeow 💡2）。
                  这里接入：世界名尚未回源时给一个明确的「待补」标记，用户知道不是数据错了。 -->

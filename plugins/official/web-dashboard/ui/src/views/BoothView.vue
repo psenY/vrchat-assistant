@@ -158,7 +158,7 @@ async function openDetail(item) {
         <i class="pi pi-star empty-icon" aria-hidden="true"></i>暂无收藏素材——搜索结果点 ⭐ 收藏，离线也能回看</div>
     <div v-else-if="favFilter" class="bh-grid">
       <div v-for="it in favItems" :key="it.id" class="bh-card">
-        <img v-if="it.imageUrl" :src="it.imageUrl" class="bh-img" alt="" loading="lazy" />
+        <img v-if="it.imageUrl" :src="it.imageUrl" class="bh-img" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
         <div v-else class="bh-img bh-noimg"><i class="pi pi-box"></i></div>
         <div class="bh-info">
           <b class="bh-name" :title="it.name" v-clickable="(e) => openDetail(it)">{{ it.name }}</b>
@@ -176,7 +176,7 @@ async function openDetail(item) {
     <div v-else-if="!results.length" class="empty" style="padding:24px">无匹配素材，试试其他关键词。</div>
     <div v-else class="bh-grid">
       <div v-for="it in results" :key="it.id" class="bh-card">
-        <img v-if="it.imageUrl" :src="it.imageUrl" class="bh-img" alt="" loading="lazy" />
+        <img v-if="it.imageUrl" :src="it.imageUrl" class="bh-img" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
         <div v-else class="bh-img bh-noimg"><i class="pi pi-box"></i></div>
         <div class="bh-info">
           <b class="bh-name" :title="it.name" v-clickable="(e) => openDetail(it)">{{ it.name }}</b>
@@ -201,7 +201,7 @@ async function openDetail(item) {
           <Button :icon="isFav(detail.id) ? 'pi pi-star-fill' : 'pi pi-star'" :severity="isFav(detail.id) ? 'warn' : undefined"
             :label="isFav(detail.id) ? '已收藏' : '收藏'" size="small" @click="toggleFav({ id: detail.id, name: detail.name, price: detail.price, imageUrl: detail.imageUrl || (detail.images && detail.images[0] && detail.images[0].original), url: detail.url })" />
         </div>
-        <img v-if="detail.imageUrl || (detail.images && detail.images[0])" :src="detail.imageUrl || detail.images[0].original" class="bh-big" alt="" />
+        <img v-if="detail.imageUrl || (detail.images && detail.images[0])" :src="detail.imageUrl || detail.images[0].original" class="bh-big" alt="" @error="(e) => { e.target.alt = '图片加载失败（链接可能已过期）'; }" />
         <div class="bh-drows">
           <div v-if="detail.price" class="bh-drow"><span>价格</span><b>{{ detail.price }}</b></div>
           <div v-if="detail.wishlistCount != null" class="bh-drow"><span>收藏</span><b>{{ fmtWish(detail.wishlistCount) }}</b></div>

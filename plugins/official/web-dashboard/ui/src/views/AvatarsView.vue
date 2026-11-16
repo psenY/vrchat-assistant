@@ -98,7 +98,7 @@ onMounted(load);
     <div v-else-if="!filteredList.length" class="empty" style="padding:24px">{{ q ? '无匹配模型' : '暂无模型数据' }}</div>
     <div v-else class="av-grid">
       <button v-for="a in filteredList" :key="idOf(a)" class="av-card" @click="openAvatar(idOf(a))">
-        <img v-if="a.imageUrl" class="av-cover" :src="a.imageUrl" :alt="a.name" loading="lazy" />
+        <img v-if="a.imageUrl" class="av-cover" :src="a.imageUrl" :alt="a.name" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
         <div v-else class="av-cover av-nocover"><i class="pi pi-user-edit"></i></div>
         <div class="ac-body">
           <b class="ac-name" :title="a.name || a.avatarId || a.id" v-clickable="(e) => (a.id && openAvatar(a.id))">{{ a.name || a.avatarId || a.id }}</b>

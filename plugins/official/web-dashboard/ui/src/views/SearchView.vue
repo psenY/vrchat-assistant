@@ -110,7 +110,7 @@ onUnmounted(() => clearTimeout(debounceTimer));
     <div v-else-if="!shown.length" class="empty" style="padding:24px">没有找到匹配的{{ TYPE_LABEL[type] }}</div>
     <div v-else class="sv-list">
       <div v-for="x in shown" :key="x.kind + x.id" class="sv-row" v-clickable="(e) => (openResult(x))" >
-        <img v-if="rowAvatar(x)" class="sv-av" :src="rowAvatar(x)" alt="" loading="lazy" />
+        <img v-if="rowAvatar(x)" class="sv-av" :src="rowAvatar(x)" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
         <div v-else class="sv-av sv-av-empty">{{ avatarLabel('', x.name) }}</div>
         <div class="sv-body">
           <b class="sv-name">{{ x.name }}</b>

@@ -117,7 +117,7 @@ onMounted(load);
         <button type="button" class="ga-row" @click="toggle(a)">
           <div class="ga-info">
             <div class="ga-line">
-              <img v-if="a.imageUrl" class="ga-gav" :src="a.imageUrl" alt="" loading="lazy" />
+              <img v-if="a.imageUrl" class="ga-gav" :src="a.imageUrl" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
               <button v-if="a.groupId" class="ga-group" @click.stop="openGroup(a.groupId)"><i class="pi pi-users"></i> {{ a.groupName || a.groupId }}</button>
               <b class="ga-title" :title="a.title || '（无标题）'">{{ a.title || '（无标题）' }}</b>
               <span v-if="isNew(a)" class="ga-new">新</span>
@@ -127,7 +127,7 @@ onMounted(load);
           <i class="pi ga-chev" :class="expanded === a.eventId ? 'pi-chevron-up' : 'pi-chevron-down'" aria-hidden="true"></i>
         </button>
         <div v-if="expanded === a.eventId" class="ga-detail">
-          <img v-if="a.imageUrl" class="ga-img" :src="a.imageUrl" alt="" loading="lazy" title="查看原图" v-clickable="(e) => (openImage(a.imageUrl))" />
+          <img v-if="a.imageUrl" class="ga-img" :src="a.imageUrl" alt="" loading="lazy" title="查看原图" v-clickable="(e) => (openImage(a.imageUrl))" @error="(e) => { e.target.style.display = 'none'; }" />
           <p class="ga-text">{{ a.text || '（无内容）' }}</p>
           <div class="ga-copyrow">
             <Button size="small" text icon="pi pi-copy" label="复制全文" @click="copyAnnouncement(a)" />
@@ -139,7 +139,7 @@ onMounted(load);
 
     <!-- 公告图片放大预览（lightbox） -->
     <div v-if="previewImg" class="ga-preview" @click.self="closePreview" role="dialog" aria-modal="true" aria-label="图片预览">
-      <img :src="previewImg" class="ga-preview-img" alt="公告图片预览" @click.self="closePreview" />
+      <img :src="previewImg" class="ga-preview-img" alt="公告图片预览" @click.self="closePreview" @error="(e) => { e.target.alt = '图片加载失败（链接可能已过期）'; }" />
       <Button icon="pi pi-times" rounded text class="ga-preview-close" aria-label="关闭预览" @click="closePreview" />
       <a class="ga-preview-open" :href="previewImg" target="_blank" rel="noopener">新标签打开</a>
     </div>

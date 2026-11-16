@@ -384,7 +384,7 @@ const rawJson = computed(() => {
           <div v-if="!profile.groups.length" class="empty" style="padding:16px">暂未加入群组</div>
           <div v-else class="mini-list">
             <div v-for="g in profile.groups" :key="g.id" class="mini-row" v-clickable="(e) => (openGroup(g.id))" >
-              <img v-if="g.iconUrl" :src="g.iconUrl" class="mini-thumb" alt="" loading="lazy" />
+              <img v-if="g.iconUrl" :src="g.iconUrl" class="mini-thumb" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
               <i v-else class="pi pi-users"></i>
               <span>{{ g.name }} <small class="text-dim">({{ g.memberCount }}人)</small></span>
               <Tag v-if="g.isRepresenting" value="展示" rounded severity="warn" />
@@ -397,7 +397,7 @@ const rawJson = computed(() => {
           <div v-if="!profile.worlds.length" class="empty" style="padding:16px">暂无创建的世界</div>
           <div v-else class="world-grid">
             <div v-for="w in profile.worlds" :key="w.id" class="world-card" v-clickable="(e) => (openWorld(w.id))" >
-              <img v-if="w.imageUrl" :src="w.imageUrl" class="world-img" alt="" loading="lazy" />
+              <img v-if="w.imageUrl" :src="w.imageUrl" class="world-img" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
               <div v-else class="world-img world-img-empty"><i class="pi pi-globe"></i></div>
               <div class="world-info">
                 <b class="ellipsis" :title="w.name">{{ w.name }}</b>
@@ -426,7 +426,7 @@ const rawJson = computed(() => {
               </div>
               <div class="world-grid">
                 <div v-for="w in g.worlds" :key="w.worldId || w.name" class="world-card" v-clickable="(e) => (openWorld(w.worldId))" >
-                  <img v-if="w.imageUrl" :src="w.imageUrl" class="world-img" alt="" loading="lazy" />
+                  <img v-if="w.imageUrl" :src="w.imageUrl" class="world-img" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
                   <div v-else class="world-img world-img-empty"><i class="pi pi-globe"></i></div>
                   <div class="world-info">
                     <b class="ellipsis" :title="w.name">{{ w.name }}</b>
@@ -443,7 +443,7 @@ const rawJson = computed(() => {
           <div v-if="!profile.avatars.length" class="empty" style="padding:16px">暂无创建的模型（VRChat 对他人的模型列表有限制）</div>
           <div v-else class="world-grid">
             <div v-for="a in profile.avatars" :key="a.id" class="world-card" v-clickable="(e) => (openAvatarImage(a))" >
-              <img v-if="a.thumbnailImageUrl" :src="a.thumbnailImageUrl" class="world-img" alt="" loading="lazy" />
+              <img v-if="a.thumbnailImageUrl" :src="a.thumbnailImageUrl" class="world-img" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
               <div v-else class="world-img world-img-empty"><i class="pi pi-user-edit"></i></div>
               <div class="world-info">
                 <b class="ellipsis" :title="a.name">{{ a.name }}</b>

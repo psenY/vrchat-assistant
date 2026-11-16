@@ -107,7 +107,7 @@ onMounted(async () => {
       <div v-if="invites.length" class="mg-invites">
         <div class="mg-inv-head">收到的邀请（{{ invites.length }}）</div>
         <button v-for="g in invites" :key="g.groupId" class="mg-row mg-invite" @click="openGroup(g.groupId)">
-          <img v-if="g.iconUrl" class="mg-icon mg-icon-img" :src="g.iconUrl" alt="" loading="lazy" />
+          <img v-if="g.iconUrl" class="mg-icon mg-icon-img" :src="g.iconUrl" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
           <div v-else class="mg-icon"><i class="pi pi-users"></i></div>
           <div class="mg-info">
             <b class="mg-name">{{ g.name || g.groupId }}</b>
@@ -117,7 +117,7 @@ onMounted(async () => {
         </button>
       </div>
       <button v-for="g in groups" :key="g.groupId || g.name" class="mg-row" @click="loadAnn(g); openGroup(g.groupId || g.name)">
-        <img v-if="g.iconUrl" class="mg-icon mg-icon-img" :src="g.iconUrl" alt="" loading="lazy" />
+        <img v-if="g.iconUrl" class="mg-icon mg-icon-img" :src="g.iconUrl" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
         <div v-else class="mg-icon"><i class="pi pi-users"></i></div>
         <Button v-if="String(g.groupId || '').startsWith('grp_')" class="mg-copy" icon="pi pi-link" text size="small" rounded :aria-label="'复制群组链接 ' + (g.name || '')" title="复制群组链接" @click.stop="copyGroupLink(g)" />
         <div class="mg-info">

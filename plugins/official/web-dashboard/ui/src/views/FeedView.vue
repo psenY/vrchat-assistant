@@ -454,7 +454,7 @@ onUnmounted(() => {
             <template v-else>
             <template v-if="prevLabelOf(x) && (curIsWorld(x) ? prevLabelOf(x) !== x.worldName : true)">
               <span class="src-group">
-                <img v-if="x.previousWorldImageUrl" class="wthumb" :src="x.previousWorldImageUrl" alt="" loading="lazy" />
+                <img v-if="x.previousWorldImageUrl" class="wthumb" :src="x.previousWorldImageUrl" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
                 <!-- 上一刻是仅邀请/私人房间 ⇒ 一律「私人房间」，**即便能拿到世界名**（用户 2026-10-17 定案；
                      2026-10-18 复审 ⚠️1：此前这条定案只在纯函数里，模板被 x.previousWorldId 分支绕过 ⇒ 实际渲染成世界名） -->
                 <span v-if="prevPrivate(x)" class="dim">私人房间</span>
@@ -465,7 +465,7 @@ onUnmounted(() => {
               </span>
             </template>
             <span class="dest-group">
-              <img v-if="x.worldImageUrl" class="wthumb" :src="x.worldImageUrl" alt="" loading="lazy" />
+              <img v-if="x.worldImageUrl" class="wthumb" :src="x.worldImageUrl" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
               <span v-if="x.worldName" class="world-link" v-clickable="(e) => (openWorld(x.worldId))" >{{ x.worldName }}</span>
               <!-- 世界名不可得（VRChat 对无权查看/已下架世界返回 404）：显式标注 + 完整 worldId，房间号照旧跟在后面（2026-10-17 用户定） -->
               <span v-else-if="x.worldId && x.worldNameUnavailable" class="dim mono" :title="'VRChat 返回 404/403：该世界对当前账号不可见或已下架（可能是暂时的，服务会自动重试）—— ' + x.worldId">404世界 {{ x.worldId }}</span>
@@ -493,14 +493,14 @@ onUnmounted(() => {
           <template v-else-if="typeOf(x) === 'avatar'">
             <!-- 变动前：旧图+旧名一组，禁止挤压换行 -->
             <span class="av-pair">
-              <img v-if="x.previousAvatarImageUrl" class="av-thumb" :src="x.previousAvatarImageUrl" alt="旧模型" loading="lazy" @click="openPreview(x.previousAvatarImageUrl)" />
+              <img v-if="x.previousAvatarImageUrl" class="av-thumb" :src="x.previousAvatarImageUrl" alt="旧模型" loading="lazy" @click="openPreview(x.previousAvatarImageUrl)" @error="(e) => { e.target.style.display = 'none'; }" />
               <span v-if="x.previousAvatarName" class="av-name av-old" :title="'旧模型：' + x.previousAvatarName">{{ x.previousAvatarName }}</span>
             </span>
             <!-- 箭头 -->
             <span v-if="x.previousAvatarImageUrl || x.previousAvatarName" class="av-arrow" aria-hidden="true">→</span>
             <!-- 变动后：新图+新名一组，禁止挤压换行 -->
             <span class="av-pair">
-              <img v-if="x.avatarThumbnailUrl" class="av-thumb" :src="x.avatarThumbnailUrl" alt="新模型" loading="lazy" @click="openPreview(x.avatarThumbnailUrl)" />
+              <img v-if="x.avatarThumbnailUrl" class="av-thumb" :src="x.avatarThumbnailUrl" alt="新模型" loading="lazy" @click="openPreview(x.avatarThumbnailUrl)" @error="(e) => { e.target.style.display = 'none'; }" />
               <span class="av-name" :title="'模型：' + (x.avatarName || '未知模型')">{{ x.avatarName || '未知模型' }}</span>
             </span>
             <span v-for="t in (x.avatarTags || []).slice(0, 3)" :key="t" class="av-tag">{{ t }}</span>
@@ -518,7 +518,7 @@ onUnmounted(() => {
           <!-- 上线 -->
           <template v-else-if="typeOf(x) === 'online'">
             <span class="dim">进入</span>
-            <img v-if="x.worldImageUrl" class="wthumb" :src="x.worldImageUrl" alt="" loading="lazy" />
+            <img v-if="x.worldImageUrl" class="wthumb" :src="x.worldImageUrl" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
             <span v-if="x.worldName" class="world-link" v-clickable="(e) => (openWorld(x.worldId))" >{{ x.worldName }}</span>
             <span v-else-if="destPrivate(x)" class="dim">私人房间</span>
             <span v-else class="dim">VRChat</span>
@@ -558,9 +558,9 @@ onUnmounted(() => {
           <!-- 头像图标变更：旧图 → 新图 -->
           <template v-else-if="typeOf(x) === 'userIcon'">
             <span class="dim">更新了头像图标</span>
-            <img v-if="x.previousUserIcon" class="uicon" :src="x.previousUserIcon" alt="" loading="lazy" />
+            <img v-if="x.previousUserIcon" class="uicon" :src="x.previousUserIcon" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
             <span v-if="x.previousUserIcon && x.userIcon" class="av-arrow" aria-hidden="true">→</span>
-            <img v-if="x.userIcon" class="uicon" :src="x.userIcon" alt="" loading="lazy" />
+            <img v-if="x.userIcon" class="uicon" :src="x.userIcon" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
             <span v-if="!x.previousUserIcon && !x.userIcon" class="dim">（图片未取到）</span>
           </template>
 
@@ -591,7 +591,7 @@ onUnmounted(() => {
 
           <!-- 内容库（VRC+ inventory）增删：解析出物品名+缩略图（后台限流补全，已移除的可能只有 ID） -->
           <template v-else-if="typeOf(x) === 'contentRefresh'">
-            <img v-if="x.contentItemImageUrl" class="wthumb" :src="x.contentItemImageUrl" alt="" loading="lazy" @click="openPreview(x.contentItemImageUrl)" />
+            <img v-if="x.contentItemImageUrl" class="wthumb" :src="x.contentItemImageUrl" alt="" loading="lazy" @click="openPreview(x.contentItemImageUrl)" @error="(e) => { e.target.style.display = 'none'; }" />
             <span class="dim">{{ (x.contentActionType === 'add' ? '获得' : x.contentActionType === 'delete' ? '移除' : x.contentActionType || '更新') }}{{ x.contentItemTypeLabel }}</span>
             <span v-if="x.contentItemName">{{ x.contentItemName }}</span>
             <span v-if="!x.contentItemName && x.contentItemId" class="mono" :title="x.contentItemId">{{ x.contentItemId }}</span>
@@ -668,7 +668,7 @@ onUnmounted(() => {
             <b class="ed-ellip">{{ x.previousPronouns || '(空)' }} → {{ x.pronouns || '(空)' }}</b></div>
           <div v-if="x.updateType === 'user_icon'" class="ed-cell"><span>头像图标</span>
             <b class="ed-ellip">{{ x.previousUserIcon ? '已更换' : '已设置' }}</b>
-            <img v-if="x.userIcon" class="uicon" :src="x.userIcon" alt="" loading="lazy" /></div>
+            <img v-if="x.userIcon" class="uicon" :src="x.userIcon" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" /></div>
           <div v-if="x.previousStatus && x.previousStatus !== x.status" class="ed-cell"><span>状态</span>
             <span class="slamp" :style="{ background: statusColor(x.previousStatus) }" :title="statusText(x.previousStatus)"></span>
             <span class="arr">→</span>

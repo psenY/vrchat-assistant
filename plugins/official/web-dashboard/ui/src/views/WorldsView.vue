@@ -96,7 +96,7 @@ onMounted(load);
       <div v-else-if="!fws.length" class="fws-empty">暂无好友世界记录（统计自动累积）</div>
       <div v-else class="fws-list">
         <div v-for="s in fws" :key="s.worldId" class="fws-row">
-          <img v-if="s.imageUrl" :src="s.imageUrl" class="fws-thumb" alt="" loading="lazy" />
+          <img v-if="s.imageUrl" :src="s.imageUrl" class="fws-thumb" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
           <div v-else class="fws-thumb fws-thumb-empty"></div>
           <div class="fws-info">
             <b class="fws-name" :title="s.worldName || s.worldId" v-clickable="(e) => (s.worldId && openWorld(s.worldId))">{{ s.worldName || s.worldId }}</b>
@@ -128,7 +128,7 @@ onMounted(load);
     <div v-else class="ws-grid">
       <div v-for="(w, i) in shown" :key="w.worldId || i" class="ws-card" v-clickable="(e) => (openWorld(w.worldId))" >
         <div class="ws-imgwrap">
-          <img v-if="w.imageUrl || w.thumbnailUrl" class="ws-img" :src="w.imageUrl || w.thumbnailUrl" alt="" loading="lazy" />
+          <img v-if="w.imageUrl || w.thumbnailUrl" class="ws-img" :src="w.imageUrl || w.thumbnailUrl" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
           <div v-else class="ws-img ws-img-empty"><i class="pi pi-globe"></i></div>
           <span v-if="i === 0" class="ws-latest">最近</span>
         </div>

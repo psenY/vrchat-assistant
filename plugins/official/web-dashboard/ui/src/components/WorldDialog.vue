@@ -291,7 +291,7 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
     <template #header>
       <div class="wd-head">
         <div class="wd-cover">
-          <img v-if="w.imageUrl" :src="w.imageUrl" alt="" loading="lazy" />
+          <img v-if="w.imageUrl" :src="w.imageUrl" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
           <div v-else class="wd-cover-empty"><i class="pi pi-globe"></i></div>
         </div>
         <div class="wd-title">
@@ -306,7 +306,7 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
           </div>
           <div v-if="authorWorlds.length" class="aw-list">
             <button v-for="aw in authorWorlds.slice(0, 8)" :key="aw.worldId" class="aw-item" @click="openWorld(aw.worldId)">
-              <img v-if="aw.imageUrl" :src="imgUrl(aw.imageUrl)" class="aw-thumb" alt="" loading="lazy" />
+              <img v-if="aw.imageUrl" :src="imgUrl(aw.imageUrl)" class="aw-thumb" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
               <span class="aw-name" :title="aw.name">{{ aw.name }}</span>
               <span v-if="aw.favorites" class="aw-fav"><i class="pi pi-heart"></i>{{ aw.favorites }}</span>
             </button>
@@ -343,12 +343,12 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
             <div v-else-if="!worldPrints.length" class="empty" style="padding:16px">此世界暂无相册照片（VRChat Plus 照片带世界记录）</div>
             <div v-else class="wp-grid">
               <button v-for="p in worldPrints" :key="p.printId" type="button" class="wp-card" @click="previewPrint(p)">
-                <img v-if="p.downloadUrl" :src="imgUrl(p.downloadUrl)" class="wp-img" alt="照片" loading="lazy" />
+                <img v-if="p.downloadUrl" :src="imgUrl(p.downloadUrl)" class="wp-img" alt="照片" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
                 <small class="wp-date mono">{{ date(p.createdAt) }} {{ time(p.createdAt) }}</small>
               </button>
             </div>
             <Dialog v-model:visible="wpPreviewOpen" :header="'照片 · ' + (wpPreview ? date(wpPreview.createdAt) + ' ' + time(wpPreview.createdAt) : '')" :modal="true" :style="{ width: 'min(92vw, 640px)' }" dismissable-mask @hide="wpPreview = null">
-              <img v-if="wpPreview && wpPreview.downloadUrl" :src="imgUrl(wpPreview.downloadUrl)" style="width:100%;border-radius:8px" alt="照片" />
+              <img v-if="wpPreview && wpPreview.downloadUrl" :src="imgUrl(wpPreview.downloadUrl)" style="width:100%;border-radius:8px" alt="照片" @error="(e) => { e.target.style.display = 'none'; }" />
             </Dialog>
           </TabPanel>
           <TabPanel value="info">
@@ -409,7 +409,7 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
                 </div>
                 <div class="inst-line2">
                   <span v-if="inst.owner && inst.owner.id" class="inst-owner" :title="inst.owner.kind === 'group' ? '打开群组' : '打开用户'" @click.stop="instOwnerClick(inst)">
-                    <img v-if="inst.owner.avatar" :src="inst.owner.avatar" class="inst-owner-av" alt="" loading="lazy" />
+                    <img v-if="inst.owner.avatar" :src="inst.owner.avatar" class="inst-owner-av" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
                     <i v-else :class="inst.owner.kind === 'group' ? 'pi pi-shield' : 'pi pi-user'" class="inst-owner-ic"></i>
                     <span class="inst-owner-name">{{ instOwnerName(inst) }}</span>
                   </span>
@@ -423,7 +423,7 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
               <div class="facts-group">该世界的好友</div>
               <div class="mini-list">
                 <div v-for="f in onlineHere" :key="f.userId" class="mini-row" v-clickable="(e) => (openUser({ userId: f.userId, displayName: f.displayName, avatarUrl: f.avatarUrl || '' }))" >
-                  <img v-if="f.avatarUrl" :src="f.avatarUrl" class="mini-thumb" alt="" loading="lazy" />
+                  <img v-if="f.avatarUrl" :src="f.avatarUrl" class="mini-thumb" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
                   <span class="mini-name">{{ f.displayName }}</span>
                   <span class="mini-loc text-dim">{{ f.instanceName || '' }}</span>
                 </div>

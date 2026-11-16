@@ -59,7 +59,7 @@ function copyId() {
       <div style="margin-top:12px"><Button size="small" icon="pi pi-refresh" label="重试" :loading="loading" @click="load" /></div>
     </div>
     <div v-else-if="data" class="avd-body">
-      <img v-if="data.imageUrl" :src="data.imageUrl" :alt="data.name" class="avd-img" loading="lazy" />
+      <img v-if="data.imageUrl" :src="data.imageUrl" :alt="data.name" class="avd-img" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
       <div v-else class="avd-noimg"><i class="pi pi-id-card"></i></div>
       <div class="avd-meta">
         <div class="avd-row"><span class="avd-label">ID</span><code class="mono avd-id">{{ data.avatarId }}</code></div>

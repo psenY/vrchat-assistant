@@ -318,13 +318,13 @@ onMounted(load);
                   <template v-if="c.type === 'avatar'">
                     <div class="tc-avatars">
                       <div class="tc-avpair">
-                        <img v-if="c.previousAvatarImageUrl" :src="c.previousAvatarImageUrl" class="tc-av" alt="旧头像" loading="lazy" />
+                        <img v-if="c.previousAvatarImageUrl" :src="c.previousAvatarImageUrl" class="tc-av" alt="旧头像" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
                         <span v-else class="tc-av tc-avnone">无</span>
                         <small class="tc-avlabel">旧</small>
                       </div>
                       <i class="pi pi-arrow-right tc-avarrow"></i>
                       <div class="tc-avpair">
-                        <img v-if="c.avatarImageUrl" :src="c.avatarImageUrl" class="tc-av" alt="新头像" loading="lazy" />
+                        <img v-if="c.avatarImageUrl" :src="c.avatarImageUrl" class="tc-av" alt="新头像" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
                         <span v-else class="tc-av tc-avnone">无</span>
                         <small class="tc-avlabel">新</small>
                       </div>

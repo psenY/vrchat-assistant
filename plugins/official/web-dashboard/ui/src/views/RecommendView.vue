@@ -103,7 +103,7 @@ onMounted(load);
     </div>
     <div v-else class="rc-list">
       <button v-for="w in recs" :key="w.worldId || w.name" class="rc-card" :disabled="!w.canOpen" @click="w.canOpen && openWorld(w.worldId)">
-        <img v-if="w.imageUrl" class="rc-cover" :src="w.imageUrl" :alt="w.name" loading="lazy" />
+        <img v-if="w.imageUrl" class="rc-cover" :src="w.imageUrl" :alt="w.name" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
         <div v-else class="rc-cover rc-nocover"><i class="pi pi-globe"></i></div>
         <div class="rc-body">
           <b class="rc-name">{{ w.name || w.worldId || '未知世界' }}</b>

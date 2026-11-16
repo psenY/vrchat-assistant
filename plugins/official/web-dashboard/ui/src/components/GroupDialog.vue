@@ -85,7 +85,7 @@ function instInfo(inst) {
     <div v-if="loading" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
     <div v-else-if="!g.groupId" class="empty" style="padding:20px">群组信息不可用</div>
     <div v-else class="gd">
-      <div v-if="bannerUrl" class="gd-banner"><img :src="imgUrl(bannerUrl)" alt="" loading="lazy" /></div>
+      <div v-if="bannerUrl" class="gd-banner"><img :src="imgUrl(bannerUrl)" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" /></div>
       <div class="gd-title">
         <h3>
           {{ g.name || g.groupId }}
@@ -145,7 +145,7 @@ function instInfo(inst) {
                   <span class="mono text-dim">{{ date(p.createdAt) }}</span>
                   <Tag v-if="p.visibility && p.visibility !== 'public'" :value="p.visibility === 'private' ? '私密' : p.visibility" severity="warn" />
                 </div>
-                <img v-if="p.imageUrl" :src="p.imageUrl" class="gd-post-img" alt="" loading="lazy" />
+                <img v-if="p.imageUrl" :src="p.imageUrl" class="gd-post-img" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
                 <div class="gd-post-text">{{ p.text }}</div>
               </div>
             </div>
@@ -154,7 +154,7 @@ function instInfo(inst) {
           <TabPanel v-if="hasRooms" value="rooms">
             <div class="gd-inst">
               <div v-for="(inst, i) in g.instances" :key="i" class="gd-inst-item" v-clickable="(e) => (inst.worldId && openWorld(inst.worldId))" :title="inst.worldId ? '打开世界' : ''">
-                <img v-if="inst.worldImageUrl" :src="imgUrl(inst.worldImageUrl)" class="gd-inst-img" alt="" loading="lazy" />
+                <img v-if="inst.worldImageUrl" :src="imgUrl(inst.worldImageUrl)" class="gd-inst-img" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
                 <div class="gd-inst-body">
                   <b class="gd-inst-name">{{ inst.worldName || '群组房间' }}</b>
                   <div class="gd-inst-meta">
