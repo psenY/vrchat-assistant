@@ -417,6 +417,41 @@ button:focus-visible, a[href]:focus-visible, [role="button"]:focus-visible {
 /* 事实行容器：两列网格（2026-11-17 统一，原两个弹窗各写一份相同的定义） */
 .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; }
 .facts > .fact-wide { grid-column: 1 / -1; }
+
+/* 弹窗事实行的组标题（2026-11-17）：18 行数据平铺在一个网格里，用户扫读时
+   分不清「哪些是游玩统计、哪些是账号资料、哪些是时间线」。加 4 个小标题分组。
+   跨两列，视觉上是分隔而非标题（比卡片边框轻，不打断阅读节奏）。 */
+.facts-group {
+  grid-column: 1 / -1;
+  /* 视觉评审（modlens 读数）：初版 10.5px + opacity 0.8 + --text-dim，与行标签
+     （12.5px --text-dim）几乎同色同重 ⇒ 看不出这是分组标题。改为：
+     · 提大 1px 并用 --text（正文色）而不是 --text-dim，靠**颜色反差**立住层级；
+     · 加宽字距 + 小圆点前缀，扫读时能用余光定位；
+     · 上间距加大一档，让「这是新的组」比「这是下一行」更明显。 */
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--text);
+  padding: 14px 0 5px;
+  border-top: 1px solid var(--border);
+  margin-top: 6px;
+}
+.facts-group::before {
+  content: '';
+  width: 3px;
+  height: 11px;
+  border-radius: 2px;
+  background: var(--accent);
+  flex: none;
+}
+.facts-group:first-child { border-top: none; padding-top: 2px; margin-top: 0; }
+@media (max-width: 899px) {
+  .facts-group { padding: 16px 0 6px; font-size: 12px; }
+}
+
 @media (max-width: 899px) {
   /* 移动端行高加大，便于辨识（原只有 UserDialog 有这条） */
   .fact { padding: 8px 0; font-size: 13px; }
