@@ -156,7 +156,7 @@ async function submitStatus() {
       <div v-else class="rb-groups">
         <!-- 同实例 -->
         <div v-if="sameInstance.length" class="wg accent">
-          <div class="wg-head" title="点击折叠/展开" v-clickable="(e) => (toggleGroup('same'))" >
+          <div class="wg-head" title="折叠 / 展开" v-clickable="(e) => (toggleGroup('same'))" >
             <i class="pi pi-map-marker"></i>
             <span>同实例好友</span>
             <span class="wg-num">{{ sameInstance.length }}</span>
@@ -191,7 +191,7 @@ async function submitStatus() {
           </template>
         </div>
         <div v-for="(g, gi) in groups" :key="(g.worldId || g.label) + '#' + gi" class="wg">
-          <div class="wg-head" title="点击折叠/展开" v-clickable="(e) => (toggleGroup('w:' + (g.worldId || g.label) + '#' + gi))" >
+          <div class="wg-head" title="折叠 / 展开" v-clickable="(e) => (toggleGroup('w:' + (g.worldId || g.label) + '#' + gi))" >
             <img v-if="groupIcon(g)" :src="groupIcon(g)" class="wg-thumb" alt="" loading="lazy" />
             <span class="wg-label" :title="g.nameUnavailable ? g.label + '（世界名待补，服务会在后台回源；稍后刷新即可）' : g.label">{{ g.label }}</span>
             <!-- 2026-11-17：nameUnavailable 此前是死字段（复审 Lian-Hu 💡3 / EMeow 💡2）。
@@ -232,7 +232,7 @@ async function submitStatus() {
 
     <!-- 最近一起玩：7 天内同屏过的好友（含离线），默认前 8，可展开全部；区头可折叠 -->
     <div v-if="coShown.length" class="rb-sec">
-      <div class="rb-sec-head rb-sec-toggle" title="点击折叠/展开" v-clickable="(e) => (coSecOpen = !coSecOpen)" >
+      <div class="rb-sec-head rb-sec-toggle" title="折叠 / 展开" v-clickable="(e) => (coSecOpen = !coSecOpen)" >
         <span>最近一起玩</span><span class="rb-cnt">{{ (store.coPlay || []).length }}</span>
         <i class="pi co-arrow" :class="coSecOpen ? 'pi-chevron-up' : 'pi-chevron-down'"></i>
       </div>

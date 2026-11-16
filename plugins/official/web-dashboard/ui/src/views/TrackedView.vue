@@ -353,7 +353,7 @@ onMounted(load);
                       class="tc-wlink"
                       role="button"
                       tabindex="0"
-                      :title="'点击查看世界：' + c.worldName"
+                      :title="'查看世界：' + c.worldName"
                       v-clickable="(e) => (c.worldId && openWorld(c.worldId))"
                     >（{{ c.worldName }}）</span></span>
                   </template>

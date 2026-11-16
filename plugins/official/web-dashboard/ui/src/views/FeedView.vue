@@ -537,12 +537,12 @@ onUnmounted(() => {
           <!-- 群组通知：显示群组名+内容；更新类显示"通知已读：内容"，点击打开群组 -->
           <template v-else-if="typeOf(x) === 'group'">
             <template v-if="isNotiUpdate(x)">
-              <span class="noti-read-wrap" :class="{ 'noti-msg-link': x.notiGroupId }" v-clickable.stop="(e) => (openGroup(x.notiGroupId))" :title="x.notiGroupId ? '点击打开群组' : ''">
+              <span class="noti-read-wrap" :class="{ 'noti-msg-link': x.notiGroupId }" v-clickable.stop="(e) => (openGroup(x.notiGroupId))" :title="x.notiGroupId ? '打开群组' : ''">
                 <span class="dim">通知已读：</span>
                 <span class="noti-msg-inline">{{ x.notiMessage || x.notiTitle || '群组通知' }}</span>
               </span>
             </template>
-            <span v-else class="noti-msg" :class="{ 'noti-msg-link': x.notiGroupId }" v-clickable.stop="(e) => (openGroup(x.notiGroupId))" :title="x.notiGroupId ? '点击打开群组' : ''">{{ x.notiMessage || x.notiTitle }}</span>
+            <span v-else class="noti-msg" :class="{ 'noti-msg-link': x.notiGroupId }" v-clickable.stop="(e) => (openGroup(x.notiGroupId))" :title="x.notiGroupId ? '打开群组' : ''">{{ x.notiMessage || x.notiTitle }}</span>
           </template>
 
           <!-- 其他通知 -->

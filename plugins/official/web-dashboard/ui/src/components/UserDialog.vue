@@ -309,7 +309,7 @@ const rawJson = computed(() => {
           <div v-if="bio" class="bio">{{ bio }}</div>
           <div class="facts">
             <div class="facts-group">资料</div>
-            <div class="fact"><span>正在使用的模型</span><span v-if="profile.avatarName" class="link" :title="'点击放大查看：' + profile.avatarName" @click="openPreview(pUser.currentAvatarImageUrl || pUser.currentAvatarThumbnailImageUrl || '')">{{ profile.avatarName }}</span><span v-else>—</span></div>
+            <div class="fact"><span>正在使用的模型</span><span v-if="profile.avatarName" class="link" :title="'查看大图：' + profile.avatarName" @click="openPreview(pUser.currentAvatarImageUrl || pUser.currentAvatarThumbnailImageUrl || '')">{{ profile.avatarName }}</span><span v-else>—</span></div>
             <div v-if="isFriend" class="facts-group">游玩统计</div>
             <div v-if="isFriend" class="fact"><span>最后见面时间</span><span>{{ pStats.lastMeet ? date(pStats.lastMeet) + ' ' + time(pStats.lastMeet) : '-' }}</span></div>
             <div v-if="isFriend" class="fact"><span>见面的次数</span><span>{{ pStats.meetCount }}</span></div>

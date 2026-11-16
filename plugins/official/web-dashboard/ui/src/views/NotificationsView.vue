@@ -195,7 +195,7 @@ onUnmounted(() => clearInterval(timer));
               <span class="nt-time mono" :title="date(x.created_at)">{{ time(x.created_at) }}</span>
             </div>
             <div class="nt-msg" :class="{ 'nt-msg-clamp': !isMsgExpanded(x) }" :title="!isMsgExpanded(x) ? (x.message || x.details || '') : ''" v-clickable="(e) => (toggleMsg(x))" >{{ x.message || x.details || typeLabel(x) }}</div>
-            <img v-if="x.imageUrl && !isGroupNotif(x)" class="nt-img" :src="x.imageUrl" alt="" loading="lazy" title="点击查看原图" v-clickable="(e) => (openImage(x.imageUrl))" />
+            <img v-if="x.imageUrl && !isGroupNotif(x)" class="nt-img" :src="x.imageUrl" alt="" loading="lazy" title="查看原图" v-clickable="(e) => (openImage(x.imageUrl))" />
           </div>
           <div class="nt-acts">
             <template v-if="kindOf(x) === 'friendRequest'">
@@ -225,7 +225,7 @@ onUnmounted(() => clearInterval(timer));
               <span class="nt-time mono" :title="date(x.createdAt)">{{ time(x.createdAt) }}<small>{{ date(x.createdAt) }}</small></span>
             </div>
             <div class="nt-msg" :class="{ 'nt-msg-clamp': !isMsgExpanded(x) }" :title="!isMsgExpanded(x) ? (x.message || x.title || '') : ''" v-clickable="(e) => (toggleMsg(x))" >{{ x.message || x.title || typeLabel(x) }}</div>
-            <img v-if="x.imageUrl && !isGroupNotif(x)" class="nt-img" :src="x.imageUrl" alt="" loading="lazy" title="点击查看原图" v-clickable="(e) => (openImage(x.imageUrl))" />
+            <img v-if="x.imageUrl && !isGroupNotif(x)" class="nt-img" :src="x.imageUrl" alt="" loading="lazy" title="查看原图" v-clickable="(e) => (openImage(x.imageUrl))" />
           </div>
         </div>
       </div>

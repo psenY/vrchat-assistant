@@ -88,7 +88,7 @@ function offlineSince(f) {
     <template v-else>
       <!-- 同实例 -->
       <div v-if="grouped.same.length" class="fg">
-        <div class="fg-head accent" title="点击折叠/展开" v-clickable="(e) => (toggleGroup('same'))" >
+        <div class="fg-head accent" title="折叠 / 展开" v-clickable="(e) => (toggleGroup('same'))" >
           <i class="pi pi-map-marker"></i>
           <span>同实例好友</span>
           <span v-if="locLabelFull(store.me.location)" class="fg-loc" @click.stop="openInstance(store.me.location)" :title="'查看房间信息'">{{ locLabelFull(store.me.location) }}</span>
@@ -110,7 +110,7 @@ function offlineSince(f) {
 
       <!-- 同世界（同世界不同实例） -->
       <div v-if="grouped.sworld && grouped.sworld.length" class="fg">
-        <div class="fg-head" title="同世界、不同实例的在线好友，点击折叠/展开" v-clickable="(e) => (toggleGroup('sworld'))" >
+        <div class="fg-head" title="同世界、不同实例的在线好友（折叠 / 展开）" v-clickable="(e) => (toggleGroup('sworld'))" >
           <i class="pi pi-compass"></i>
           <span>同世界好友</span>
           <span v-if="locLabelFull(store.me.location)" class="fg-loc" @click.stop="openInstance(store.me.location)" :title="'查看我所在房间'">{{ locLabelFull(store.me.location) }}</span>
@@ -132,7 +132,7 @@ function offlineSince(f) {
 
       <!-- 世界分组 -->
       <div v-for="(g, gi) in grouped.groups" :key="(g.worldId || g.label) + '#' + gi" class="fg">
-        <div class="fg-head" title="点击折叠/展开" v-clickable="(e) => (toggleGroup('w:' + (g.worldId || g.label)))" >
+        <div class="fg-head" title="折叠 / 展开" v-clickable="(e) => (toggleGroup('w:' + (g.worldId || g.label)))" >
           <img v-if="groupIcon(g)" :src="groupIcon(g)" class="fg-thumb" alt="" loading="lazy" />
           <span>{{ g.label }}</span>
           <span v-if="g.loc && !g.mixedRooms" class="fg-loc" @click.stop="openInstance(g.list[0].location)" :title="'查看房间信息'">{{ g.loc }}</span>
