@@ -27,6 +27,15 @@ const NAME_CLASSES = ['fws-name', 'ws-name', 'world-link', 'tc-wlink', 'ac-name'
 
 describe('世界名可点性跨视图一致', () => {
   it('名字元素（世界/模型/群组/素材）在能打开的视图里必须可点', () => {
+    // 反向断言（2026-11-17 补）：若 NAME_CLASSES 全部改名，下面的循环一个都扫不到、    // bad 恒空 ⇒ 判据静默退化。先证明真的扫到了元素。    // 反向断言（2026-11-17）：若候选类名全部改名，循环一个都扫不到、bad 恒空 ⇒ 判据静默退化。
+    // 断言「真的扫到了元素」，而不是只断言类名表非空（那太弱）。
+    let scanned = 0;
+    for (const { src } of files) {
+      for (const cls of NAME_CLASSES) {
+        scanned += [...src.matchAll(new RegExp('class="[^"]*\\b' + cls + '\\b', 'g'))].length;
+      }
+    }
+    expect(scanned, '一个名字元素都没扫到 ⇒ 候选类名可能全部失效').toBeGreaterThan(0);
     const bad = [];
     for (const { name, src } of files) {
       // 门槛按类名对应的打开函数分别判断（2026-11-17 修正）：

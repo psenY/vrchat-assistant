@@ -31,6 +31,10 @@ function block(re) {
 
 describe('弹窗事实行分组', () => {
   it('.facts-group 在 style.css 定义且跨满两列', () => {
+    // 反向断言（2026-11-17）：若 .facts-group 被改名，下面找不到定义会红；
+    // 但若 UserDialog 里的分组标题全被删，后两条也会「看起来通过」——先证明标题存在。
+    const titleCount = (userDialog.match(/class="facts-group"/g) || []).length;
+    expect(titleCount, '一个分组标题都没有 ⇒ 判据失效').toBeGreaterThan(0);
     const b = block(/^\.facts-group\s*\{([^}]*)\}/m);
     expect(b, '找不到 .facts-group 定义').toBeTruthy();
     expect(b, '必须跨满两列，否则挤在半列里').toMatch(/grid-column:\s*1\s*\/\s*-1/);

@@ -31,6 +31,10 @@ const all = files.map((f) => ({ f: path.relative(SRC, f), s: readFileSync(f, 'ut
 
 describe('加载态一致性', () => {
   it('.loading-mini 只允许在 style.css 里定义一次（禁止各视图各写一份 padding）', () => {
+    // 反向断言（2026-11-17）：若所有视图都不再用 .loading-mini，下面的「定义处 === [style.css]」
+    // 会因为找不到任何定义而变成「[] === ['style.css']」→ 红；但若 style.css 那处也被删，
+    // 断言会变成「[] === []」→ 通过。先证明 style.css 里确实有这条定义。
+    expect(all.some((x) => x.f === 'style.css' && x.s.includes('.loading-mini')), 'style.css 里没有 .loading-mini 定义').toBe(true);
     const defs = all.filter(({ s }) => /^\.loading-mini\s*\{/m.test(s)).map((x) => x.f);
     expect(defs, '这些文件里都定义了 .loading-mini，padding 会各写各的').toEqual(['style.css']);
   });

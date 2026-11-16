@@ -30,6 +30,10 @@ const allCss = walk(SRC).map((f) => readFileSync(f, 'utf8')).join('\n');
 
 describe('键盘焦点可见性', () => {
   it('全局样式必须覆盖原生 button / a / role=button 的 :focus-visible', () => {
+    // 反向断言（2026-11-17）：若所有 CSS 文件都读不到，下面三项都会「缺失」并报红；
+    // 但若读取路径错了拿到空字符串，`missing` 会是全部三项 → 也算红。真正的退化场景是
+    // 读到的内容恰好含这三个正则、但整体是陈旧快照 —— 用长度下限兜住。
+    expect(allCss.length, 'CSS 内容异常偏少 ⇒ 读取可能失效').toBeGreaterThan(1000);
     // 三种原生可聚焦元素都要有显式规则（[tabindex] 那条覆盖不到它们）
     const needs = [
       { name: 'button', re: /button[^{]*:focus-visible/ },
