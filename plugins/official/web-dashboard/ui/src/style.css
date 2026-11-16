@@ -567,7 +567,10 @@ button { font-family: inherit; }
 @media (max-width: 899px) {
   .ft-chips,
   .nt-chips,
-  .lg-chips {
+  .lv-chips,
+  .fv-chips,
+  .lv-filebar,
+  .sv-types {
     scroll-snap-type: x proximity;
     /* 右缘渐隐：滑到底时遮罩自然消失（scroll-driven 支持度不足，用固定遮罩 + 内容 padding 兜底） */
     padding-right: 18px;
@@ -576,7 +579,9 @@ button { font-family: inherit; }
   }
   .ft-chips > .chip,
   .nt-chips > .chip,
-  .lg-chips > .chip { scroll-snap-align: start; }
+  .lv-chips > .chip,
+  .fv-chips > .chip,
+  .sv-types > .chip { scroll-snap-align: start; }
 }
 
 /* 移动端全局 chips 40px —— 必须在**文件末尾**（2026-11-17 实测教训）：
