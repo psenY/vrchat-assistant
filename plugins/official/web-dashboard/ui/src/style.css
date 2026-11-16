@@ -600,6 +600,20 @@ button { font-family: inherit; }
     -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 18px), transparent 100%);
             mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 18px), transparent 100%);
   }
+
+/* 横向滚动容器的触摸行为（2026-11-17）：
+   实测 390px 下 touch-action: auto（默认）⇒ 手指斜着滑时会同时触发页面纵向滚动，
+   chips 行滑到一半就跟着页面上下跑，很难精确停在某个筛选项。
+   pan-x 让浏览器只处理横向手势；contain 阻止滑到边界后把滚动链传给页面。 */
+.ft-chips,
+.nt-chips,
+.lv-chips,
+.fv-chips,
+.sv-types,
+.lv-filebar {
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+}
   .ft-chips > .chip,
   .nt-chips > .chip,
   .lv-chips > .chip,
