@@ -144,7 +144,7 @@ onMounted(async () => {
 .mg-row { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border-soft); cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; transition: border-color 0.12s; }
 .mg-invites { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px dashed var(--border-soft); }
 .mg-inv-head { font-size: 11px; color: var(--text-dim); margin-bottom: 2px; }
-.mg-invite { border: 1px dashed var(--border-strong); }
+.mg-invite { border: 1px dashed var(--border); }
 .mg-row:hover { border-color: var(--accent); }
 .mg-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .mg-icon { width: 42px; height: 42px; border-radius: 10px; background: var(--surface-2); display: flex; align-items: center; justify-content: center; color: var(--accent); flex: none; font-size: 18px; }

@@ -165,7 +165,7 @@ onMounted(load);
 .set-sub { color: var(--text-dim); font-size: 12px; }
 .set-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
 .set-toggle-row { flex-direction: row; align-items: center; flex-wrap: wrap; cursor: pointer; }
-.set-toggle { width: 18px; height: 18px; accent-color: var(--accent, #7c5cff); }
+.set-toggle { width: 18px; height: 18px; accent-color: var(--accent); }
 .set-toggle-label { font-weight: 600; }
 .set-toggle-hint { flex-basis: 100%; color: var(--text-dim); font-size: 12px; }
 .set-label { font-weight: 600; }

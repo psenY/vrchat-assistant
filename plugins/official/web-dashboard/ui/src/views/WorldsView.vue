@@ -170,7 +170,7 @@ onMounted(load);
 .ws-imgwrap { position: relative; }
 .ws-img { width: 100%; height: 90px; object-fit: cover; display: block; background: var(--surface-3); }
 .ws-img-empty { display: flex; align-items: center; justify-content: center; color: var(--text-dim); }
-.ws-latest { position: absolute; top: 5px; left: 5px; font-size: 10px; background: color-mix(in srgb, var(--accent) 85%, transparent); color: #fff; border-radius: 8px; padding: 0 7px; line-height: 16px; }
+.ws-latest { position: absolute; top: 5px; left: 5px; font-size: 10px; background: color-mix(in srgb, var(--accent) 85%, transparent); color: var(--on-accent); border-radius: 8px; padding: 0 7px; line-height: 16px; }
 .ws-info { padding: 7px 9px 9px; }
 .ws-name { font-size: 12.5px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .ws-meta { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 10.5px; color: var(--text-dim); }
@@ -187,19 +187,19 @@ onMounted(load);
 }
 
 /* ── 好友常去的世界（好友地图统计卡片）── */
-.fws-card { border: 1px solid var(--surface-border, #ddd); border-radius: 10px; padding: 12px 14px; margin-bottom: 18px; background: var(--surface-a, transparent); }
+.fws-card { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 18px; }
 .fws-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
 .fws-head i { color: var(--accent); }
-.fws-sub { color: var(--text-color-secondary, #888); font-size: 12px; }
+.fws-sub { color: var(--text-dim); font-size: 12px; }
 .fws-spacer { flex: 1; }
 .fws-list { display: flex; flex-direction: column; gap: 8px; }
-.fws-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; background: var(--surface-ground, rgba(128,128,128,0.06)); }
+.fws-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; background: var(--surface-2); }
 .fws-thumb { width: 64px; height: 40px; border-radius: 6px; object-fit: cover; flex: none; }
-.fws-thumb-empty { background: var(--surface-border, #ccc); }
+.fws-thumb-empty { background: var(--surface-3); }
 .fws-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .fws-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fws-meta { color: var(--text-color-secondary, #888); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fws-empty { color: var(--text-color-secondary, #888); font-size: 12px; padding: 8px 0; }
+.fws-meta { color: var(--text-dim); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fws-empty { color: var(--text-dim); font-size: 12px; padding: 8px 0; }
 @media (max-width: 640px) { .fws-thumb { width: 52px; height: 34px; } }
 
 </style>

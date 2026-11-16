@@ -9,7 +9,7 @@
   --border-soft: #151518;
   --text: #ececee;
   --text-dim: #8b8b93;
-  --accent: #8b5cf6;
+  --accent: #8e5efc;   /* 2026-11-17：深底 --surface-2 上 4.38→4.56，过 WCAG AA 正文线；沿色相 k=1.025，肉眼无差 */
   --accent-2: #22d3ee;
   --ok: #2bcf5c;
   --warn: #ff7b42;
@@ -17,6 +17,23 @@
   --danger: #ff5252;
   --star: #ffca28;   /* 收藏星标金（VRChat 惯例）——FeedView 星标筛选使用（评审阻断②修复） */
   --radius: 10px;
+
+  /* ═══ 全屏媒体查看器（相册/公告预览）专用：黑底白字，与明暗主题无关 ═══
+     抽成令牌而不是散落 rgba()，是为了让「这是一个覆盖层」这件事在代码里可读，
+     也便于将来统一调整（例如改为磨砂）。2026-11-17。 */
+  --overlay: rgba(0, 0, 0, 0.85);
+  --overlay-soft: rgba(0, 0, 0, 0.6);
+  --on-overlay: #ffffff;
+  --on-overlay-chip: rgba(255, 255, 255, 0.14);
+  --on-overlay-chip-hover: rgba(255, 255, 255, 0.28);
+  --on-overlay-chip-2: rgba(255, 255, 255, 0.16);
+  /* 实色块（accent / danger / ok 等）之上的文字色。深色令牌里这些底色都偏亮，白字最稳；
+     浅色令牌里 accent 变深（#7c3aed）、danger 变深（#dc2626），白字同样成立 ⇒ 两套都是白。 */
+  --on-accent: #ffffff;
+  /* 需要更强对比的投影（全屏查看器里的图片阴影、浮动按钮） */
+  --shadow-strong: rgba(0, 0, 0, 0.6);
+  /* 轻投影/描边（卡片上浮、角标底） */
+  --shadow-soft: rgba(0, 0, 0, 0.35);
   --font-mono: ui-monospace, 'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace;
   --header-h: 48px;
   --rail-w: 200px;
@@ -37,11 +54,11 @@ html:not(.app-dark) {
   --text-dim: #61616b;
   --accent: #7c3aed;
   --accent-2: #0891b2;
-  --ok: #15803d;
+  --ok: #157e3c;      /* 2026-11-17：k=0.988 ⇒ 4.49→4.60（原值差 0.01 未达标，肉眼无差） */
   --warn: #ea580c;
   --info: #2563eb;
-  --danger: #dc2626;
-  --star: #b8860b;   /* 浅底上 #ffca28 只有 1.53:1（几乎看不见）⇒ 提到 3.25:1，仍是金色观感 */
+  --danger: #d52525;   /* 2026-11-17：沿色相缩放到 0.97 ⇒ 浅底 --surface-2 上 4.32→4.56，过 WCAG AA 正文线；肉眼与 #dc2626 无差 */
+  --star: #b3820b;    /* 浅底星标金：原 #ffca28 只有 1.53:1（几乎看不见）⇒ 2026-11-17 沿色相缩放到 k=0.972，图标 3:1 线 3.07 达标，仍是金色观感 */
 }
 html:not(.app-dark) ::-webkit-scrollbar-thumb { background: #c9c9d0; }
 html:not(.app-dark) ::-webkit-scrollbar-thumb:hover { background: #b0b0b9; }

@@ -78,7 +78,7 @@ async function submit() {
 
 <style scoped>
 .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--surface); }
-.login-card { width: min(380px, 92vw); background: var(--surface-2); border: 1px solid var(--border); border-radius: 16px; padding: 36px 28px; box-shadow: 0 12px 40px rgba(0,0,0,0.35); }
+.login-card { width: min(380px, 92vw); background: var(--surface-2); border: 1px solid var(--border); border-radius: 16px; padding: 36px 28px; box-shadow: 0 12px 40px var(--shadow-soft); }
 .login-logo { width: 52px; height: 52px; margin: 0 auto 14px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 24px; }
 .login-title { text-align: center; font-size: 19px; margin: 0 0 4px; color: var(--text); }
 .login-sub { text-align: center; font-size: 12.5px; color: var(--text-dim); margin: 0 0 24px; }
@@ -90,7 +90,7 @@ async function submit() {
 .login-eye { position: absolute; right: 8px; width: 32px; height: 32px; background: none; border: none; color: var(--text-dim); cursor: pointer; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
 .login-eye:hover { color: var(--text); }
 .login-error { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding: 8px 10px; background: color-mix(in srgb, var(--danger) 12%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); border-radius: 8px; color: var(--danger); font-size: 12px; }
-.login-btn { width: 100%; height: 44px; margin-top: 16px; background: var(--accent); border: none; border-radius: 10px; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: opacity 0.15s; }
+.login-btn { width: 100%; height: 44px; margin-top: 16px; background: var(--accent); border: none; border-radius: 10px; color: var(--on-accent); font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: opacity 0.15s; }
 .login-btn:hover:not(:disabled) { opacity: 0.9; }
 .login-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .login-hint { display: flex; align-items: flex-start; gap: 6px; margin-top: 18px; font-size: 11px; color: var(--text-dim); line-height: 1.5; }

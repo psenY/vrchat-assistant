@@ -221,7 +221,7 @@ function offlineSince(f) {
 .fg-count { margin-left: auto; flex: none; font-size: 10.5px; color: var(--text-dim); background: var(--surface-3); padding: 1px 7px; border-radius: 10px; }
 .fg-mixed {
   font-size: 11px;
-  color: var(--text-dim, #8a93a3);
+  color: var(--text-dim);
   white-space: nowrap;
 }
 .fg-loc {

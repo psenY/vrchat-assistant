@@ -262,6 +262,6 @@ function instInfo(inst) {
   border: 1px solid var(--border);
 }
 .gd-inst-access.access-plus { color: var(--star); border-color: color-mix(in srgb, var(--star) 40%, var(--border)); }
-.gd-inst-access.access-public { color: #2bcf5c; border-color: color-mix(in srgb, #2bcf5c 40%, var(--border)); }
+.gd-inst-access.access-public { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, var(--border)); }
 .gd-inst-access.access-members { color: var(--accent-2); border-color: color-mix(in srgb, var(--accent-2) 40%, var(--border)); }
 </style>

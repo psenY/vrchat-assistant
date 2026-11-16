@@ -355,8 +355,8 @@ const statusText = (f) => {
 
 .chip-n { font-size: 10px; opacity: 0.75; }
 .world-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
-.wc-actions { position: absolute; top: 6px; right: 6px; display: flex; gap: 2px; background: rgba(0,0,0,0.35); border-radius: 8px; padding: 1px; }
-.move-menu { position: absolute; top: 38px; right: 6px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 6px; z-index: 30; min-width: 140px; box-shadow: 0 6px 20px rgba(0,0,0,0.35); }
+.wc-actions { position: absolute; top: 6px; right: 6px; display: flex; gap: 2px; background: var(--overlay-soft); border-radius: 8px; padding: 1px; }
+.move-menu { position: absolute; top: 38px; right: 6px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 6px; z-index: 30; min-width: 140px; box-shadow: 0 6px 20px var(--shadow-soft); }
 .mm-title { font-size: 11px; color: var(--text-dim); padding: 2px 8px 6px; }
 .mm-item { display: block; width: 100%; text-align: left; background: none; border: none; color: var(--text); font-size: 12px; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-family: inherit; }
 .mm-item:hover { background: var(--surface-3); }

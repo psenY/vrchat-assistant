@@ -106,14 +106,19 @@ describe('复审 2026-11-17：分组标题的兜底不该与 isWebOnline 打架'
   });
 
   // 复审 EMeowAGENT ⚠️1：特殊纯值不能被当成世界 ID 上屏（英文裸值）
-  it('worldId = traveling / offline 等特殊纯值 ⇒ 走中文标签，不显示英文裸值', () => {
+  it('worldId = traveling 等特殊纯值 ⇒ 走中文标签，不显示英文裸值', () => {
     const a = ctx.g.groupByWorld([F({ worldId: 'traveling', location: 'traveling', worldName: '', platform: 'standalonewindows' })]);
     expect(a[0].label, 'traveling 应显示「传送中」').toBe('传送中');
     expect(a[0].label).not.toBe('traveling');
+  });
 
-    const b = ctx.g.groupByWorld([F({ worldId: 'offline', location: 'offline', worldName: '', platform: 'standalonewindows' })]);
-    expect(b[0].label).toBe('离线');
-    expect(b[0].label).not.toBe('offline');
+  // 复审 EMeowAGENT ⚠️2：`offline` 桶里的人 isOnline=true（刚登录未进世界），
+  // 组标题不能写「离线」——行文案写「在线」，标题写「离线」是自相矛盾。
+  it('worldId = offline 桶不能写「离线」（桶里人在线，与行文案矛盾）', () => {
+    const gs = ctx.g.groupByWorld([F({ worldId: 'offline', location: 'offline', worldName: '', platform: 'standalonewindows' })]);
+    expect(gs[0].label, '不能是「离线」').not.toBe('离线');
+    expect(gs[0].label, '也不能是英文裸值').not.toBe('offline');
+    expect(gs[0].label).toBe('位置未知');
   });
 
   it('nameUnavailable 只在「真实 worldId 但没名字」时为 true（供组头提示）', () => {

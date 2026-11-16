@@ -869,7 +869,7 @@ onUnmounted(() => {
   display: inline-block;
   flex: none;
   box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 12%, transparent);
-  border: 1.5px solid rgba(0,0,0,0.35);
+  border: 1.5px solid var(--shadow-soft);
 }
 .sdesc { color: var(--text); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 

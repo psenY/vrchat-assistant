@@ -140,7 +140,7 @@ onMounted(load);
 .av-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .av-cover { width: 100%; aspect-ratio: 1/1; object-fit: cover; display: block; background: var(--surface-2); }
 .av-nocover { display: flex; align-items: center; justify-content: center; color: var(--text-dim); font-size: 28px; }
-.ac-fav { position: absolute; top: 6px; right: 6px; background: rgba(0,0,0,0.45); border: none; border-radius: 50%; width: 26px; height: 26px; color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 12px; transition: transform 0.12s; }
+.ac-fav { position: absolute; top: 6px; right: 6px; background: var(--overlay-soft); border: none; border-radius: 50%; width: 26px; height: 26px; color: var(--on-overlay); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 12px; transition: transform 0.12s; }
 .ac-fav:hover { transform: scale(1.12); }
 .ac-fav.on { color: var(--star); }
 .ac-select { color: var(--ok); }

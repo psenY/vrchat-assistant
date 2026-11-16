@@ -271,11 +271,11 @@ onUnmounted(() => clearInterval(timer));
 /* 通知图片（封面/活动图）：消息下方大图展示，点击新标签看原图；头像区仍用 nt-av 小圆 */
 .nt-img { display: block; max-width: 100%; max-height: 220px; border-radius: 8px; margin-top: 7px; object-fit: contain; cursor: zoom-in; border: 1px solid var(--border-soft); }
 /* 图片放大预览遮罩 */
-.nt-preview { position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,0.85); display: flex; align-items: center; justify-content: center; padding: 24px; }
-.nt-preview-img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; box-shadow: 0 8px 40px rgba(0,0,0,0.6); }
-.nt-preview-close { position: fixed; top: 14px; right: 14px; color: #fff; background: rgba(255,255,255,0.14); }
-.nt-preview-open { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); color: #fff; font-size: 12px; background: rgba(255,255,255,0.16); padding: 6px 14px; border-radius: 999px; text-decoration: none; }
-.nt-preview-open:hover { background: rgba(255,255,255,0.28); }
+.nt-preview { position: fixed; inset: 0; z-index: 3000; background: var(--overlay); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.nt-preview-img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; box-shadow: 0 8px 40px var(--shadow-strong); }
+.nt-preview-close { position: fixed; top: 14px; right: 14px; color: var(--on-overlay); background: var(--on-overlay-chip); }
+.nt-preview-open { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); color: var(--on-overlay); font-size: 12px; background: var(--on-overlay-chip-2); padding: 6px 14px; border-radius: 999px; text-decoration: none; }
+.nt-preview-open:hover { background: var(--on-overlay-chip-hover); }
 .nt-acts { display: flex; flex-direction: column; gap: 4px; flex: none; }
 
 @media (max-width: 899px) {

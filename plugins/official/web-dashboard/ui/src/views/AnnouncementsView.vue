@@ -167,7 +167,7 @@ onMounted(load);
 .ga-group { background: none; border: 1px solid var(--border); color: var(--accent); border-radius: 999px; padding: 1px 9px; font-size: 11px; cursor: pointer; flex: none; display: inline-flex; align-items: center; gap: 4px; font-family: inherit; }
 .ga-group:hover { border-color: var(--accent); }
 .ga-title { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1 auto; }
-.ga-new { flex: none; background: var(--danger); color: #fff; font-size: 9px; border-radius: 4px; padding: 0 4px; line-height: 14px; font-weight: 700; }
+.ga-new { flex: none; background: var(--danger); color: var(--on-overlay); font-size: 9px; border-radius: 4px; padding: 0 4px; line-height: 14px; font-weight: 700; }
 .ga-time { font-size: 10px; color: var(--text-dim); }
 .ga-chev { color: var(--text-dim); font-size: 12px; flex: none; }
 .ga-detail { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 8px; padding: 10px 12px; margin-left: 20px; }
@@ -175,11 +175,11 @@ onMounted(load);
 .ga-copyrow { display: flex; justify-content: flex-end; margin-top: 4px; }
 /* 公告封面大图 + 放大预览遮罩 */
 .ga-img { display: block; max-width: 100%; max-height: 260px; border-radius: 8px; margin-bottom: 8px; object-fit: contain; cursor: zoom-in; border: 1px solid var(--border-soft); }
-.ga-preview { position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,0.85); display: flex; align-items: center; justify-content: center; padding: 24px; }
-.ga-preview-img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; box-shadow: 0 8px 40px rgba(0,0,0,0.6); }
-.ga-preview-close { position: fixed; top: 14px; right: 14px; color: #fff; background: rgba(255,255,255,0.14); }
-.ga-preview-open { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); color: #fff; font-size: 12px; background: rgba(255,255,255,0.16); padding: 6px 14px; border-radius: 999px; text-decoration: none; }
-.ga-preview-open:hover { background: rgba(255,255,255,0.28); }
+.ga-preview { position: fixed; inset: 0; z-index: 3000; background: var(--overlay); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.ga-preview-img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; box-shadow: 0 8px 40px var(--shadow-strong); }
+.ga-preview-close { position: fixed; top: 14px; right: 14px; color: var(--on-overlay); background: var(--on-overlay-chip); }
+.ga-preview-open { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); color: var(--on-overlay); font-size: 12px; background: var(--on-overlay-chip-2); padding: 6px 14px; border-radius: 999px; text-decoration: none; }
+.ga-preview-open:hover { background: var(--on-overlay-chip-hover); }
 
 
 @media (max-width: 899px) {
