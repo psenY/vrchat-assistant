@@ -890,11 +890,26 @@ export function startDashboard() {
   // —— 数据面：未登录不请求、不连 SSE、不轮询；探针判定后由 App 再调一次即可启动 ——
   if (!__dataStarted && authed) {
     __dataStarted = true;
+    // 2026-11-17 第 108 轮：首屏请求分层。
+    // 实测冷缓存下同时发 5 个数据请求（+ load 内的 bootstrap），其中：
+    //   load             核心数据，必须最先
+    //   loadNotifCount   只是一个徽标数字，冷启动 4.7s（打 VRChat 限流队列）
+    //   loadTracked      tracked?limit=500，555ms，只在追踪页用
+    //   loadWatchlist    watchlist，244ms，动态筛选用
+    //   loadAnnNewFlag   group-announcements-all，556ms，只为一个「新」字标记
+    // 后四个都不阻塞首屏内容，改为**首屏数据到达后**再发，减少同时占用的连接数。
     step('load', () => load());
-    step('loadWatchlist', () => loadWatchlist());
-    step('loadTracked', () => loadTracked());
-    step('loadNotifCount', () => loadNotifCount());
-    step('loadAnnNewFlag', () => loadAnnNewFlag());
+    step('loadDeferred', () => {
+      const run = () => {
+        step('loadWatchlist', () => loadWatchlist());
+        step('loadTracked', () => loadTracked());
+        step('loadNotifCount', () => loadNotifCount());
+        step('loadAnnNewFlag', () => loadAnnNewFlag());
+      };
+      // requestIdleCallback 优先（浏览器空闲时跑）；Safari 不支持则 800ms 后跑
+      if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 2000 });
+      else setTimeout(run, 800);
+    });
     step('startSse', () => startSse());   // 与数据加载同处守卫（原 SSE 没进守卫 ⇒ 一连上就触发 load() ⇒ 登录页 overview 401）
     step('poll', () => setInterval(() => load(true), 120000));   // 全量校准：120s 一次（未登录不轮询）
     step('dayClock', () => scheduleDayClock());   // 跨午夜重算日期分组标签（复审 💡2）

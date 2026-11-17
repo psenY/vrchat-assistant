@@ -1106,10 +1106,26 @@ export default function register(api) {
     },
   });
 
+  // 2026-11-17 第 108 轮：轻量鉴权探测端点。
+  // 前端的 verifyToken / probeAuthRequired 只需要「token 有效吗」（200 / 401），
+  // 之前打的是 /api/dashboard/me —— 那个端点会调 loadMe() → VRChat /auth/user
+  // （限流队列，实测浏览器内冷缓存 3931ms），把首屏卡住近 4 秒。
+  // 这个端点只读本地认证状态，不打任何外部 API。
+  api.http.registerRoute({
+    method: 'GET',
+    path: '/api/dashboard/auth-probe',
+    handler: async (_req, res) => {
+      // auth-guard 已在路由层拦截无效 token（返回 401）；能进到这里说明 token 有效（或未启用鉴权）。
+      // 因此直接回 200 + 最小负载即可。
+      sendJson(res, { ok: true });
+    },
+  });
+
   // 当前用户（VRCX 侧栏 me-item / 同实例判定）：复用 avatars.js 的 5min /auth/user 缓存
   api.http.registerRoute({
     method: 'GET',
-    path: '/api/dashboard/me',    handler: async (req, res) => {
+    path: '/api/dashboard/me',
+    handler: async (req, res) => {
       try {
         const url = new URL(req.url, 'http://localhost');
         const me = await loadMe(api, url.searchParams.get('fresh') === '1').catch(() => null);

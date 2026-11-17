@@ -31,7 +31,12 @@ function handle401() {
 // 2026-09-22 用户报：登录页（无令牌）仍在请求 /api/dashboard/overview
 // 探针本身要打一个【受鉴权保护】的接口来判断是否需要令牌，但原实现指向的是**重数据接口** overview。
 // 改用 /api/dashboard/me（本就存在、只回当前用户、同样受 auth-guard 保护 ⇒ 无令牌 401）
-const AUTH_PROBE_PATH = '/api/dashboard/me';
+// 2026-11-17 第 108 轮：验证 token 不要打 /api/dashboard/me。
+// 实测（浏览器内）：`fetch(/api/dashboard/me)` 冷缓存时 3931ms —— 因为该端点会
+// 调 `loadMe()`，而 `loadMe` 内部打 VRChat `/auth/user`（限流队列，1-4 秒）。
+// 但它只用来判断「token 有效吗」（200 / 401），完全不需要等那份完整数据。
+// 改用轻量的 /api/dashboard/auth-probe（只回 ok/401，不打外部 API）。
+const AUTH_PROBE_PATH = '/api/dashboard/auth-probe';
 
 export async function probeAuthRequired(timeout = 15000) {
   const r = await fetch(AUTH_PROBE_PATH, { signal: AbortSignal.timeout(timeout) });
