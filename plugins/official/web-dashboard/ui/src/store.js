@@ -369,20 +369,28 @@ export async function toggleWatch(userId, displayName = '') {
   if (!userId) return '无效用户';
   const on = store.watchlistIds.has(userId);
   try {
+    // 2026-11-17 第 143 轮：判据必须「先看 error，再要求显式 success」。
+    // 原写法 `r.success !== false` 有个致命盲点：安全模式拦截时后端返回
+    //   HTTP 200 + { error: '🔒 安全模式已启用…' }  ← **没有 success 字段**
+    // ⇒ `undefined !== false` = true ⇒ 判为成功 ⇒ 本地移除 + 弹「已取消关注」
+    // ⇒ **界面说成功了，服务端根本没删**。刷新后它又回来了（实测复现）。
+    // 现在的判据：有 error ⇒ 失败；否则必须 success === true 才算成功。
     if (on) {
       const r = await post('/api/dashboard/watchlist/remove', { userId });
-      if (r && r.success !== false) {
+      if (r && r.error) return String(r.error);
+      if (r && r.success === true) {
         store.watchlistIds = new Set([...store.watchlistIds].filter((x) => x !== userId));
         return '已取消关注';
       }
-      return (r && r.error) || '取消失败';
+      return '取消失败（服务端未确认）';
     }
     const r = await post('/api/dashboard/watchlist', { userId, displayName });
-    if (r && r.success !== false) {
+    if (r && r.error) return String(r.error);
+    if (r && r.success === true) {
       store.watchlistIds = new Set([...store.watchlistIds, userId]);
       return '已关注';
     }
-    return (r && r.error) || '关注失败';
+    return '关注失败（服务端未确认）';
   } catch (e) {
     return '关注操作失败：' + (e.message || e);
   }
