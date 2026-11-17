@@ -97,13 +97,11 @@ export const store = reactive({
   wsStatus: '—',
   dbStatus: '—',
 
-  statusPresets: [
-    { v: 'active', l: '在线' },
-    { v: 'join me', l: '欢迎加入' },
-    { v: 'ask me', l: '忙碌' },
-    { v: 'busy', l: '请勿打扰' },
-  ],
-  statusDesc: '',
+  // 2026-11-17 第 159 轮：删掉 statusPresets / statusDesc。
+  // 它们是**重复定义**：RightBar.vue 有自己的同名选项表（第 13-16 行）与本地 desc ref，
+  // 且两者从未被 store.xxx 引用（全仓 grep 0 处）⇒ 死数据。
+  // 注意：两处的状态清单内容完全一致，但**顺序不同**（这里 active 在前、RightBar 里 join me 在前）
+  // ⇒ 若将来有人误用 store 这份，界面选项顺序会与现状不符。删掉可消除这个陷阱。
 });
 
 // 2026-11-17 第 106 轮：只读调试出口（默认关闭，加 ?debug=1 才挂）。
