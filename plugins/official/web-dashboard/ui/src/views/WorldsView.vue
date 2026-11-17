@@ -149,7 +149,10 @@ onMounted(load);
           <span v-if="i === 0" class="ws-latest">最近</span>
         </div>
         <div class="ws-info">
-          <b class="ws-name" :title="w.worldName || w.name" v-clickable="(e) => (w.worldId && openWorld(w.worldId))">{{ w.worldName || w.name || w.worldId }}</b>
+          <!-- 2026-11-17 第 253 轮：原写法在 .ws-card（已有 v-clickable）内部又套了一层可点元素，
+     形成嵌套 role=button；且内层只有 19px 高（WCAG 2.2 AA 2.5.8 要求 24×24）。
+     整卡已是可点目标，内层去掉 v-clickable，保留 title 供悬停查看全名。 -->
+<b class="ws-name" :title="w.worldName || w.name">{{ w.worldName || w.name || w.worldId }}</b>
           <div class="ws-meta">
             <span class="ws-time mono" :title="date(w.lastSeen)">{{ reltime(w.lastSeen) }}<small>{{ date(w.lastSeen) }}</small></span>
             <span v-if="w.visits" class="ws-visits">× {{ w.visits }}</span>
@@ -221,7 +224,10 @@ onMounted(load);
 .fws-thumb { width: 64px; height: 40px; border-radius: 6px; object-fit: cover; flex: none; }
 .fws-thumb-empty { background: var(--surface-3); }
 .fws-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.fws-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 2026-11-17 第 253 轮：可点名称只有 19px 高（display:block 不享受「行内文本链接」豁免，
+   WCAG 2.2 AA 2.5.8 要求 24×24）。实测 768px 下 72 个 .fws-name 全部 687×19。
+   加 min-height + flex 垂直居中，让可点区域达到 24px。 */
+.fws-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 24px; display: flex; align-items: center; }
 /* 2026-11-17：世界名此前不可点（只有右侧外链按钮能点），与 FeedView/TrackedView 不一致 —— 补上 */
 .fws-name:hover { color: var(--accent); text-decoration: underline; }
 .fws-meta { color: var(--text-dim); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

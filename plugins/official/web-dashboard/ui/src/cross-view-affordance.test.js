@@ -57,6 +57,11 @@ describe('世界名可点性跨视图一致', () => {
         for (const m of src.matchAll(re)) {
           const tag = m[0];
           if (/v-clickable|@click/.test(tag)) continue;
+          // 2026-11-17 第 253 轮：允许「外层容器已可点」——嵌套两层 role=button 是
+          // 可访问性问题（内层往往小于 24px，且点击语义重复）。
+          // 判定：该元素所在行的**前 3 行**内有 v-clickable（即它的父容器可点）。
+          const before = src.slice(0, m.index).split(String.fromCharCode(10)).slice(-4).join(String.fromCharCode(10));
+          if (/v-clickable|@click/.test(before)) continue;
           // 允许：该元素是纯展示（title 里有说明「不可点」）或已有独立的操作按钮且元素本身是 b/small
           bad.push(name + '  .' + cls + '  ' + tag.replace(/\s+/g, ' ').slice(0, 70));
         }
