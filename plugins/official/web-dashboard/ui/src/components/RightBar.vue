@@ -128,7 +128,7 @@ async function submitStatus() {
         <Avatar :image="store.me.userIcon || store.me.avatarUrl" shape="circle" :label="avatarLabel(store.me.userIcon || store.me.avatarUrl, store.me.displayName)" />
         <div class="me-text">
           <b :style="{ color: trustColor(store.me.trustLevel) }">{{ store.me.displayName || store.me.userId }}</b>
-          <small><span class="me-dot" :style="{ background: statusColor(store.me.status) }"></span>{{ meStatusText() }}<span v-if="meLocText()"> · {{ meLocText() }}</span></small>
+          <small><span class="me-dot" :style="{ background: statusColor(store.me.status) }"></span><span class="me-st">{{ meStatusText() }}</span><span v-if="meLocText()"> · {{ meLocText() }}</span></small>
         </div>
       </div>
       <!-- 状态快速设置：点击选择 → 勾选确认 -->
@@ -301,7 +301,9 @@ async function submitStatus() {
 .me-top:hover .me-text b { color: var(--accent); }
 .me-text { min-width: 0; flex: 1; }
 .me-text b { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.me-text small { display: flex; align-items: center; gap: 4px; color: var(--text-dim); font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.me-text small { display: flex; align-items: center; gap: 4px; color: var(--text-dim); font-size: 10.5px; white-space: nowrap; overflow: hidden; }
+/* 2026-11-17 第 82 轮：同 .fc-st / .rf-st */
+.me-st { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .me-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; transform: translateY(1px); }
 
 /* 状态快速设置 */

@@ -51,4 +51,23 @@ describe('flex 容器内的文本截断', () => {
     expect(m, '缺 .rf-plat 规则').toBeTruthy();
     expect(m[1], '.rf-plat 应保持 flex:none').toMatch(/flex:\s*none/);
   });
+
+  // 2026-11-17 第 82 轮：同一形态在另外三处也存在（.fc-st / .me-st），
+  // 受控复现：120px 容器 + 长文本 ⇒ flex:none 的图标溢出 146px 后被裁。
+  it('同类形态（.fc-st / .me-st）也必须有 min-width:0 + ellipsis', () => {
+    const files = {
+      'views/FriendsView.vue': '.fc-st',
+      'views/TrackedView.vue': '.fc-st',
+      'components/RightBar.vue': '.me-st',
+    };
+    const bad = [];
+    for (const [rel, cls] of Object.entries(files)) {
+      const src = readFileSync(path.join(SRC, rel), 'utf8');
+      const m = src.match(new RegExp('\\' + cls + '\\s*\\{([^}]*)\\}'));
+      if (!m) { bad.push(rel + ' 缺 ' + cls); continue; }
+      if (!/min-width:\s*0/.test(m[1])) bad.push(rel + ' 的 ' + cls + ' 缺 min-width:0');
+      if (!/text-overflow:\s*ellipsis/.test(m[1])) bad.push(rel + ' 的 ' + cls + ' 缺 ellipsis');
+    }
+    expect(bad, '这些容器里的文本仍无法截断:\n' + bad.join('\n')).toEqual([]);
+  });
 });

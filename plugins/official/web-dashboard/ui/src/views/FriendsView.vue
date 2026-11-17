@@ -102,7 +102,7 @@ function offlineSince(f) {
               <b :style="{ color: trustColor(f.trustLevel) }">{{ nameFor(f) }}</b>
               <small v-if="f.memo" class="fc-memo" :title="'备注：' + f.memo">{{ f.memo }}</small>
               <small v-if="f.worldName" class="fc-loc" @click.stop="openWorld(f.worldId)" :title="'打开世界：' + f.worldName"><i class="pi pi-globe"></i> {{ f.worldName }}</small>
-              <small><span class="fc-dot" :style="friendDotStyle(f)"></span>{{ statusText(f) }}<i v-if="platformIcon(f.platform)" class="pi fc-plat" :class="platformIcon(f.platform)" :title="platformLabel(f.platform)"></i><template v-if="onlineSince(f)"> · {{ onlineSince(f) }}</template></small>
+              <small><span class="fc-dot" :style="friendDotStyle(f)"></span><span class="fc-st">{{ statusText(f) }}</span><i v-if="platformIcon(f.platform)" class="pi fc-plat" :class="platformIcon(f.platform)" :title="platformLabel(f.platform)"></i><template v-if="onlineSince(f)"> · {{ onlineSince(f) }}</template></small>
             </div>
           </div>
         </div>
@@ -147,7 +147,7 @@ function offlineSince(f) {
               <b :style="{ color: trustColor(f.trustLevel) }">{{ nameFor(f) }}</b>
               <small v-if="f.memo" class="fc-memo" :title="'备注：' + f.memo">{{ f.memo }}</small>
               <small v-if="g.mixedRooms && roomLabelOf(f)" class="fc-loc" @click.stop="openInstance(f.location)" :title="'查看房间信息（同一世界下的不同房间会分别标注）'"><i class="pi pi-map-marker"></i> {{ roomLabelOf(f) }}</small>
-              <small><span class="fc-dot" :style="friendDotStyle(f)"></span>{{ statusText(f) }}<i v-if="platformIcon(f.platform)" class="pi fc-plat" :class="platformIcon(f.platform)" :title="platformLabel(f.platform)"></i><template v-if="onlineSince(f)"> · {{ onlineSince(f) }}</template></small>
+              <small><span class="fc-dot" :style="friendDotStyle(f)"></span><span class="fc-st">{{ statusText(f) }}</span><i v-if="platformIcon(f.platform)" class="pi fc-plat" :class="platformIcon(f.platform)" :title="platformLabel(f.platform)"></i><template v-if="onlineSince(f)"> · {{ onlineSince(f) }}</template></small>
             </div>
           </div>
         </div>
@@ -268,7 +268,11 @@ function offlineSince(f) {
 .friend-card:hover { background: var(--surface-2); border-color: var(--border); }
 .fc-text { min-width: 0; }
 .fc-text b { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fc-text small { color: var(--text-dim); font-size: 11px; display: flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fc-text small { color: var(--text-dim); font-size: 11px; display: flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; }
+/* 2026-11-17 第 82 轮：文本必须单独成 flex item 才能截断（同 .rf-st 的修法）。
+   裸文本是匿名 flex item，text-overflow 对它无效 ⇒ 长状态会把 flex:none 的平台图标挤出容器被裁。
+   受控复现：120px 容器 + 长文本 ⇒ 图标溢出 146px。 */
+.fc-st { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fc-memo { display: block; font-size: 10px; color: var(--accent); opacity: 0.85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .fc-loc { display: block; font-size: 10px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; cursor: pointer; }
 .fc-loc:hover { color: var(--accent); }
