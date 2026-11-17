@@ -28,14 +28,22 @@ function collect() {
   let selector = '';
   let media = null;
   let pendingMedia = null;
+  let selectorParts = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
     if (!line || line.startsWith('/*') || line.startsWith('*') || line.startsWith('//')) continue;
     if (line.startsWith('@media')) { pendingMedia = line.replace(/\s*\{\s*$/, ''); depth = 0; continue; }
+    // 2026-11-17 第 124 轮：多行选择器的前半段（以逗号结尾、不以 { 结尾）先攒起来。
+    if (line.endsWith(',') && !line.endsWith('{')) {
+      selectorParts.push(line);
+      continue;
+    }
     if (line.endsWith('{')) {
       depth++;
       if (depth === 1) {
-        selector = line.slice(0, -1).trim();
+        const head = line.slice(0, -1).trim();
+        selector = selectorParts.concat([head]).map((x) => x.trim()).filter(Boolean).join(',');
+        selectorParts = [];
         if (pendingMedia) { media = pendingMedia; pendingMedia = null; }
       }
       continue;
@@ -83,5 +91,21 @@ describe('style.css 级联守卫', () => {
         + '  → ' + [...values].join(' vs ') + (media === '(top)' ? '' : '   [' + media + ']'));
     }
     expect(conflicts, '同作用域重复声明，后者静默生效：\n' + conflicts.join('\n')).toEqual([]);
+  });
+
+
+  // 2026-11-17 第 124 轮：解析器自检。
+  // 第 122/123 轮教训：护栏的解析逻辑本身可能有 bug，它给的「全部通过」是被污染的。
+  // 原 collect 只取「以 { 结尾那一行」当 selector —— 多行选择器只记最后一个，
+  // 前面的被静默丢弃（实测 style.css 有 11 处多行选择器）。
+  it('解析器必须认得跨行选择器（自检）', () => {
+    // .ft-chips 出现在多行选择器块里，它单独出现时也有声明
+    const sels = decls.map((d) => d.selector);
+    // 多行选择器拼出的 selector 应含逗号
+    const multi = sels.filter((x) => String(x).includes(','));
+    expect(multi.length, '没有识别出任何跨行选择器 ⇒ 解析器退化').toBeGreaterThan(0);
+    // 且必须能找到 .ft-chips 作为独立选择器的声明（它在别处单独出现）
+    const hasFtChips = sels.some((x) => String(x).split(',').map((y) => y.trim()).includes('.ft-chips'));
+    expect(hasFtChips, '.ft-chips 未被任何 selector 涵盖 ⇒ 多行选择器解析失败').toBe(true);
   });
 });

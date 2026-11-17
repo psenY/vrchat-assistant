@@ -45,6 +45,11 @@ function parseColor(c) {
     if (h.length < 6) return null;
     return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
   }
+  // 2026-11-17 第 124 轮：只接受 rgb()/rgba()。
+  // 原实现对任何含数字的字符串都取前 3 个数字 ⇒ hsl(120, 50%, 50%) 会被当成
+  // RGB(120, 50, 50) 算出完全错误的亮度 —— 而对比度断言会静默放行（不是报错）。
+  // 实测 style.css 当前 0 处 hsl，属潜伏风险；显式拒绝，遇到 hsl 时测试会红而非算错。
+  if (!/^rgba?\(/i.test(c)) return null;
   const m = c.match(/\d+(\.\d+)?/g);
   return m ? m.slice(0, 3).map(Number) : null;
 }
@@ -100,4 +105,22 @@ describe.each([
       expect(bad, desc + ' 对比度不足').toEqual([]);
     });
   }
+
+
+  // 2026-11-17 第 124 轮：解析器自检。
+  // 第 122/123 轮的教训：护栏的**提取/解析逻辑本身**可能有 bug，
+  // 它给出的「全部通过」是被污染的，但看起来和真的通过一样。
+  it('parseColor 必须正确拒绝非 rgb 格式（自检）', () => {
+    // 支持：hex 3/6/8 位、rgb()、rgba()
+    expect(parseColor('#fff')).toEqual([255, 255, 255]);
+    expect(parseColor('#070708')).toEqual([7, 7, 8]);
+    expect(parseColor('rgb(247, 247, 248)')).toEqual([247, 247, 248]);
+    expect(parseColor('rgba(0, 0, 0, 0.5)')).toEqual([0, 0, 0]);
+    // 必须拒绝：hsl 不是 RGB（原实现会把它当 RGB 算出错误亮度）
+    expect(parseColor('hsl(120, 50%, 50%)'), 'hsl 会被误当 RGB ⇒ 对比度结论完全错').toBeNull();
+    // 必须拒绝：颜色名 / 空
+    expect(parseColor('red')).toBeNull();
+    expect(parseColor('')).toBeNull();
+    expect(parseColor(null)).toBeNull();
+  });
 });
