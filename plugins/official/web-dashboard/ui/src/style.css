@@ -329,7 +329,14 @@ button:focus-visible, a[href]:focus-visible, [role="button"]:focus-visible {
 }
 
 /* PrimeVue 暗色微调 */
-.p-button:focus-visible, .p-drawer, .p-inputtext:focus { outline-color: var(--accent); }
+/* 2026-11-17 第 248 轮：原规则只写 `outline-color` —— outline-style 仍是 none ⇒ **完全不生效**
+   （实测 .fv-search 聚焦后 outline: rgba(0,0,0,0) none 0px、borderColor 不变
+     ⇒ 键盘用户看不出这个输入框被聚焦了）。
+   补全 outline 三要素，并改用 :focus-visible（鼠标点击不该显示焦点环）。 */
+.p-button:focus-visible, .p-drawer:focus-visible, .p-inputtext:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
 
 /* icon-only 按钮触控热区修复：aura 主题的 icon-only padding 变量未定义，
    导致 .p-button-icon-only 左右 padding 归零（实测按钮宽 2px，图标溢出但热区几乎为零，
@@ -839,4 +846,12 @@ button { font-family: inherit; }
 @media (max-width: 899px) {
   .rs-input { height: 36px; }
   input.search-input { height: 36px; }
+}
+
+/* 2026-11-17 第 248 轮：PrimeVue 的 Aura preset 在 :root 设同名变量且注入顺序靠后
+   ⇒ 普通 :root 覆盖无效（实测 ringWidth 仍 0）。用 html:root 提高特异性。 */
+html:root {
+  --p-inputtext-focus-ring-width: 2px;
+  --p-inputtext-focus-ring-style: solid;
+  --p-inputtext-focus-ring-color: #7c3aed;
 }
