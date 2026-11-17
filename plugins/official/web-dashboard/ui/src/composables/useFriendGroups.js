@@ -122,16 +122,27 @@ export function useFriendGroups() {
       // 取源也解耦（复审 EMeowAGENT 💡1）：**优先组内 location 是真实实例串的人**，
       // 原实现取 namedOne 或 l[0]，若那个人 location 是过期 offline，realLoc 仍为空、
       // 即使别人带完整实例串 —— 与「名字查不到 ≠ 位置拿不到」的初衷不符。
+      // 2026-11-17 第 68 轮（同步 PR #319 第 5 轮复审 💡）：判据从 `startsWith('wrld_')` 改为
+      // `parseLoc(loc).instanceId` 非空。原判据有两个盲点（都已实测复现）：
+      //   ① `traveling:wrld_abc:1` 不以 wrld_ 开头 ⇒ 被跳过，即使它是唯一的真实实例串；
+      //   ② 裸 `wrld_abc`（无实例段）会**先命中**并返回 locLabelFull('wrld_abc') = ''
+      //      ⇒ 组头空标签，而后面明明有人带完整实例串。
       const locSource = l.find((f) => {
-        const loc = String(f.location || '');
-        return loc.startsWith('wrld_');
+        const p = parseLoc(String(f.location || ''));
+        return !!(p && p.instanceId);
       }) || namedOne || l[0];
       const realLoc = isRealWorld && locSource && locSource.location ? locLabelFull(locSource.location) : '';
+      // 2026-11-17 第 68 轮：把「loc 标签的来源 location 串」一并带出。
+      // 视图层此前用 g.list[0].location 作点击目标 —— 那是**组内第一个人**，
+      // 与 loc 的来源（locSource，可能不是同一个人）不同源 ⇒ 点开的房间与看到的不是同一间。
+      // 例：第一个人 location='offline'（过期），locSource 选中第三人的完整实例串。
+      const locFrom = isRealWorld && locSource && locSource.location ? String(locSource.location) : '';
       return {
         label: namedOne ? namedOne.worldName : fallback,
         list: l,
         worldId: wid,
         loc: realLoc,
+        locFrom,
         roomCount: roomKeys.size,
         mixedRooms: roomKeys.size > 1,
         // 供组头提示「世界名待补」——真实世界但没人知道名字（视图已接入，见 RightBar）
