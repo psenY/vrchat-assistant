@@ -220,7 +220,12 @@ async function saveGroup(g, visOnly = false) {
     const body = { group: g };
     if (!visOnly && grpNewName.value.trim()) body.displayName = grpNewName.value.trim();
     if (visOnly) body.visibility = grpVis.value;
-    if (!body.displayName && !body.visibility) { grpBusy.value = false; return; }
+    // 2026-11-17 第 120 轮：原来这里**静默 return** —— 用户点了「保存」但既没改名也没改可见性时,
+    // 界面毫无反应（按钮无 loading、无 toast），看起来像「按钮坏了」。改为明确提示。
+    if (!body.displayName && !body.visibility) {
+      toast('请先填写新名称，或选择可见性', 'info');
+      return;
+    }
     const r = await post('/api/dashboard/favorites/group', body);
     if (r && r.error) throw new Error(typeof r.error === 'string' ? r.error : JSON.stringify(r.error));
     toast('收藏夹已更新', 'success');
