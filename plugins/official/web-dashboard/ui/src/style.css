@@ -855,3 +855,20 @@ html:root {
   --p-inputtext-focus-ring-style: solid;
   --p-inputtext-focus-ring-color: #7c3aed;
 }
+
+/* 2026-11-17 第 249 轮：PrimeVue 的输入框边框用 `--p-inputtext-border-color: #cbd5e1`
+   （冷灰蓝），而项目令牌 --border 是中性灰 #dcdce1。项目声称「黑白分明、无蓝调」，
+   但输入框边框是全站唯一带蓝调的边框（实测 computed border-color = rgb(203,213,225)）。
+   统一到项目令牌。 */
+html:root {
+  --p-inputtext-border-color: #dcdce1;
+  --p-inputtext-hover-border-color: #c4c4ca;
+  --p-inputtext-focus-border-color: #7c3aed;
+}
+
+/* 深色主题：PrimeVue 默认 #3f3f46 偏亮，用项目 --border #202024 */
+.app-dark:root,
+html.app-dark {
+  --p-inputtext-border-color: #202024;
+  --p-inputtext-hover-border-color: #2a2a2f;
+}
