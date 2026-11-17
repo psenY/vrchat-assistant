@@ -275,9 +275,8 @@ a[href]:active {
 .vt-actions .date-btn i { font-size: 10px; }
 .text-dim { color: var(--text-dim); }
 .mono { font-family: var(--font-mono, monospace); font-variant-numeric: tabular-nums; }
-.mt-8 { margin-top: 8px; }
-.mt-12 { margin-top: 12px; }
-.mb-8 { margin-bottom: 8px; }
+/* 2026-11-17 第 161 轮：删掉 .mt-8 / .mt-12 / .mb-8 三个工具类。
+   全仓 .vue 引用 0 处（grep 实测）⇒ 从未使用过的 Tailwind 风格残留。 */
 
 /* 滚动区域圆角统一 */
 .rounded { border-radius: var(--radius); }
@@ -457,7 +456,7 @@ button:focus-visible, a[href]:focus-visible, [role="button"]:focus-visible {
   align-items: center;
   padding: 24px;
 }
-.loading-mini.dense { padding: 12px; }
+/* .loading-mini.dense 已删：.dense 类全仓 0 引用（第 161 轮） */
 
 
 /* ═══ 弹窗事实行（用户 / 世界 / 房间弹窗共用）═══
