@@ -93,6 +93,11 @@
 
     **覆盖率：23 个视图全部扫过（360/480/600/768/899 五档）**。
 
+    ✅ 第 256 轮：360px 全量复检 23 个视图 + 移动底栏
+       · 23 视图全部 0 个 <24px（feed 134 / notifications 120 / worlds 93 等）
+       · 移动底栏 5 个 tab 各 72x55（全部达标）
+       ⇒ 移动端触控目标无遗留问题。
+
 ### 交互 —— 已验证（第 170→204 轮补充）
 
     第 170→174 轮：**加载失败不得伪装成空态**
@@ -164,7 +169,7 @@
 
 ## 四、护栏体系（90 轮累计）
 
-    UI 侧   154 个测试文件 / 643 条用例
+    UI 侧   155 个测试文件 / 646 条用例
     主套件  542 条
     三时区  UTC / Asia+8 / America/New_York 全部一致
 
@@ -236,12 +241,12 @@
 
 ## 七点五、护栏抽查覆盖率（第 246 轮如实记录）
 
-全仓 **136 条**扫源码的护栏（`readFileSync` 出现在测试文件里）：
+全仓 **137 条**扫源码的护栏（`readFileSync` 出现在测试文件里）：
 
 ```
 全仓遍历（walk(SRC)）  37 条
 动态（遍历时逐个读）     27 条
-单文件（readFileSync 直读） 72 条
+单文件（readFileSync 直读） 73 条
 ```
 
 ### 已抽查咬合力：约 36 条（19%）
@@ -299,8 +304,8 @@
 
 ### 跑测试
 
-    cd plugins/official/web-dashboard/ui && npx vitest run     # 期望 643 passed（154 个测试文件）
-    cd /workspace/vrchat-assistant && npm test                  # 期望 643 passed
+    cd plugins/official/web-dashboard/ui && npx vitest run     # 期望 646 passed（155 个测试文件）
+    cd /workspace/vrchat-assistant && npm test                  # 期望 646 passed
 
     注：UI 侧的用例数会随护栏增加而变化。**判断「是否正常」看 fail 数是否为 0**，
     而不是看 passed 数是否等于某个具体值 —— 后者每加一条护栏就变。
