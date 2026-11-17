@@ -48,7 +48,10 @@ async function load() {
 
 async function remove(x) {
   const type = tab.value === 'blocked' ? 'block' : 'mute';
-    if (!await confirm({ message: `确认解除对「${x.displayName || x.userId}」的${kindLabel.value}？`, header: '解除屏蔽', acceptLabel: '确认' })) return;
+    // 2026-11-17 第 72 轮：acceptLabel 从「确认」改为具体动作，与其余 6 处确认弹窗一致
+    // （AvatarsView/FavoritesView 用「取消收藏」、PrintsView 用「删除」、XWorldsView 用「移除」）——
+    // 「确认」不告诉用户点下去会发生什么。
+    if (!await confirm({ message: `确认解除对「${x.displayName || x.userId}」的${kindLabel.value}？解除后需在 VRChat 里重新操作才能恢复。`, header: '解除屏蔽', acceptLabel: '解除' })) return;
   const key = x.userId + ':' + type;
   if (acting.value === key) return;
   acting.value = key;
