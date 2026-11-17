@@ -141,7 +141,7 @@ export function registerAvatarRoutes(api, dashboardState) {
         try {
           const snap = await api.consume('dashboard.snapshot');
           if (snap && snap.safeMode) {
-            return sendJson(res, { error: '🔒 安全模式已启用：解除屏蔽/静音（unplayerModerate）属破坏性操作，已被禁用。' });
+            return sendJson(res, { error: '安全模式已启用：解除屏蔽/静音（unplayerModerate）属破坏性操作，已被禁用。' });
           }
         } catch { /* 快照不可用时放行（保持可用性） */ }
         await api.vrchat.unplayerModerate(userId, type);

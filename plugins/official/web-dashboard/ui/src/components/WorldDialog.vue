@@ -309,7 +309,7 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
             <span v-if="w.authorName" class="link" @click="openUser({ userId: w.authorId || '', displayName: w.authorName })">{{ w.authorName }}</span>
             <Button v-if="w.authorId" size="small" text icon="pi pi-globe" label="其他世界" @click.stop="loadAuthorWorlds()" :loading="authorLoading" />
             <span v-if="w.releaseStatus" class="wd-badge" :class="w.releaseStatus === 'public' ? 'pub' : 'priv'">{{ w.releaseStatus === 'public' ? '公开' : w.releaseStatus }}</span>
-            <span v-if="w.heat" class="wd-heat" :title="'热度 ' + w.heat">🔥{{ w.heat }}</span>
+            <span v-if="w.heat" class="wd-heat" :title="'热度 ' + w.heat"><i class="pi pi-bolt" aria-hidden="true"></i>{{ w.heat }}</span>
             <span v-if="w.version" class="wd-ver">v{{ w.version }}</span>
           </div>
           <div v-if="authorWorlds.length" class="aw-list">

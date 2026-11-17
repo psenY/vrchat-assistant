@@ -17,7 +17,7 @@ export async function safeModeBlockIrreversible(api, res, action) {
   try {
     const snap = await api.consume('dashboard.snapshot');
     if (snap && snap.safeMode) {
-      sendJson(res, { ok: false, error: `🔒 安全模式已启用：${action}属云端不可逆操作，已被禁用（关闭安全模式后可用）。` });
+      sendJson(res, { ok: false, error: `安全模式已启用：${action}属云端不可逆操作，已被禁用（关闭安全模式后可用）。` });
       return true;
     }
   } catch { /* 快照不可用时放行 */ }
