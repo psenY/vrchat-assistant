@@ -113,7 +113,10 @@ const VrcPreset = definePreset(Aura, {
   semantic: {
     primary: {
       50: '#f5f3ff', 100: '#ede9fe', 200: '#ddd6fe', 300: '#c4b5fd',
-      400: '#a78bfa', 500: '#8b5cf6', 600: '#7c3aed', 700: '#6d28d9',
+      // 2026-11-17 第 214 轮：500 从 #8b5cf6 改为 #7c3aed。
+      // PrimeVue 用 500 当按钮背景，白字 on #8b5cf6 只有 4.23:1（差 AA 0.27）。
+      // #7c3aed 白字 5.70:1 ✓，且与本项目浅色 --accent 同值（令牌统一）。
+      400: '#a78bfa', 500: '#7c3aed', 600: '#6d28d9', 700: '#5b21b6',
       800: '#5b21b6', 900: '#4c1d95', 950: '#2e1065',
     },
     colorScheme: {
