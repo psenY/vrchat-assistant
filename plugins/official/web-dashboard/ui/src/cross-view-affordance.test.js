@@ -71,7 +71,8 @@ describe('世界名可点性跨视图一致', () => {
       for (const cls of NAME_CLASSES) {
         const clickable = new RegExp('class="[^"]*\\b' + cls + '\\b[^"]*"[^>]*v-clickable', 'g');
         if (!clickable.test(src)) continue;
-        const hover = new RegExp('\\.' + cls + ':hover', 'g');
+        // 2026-11-17 第 243 轮：加尾部边界，防 .cls:hoverX 这类不存在的伪类误判
+        const hover = new RegExp('\\.' + cls + ':hover(?![\\w-])', 'g');
         if (!hover.test(src)) bad.push(name + '  .' + cls);
       }
     }
