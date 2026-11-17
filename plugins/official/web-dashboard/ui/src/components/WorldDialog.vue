@@ -341,7 +341,7 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
           <Tab value="info">信息</Tab>
           <Tab value="photos">照片<span v-if="worldPrints.length"> ({{ worldPrints.length }})</span></Tab>
           <Tab value="rooms">房间<span v-if="onlineHere.length"> ({{ onlineHere.length }})</span></Tab>
-          <Tab value="json">原始 JSON 信息</Tab>
+          <Tab value="json">原始 JSON</Tab>
           <Tab value="note">备注</Tab>
         </TabList>
         <TabPanels>
