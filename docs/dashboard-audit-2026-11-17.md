@@ -202,6 +202,11 @@
   的设计前提就是**不拆**，且收益 < 10%。
   **判断：不做。**
 
+> **本环境已知走不通的路**（试过、确认失败、已换方案）汇总在
+> [known-dead-ends.md](./known-dead-ends.md)：浏览器模拟 prefers-color-scheme、
+> vi.resetModules 打掉 vi.mock、原生触摸事件模拟、mutation-check 特殊锚点、
+> ego_script 静默吞异常、单文件产物拆包。**想用这些路线前先看那里。**
+
 ## 八、她可以自己怎么复核
 
 ### 打开看

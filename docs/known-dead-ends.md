@@ -1,0 +1,143 @@
+# 本环境已知走不通的路
+
+> 记录时间：2026-11-17（第 228 轮汇总）
+> 用途：这份文档记录**试过、确认走不通、已换方案**的技术路线。
+> 新轮次想用某条路前先看这里，能省掉重复试错。
+> 每条都附「试了什么 / 观察到什么 / 换成了什么」。
+
+## 1. 浏览器里模拟 `prefers-color-scheme`
+
+**试过**
+
+```js
+// CDP
+Emulation.setEmulatedMedia({ features: [{ name: 'prefers-color-scheme', value: 'dark' }] })
+// 刷新后重新应用也无效
+```
+
+**观察到**
+
+```
+window.matchMedia('(prefers-color-scheme: dark)').matches  // 仍是 false
+document.documentElement.className                          // 仍无 app-dark
+```
+
+**换成**
+
+模块层纯函数验证（`theme-tristate.test.js`）：给 `window.matchMedia` 装可切换的桩，
+再动态 import `theme.js`，直接测 `resolve()` / `apply()` 的判定逻辑。
+
+**代价**：无法验证「系统切换时 UI 真的跟着变」这一整条链路，只能验证判定逻辑正确。
+第 83 轮首次记录，第 227 轮又踩一次（说明这条记录的必要性）。
+
+## 2. `vi.resetModules()` 会打掉 `vi.mock` 的桩
+
+**试过**
+
+```js
+vi.resetModules();
+vi.mock('./store.js', () => ({ toast: vi.fn() }));
+const mod = await import('./x.js');
+mod.copyText('abc');
+// 期望 toast 被调用 —— 但 0 次
+```
+
+**观察到**
+
+`copy-text-feedback.test.js:18` 原文：
+
+> 实测不生效（store.js 里拿到的是真 toast，而真 toast 的 instance 为 null ⇒ 静默丢弃）。
+
+`resetModules` 重新解析模块图，桩失效 ⇒ 被测代码拿到的是真模块。
+
+**换成**
+
+不用 `resetModules`，模块只 import 一次；用 spy 包裹已导入的真实模块。
+
+## 3. 原生触摸事件模拟（触屏链路）
+
+**试过 4 种，全部失败**
+
+```js
+// ① 合成 TouchEvent
+new TouchEvent('touchstart', { touches: [new Touch({...})] })
+// ② PointerEvent 序列
+new PointerEvent('pointerdown', { pointerType: 'touch' })
+// ③ page.touchscreen.tap()
+//    → ego-browser 精简封装无此 API（undefined）
+// ④ CDP Input.dispatchTouchEvent
+Input.dispatchTouchEvent({ type: 'touchStart', touchPoints: [...] })
+```
+
+**观察到**
+
+```
+① ② 不走 UA 的触摸手势识别，不会转成 click 事件
+③ undefined
+④ 两次调用之间状态不连续（touchStart 后 touchEnd 找不到活动点）
+```
+
+**换成**
+
+代码层静态扫描：确认 0 处桌面专有交互（`dblclick` / `mouseenter` / `contextmenu` / `wheel` 各 0），
+所有可点元素走 `@click` 或 `v-clickable`（后者同时处理 Enter / Space）。
+
+**代价**：无法证明「真手指按下去会触发」。需要真机或带 touchscreen 的完整 Playwright。
+
+## 4. `mutation-check.py` 对特殊锚点的限制
+
+**试过**
+
+锚点里含换行 / 反引号 / 单双引号混排 / `===` 时直接调用。
+
+**观察到**
+
+```
+[ABORT] 锚点匹配 0 次（或匹配多次）
+```
+
+**换成**
+
+- 锚点含换行 ⇒ 手工变异（备份 → python 替换 → 跑测试 → 还原）
+- 锚点含 `===` 或引号 ⇒ 用更短的唯一子串，或改用 `--replace-all`
+
+第 152 / 221 轮各踩一次。
+
+## 5. `ego_script` 静默吞掉 JS 异常
+
+**试过**
+
+```js
+// 在 page.evaluate 里有个类型错误：bodyBg.slice 而 bodyBg 是 {rgb, a}
+const res = await page.evaluate(() => { ... });
+console.log(JSON.stringify(res));
+```
+
+**观察到**
+
+`ego_script` **返回空输出**，不报错、不提示。连续 3 次无输出后才发现是代码 bug。
+
+**换成**
+
+- 调试页面内异常时改用 `ego_js`（它会返回完整 stack trace）
+- 或在使用 `ego_script` 前先 `ego_js` 跑一遍简化版确认表达式合法
+
+第 215 轮踩。
+
+## 6. 单文件产物无法「按需加载」
+
+**试过**
+
+考虑拆包减小 1025 KB 产物。
+
+**观察到**
+
+```
+vite-plugin-singlefile 的设计前提就是不拆
+拆后 24 个视图各自加载，首屏多几次 RTT
+实测收益 < 10%（1025 → 约 950 KB）
+```
+
+**换成**
+
+不拆。字体已单独优化（提交 `67b0293`：824 KB → 34 KB）。详见报告「没做的」一节。
