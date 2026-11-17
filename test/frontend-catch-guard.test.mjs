@@ -32,6 +32,9 @@ const BASELINE = [
   // ② 原 ['src/store.js','return null;','readCache 的 catch…'] 已不存在（readCache 该分支已被重写）⇒ readCache 不再命中，
   //    当前 store.js 唯一命中项是 startDashboard 的 getToken() 兜底 `catch { return false; }`（保守默认：视为没取到令牌，非把失败当结论）⇒ 按实际命中项改写。
   ['src/store.js', 'return false;', 'startDashboard 的 getToken() 兜底：抛错即视为未取到令牌（保守默认，非把失败写成业务结论）'],
+  // 2026-11-17 第 116 轮：copyText 的降级路径（execCommand）。catch 里置 ok = false 是**正确语义**：
+  // 复制失败就该返回 false 并 toast 报错，不是把失败写成「已复制」。
+  ['src/store.js', 'ok = false;', 'copyText 降级路径：execCommand 抛错即视为复制失败（返回 false + toast error）'],
   ['src/components/AvatarDialog.vue', 'data.value = null;', '上方已设 loadError.value'],
   ['src/views/BoothView.vue', "if (mySeq === seq) { results.value = []; toast('搜索失败：' + (e.message || e), 'error'); }", '新查询清空 + toast 报错'],
   ['src/views/SearchView.vue', "if (mySeq === seq) { results.value = []; toast('搜索失败：' + (e.message || e), 'error'); }", '新查询清空 + toast 报错'],

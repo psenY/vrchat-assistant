@@ -2,6 +2,8 @@
 import { reactive } from 'vue';
 import { get, post, openSse, getToken } from './api.js';   // 2026-09-22：补 getToken 导入 —— 启动守卫里用了它却没导入 ⇒ ReferenceError 被 catch 吞掉 ⇒ authed 恒 false ⇒ 一个请求都不发（表现与后端挂了完全一样）✗
 import { serverUpdateTypes } from './constants/event-types.js';
+// 2026-11-17 第 116 轮：copyText 需要给用户反馈（原来三处失败全静默）
+import { toast } from './toast.js';
 
 // 类型筛选的服务端参数（2026-10-07）：选中的全是「资料变更子类型」时才下发 updateTypes。
 // 否则（如"位置变动"或混选）保持原行为——服务端表达不了，继续客户端过滤。
@@ -241,18 +243,38 @@ export const openPreview = (url) => {
   store.previewUrl = url;
 };
 
+// 2026-11-17 第 116 轮：加用户反馈。
+// 原来三处失败全部静默：
+//   ① `if (!t) return;`                  —— 空值什么都不说
+//   ② `.catch(() => {})`                 —— clipboard API 失败静默
+//   ③ `catch {}` on execCommand          —— 降级路径失败静默
+// 而全仓 22 处调用**没有一处**在之后 toast ⇒ 用户点「复制 ID」后，
+// 如果复制失败（无 HTTPS、权限被拒、非安全上下文），他以为复制了，粘贴出来是旧内容。
+// 改为：内部统一 toast，调用点无需改动。
 export function copyText(t) {
-  if (!t) return;
+  const fail = (why) => {
+    try { toast('复制失败：' + why, 'error'); } catch { /* toast 不可用时静默 */ }
+    return false;
+  };
+  if (!t) return fail('内容为空');
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(t).catch(() => {});
-  } else {
-    const ta = document.createElement('textarea');
-    ta.value = t;
-    document.body.appendChild(ta);
-    ta.select();
-    try { document.execCommand('copy'); } catch {}
-    ta.remove();
+    navigator.clipboard.writeText(t).then(() => {
+      try { toast('已复制', 'success'); } catch { /* 忽略 */ }
+    }).catch((e) => fail((e && e.message) || '浏览器拒绝访问剪贴板（需 HTTPS 或已授权）'));
+    return true;   // 异步结果由 toast 呈现
   }
+  const ta = document.createElement('textarea');
+  ta.value = t;
+  ta.style.position = 'fixed';   // 避免滚动跳动
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  ta.remove();
+  if (!ok) return fail('当前环境不支持剪贴板');
+  try { toast('已复制', 'success'); } catch { /* 忽略 */ }
+  return true;
 }
 
 export async function applyStatus(status, desc = '') {
