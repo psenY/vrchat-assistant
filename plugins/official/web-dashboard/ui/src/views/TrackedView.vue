@@ -12,6 +12,7 @@ import { toast } from '../toast.js';
 const items = ref(null);
 const q = ref('');
 const loading = ref(false);
+const loadErr = ref('');   // 2026-11-17 第 171 轮：持久错误态（toast 只存在 3 秒）
 const expanded = ref('');
 const changesMap = ref({});
 const loadingChanges = ref('');
@@ -120,10 +121,15 @@ async function load() {
   if (loading.value) return;
   loading.value = true;
   try {
+    loadErr.value = '';
     const r = await get('/api/dashboard/tracked?limit=500');
     items.value = (r && r.tracked) || [];
   } catch (e) {
+    // 2026-11-17 第 171 轮：除了 toast 还要持久错误态。
+    // 实测断网时 toast 3 秒后消失，界面显示「暂无追踪用户」——
+    // 而实际有 15 条数据 ⇒ 把加载失败说成了「你没有追踪任何人」。
     items.value = items.value || [];
+    loadErr.value = String((e && e.message) || e);
     toast('加载非好友追踪失败：' + (e.message || e), 'error');
   } finally {
     loading.value = false;
@@ -228,7 +234,8 @@ onMounted(load);
     <div class="tk-head">
       <div class="tk-title">
         <h2><i class="pi pi-user-plus"></i> 非好友追踪</h2>
-        <span class="tk-count">{{ trackedCount }} 人 · 每小时自动刷新资料，记录 bio/状态/头像变化</span>
+        <!-- 2026-11-17 第 171 轮：加载失败时不能显示「0 人」（那是假信息 —— 库里其实有数据）。 -->
+        <span class="tk-count">{{ loadErr ? '—' : trackedCount }} 人 · 每小时自动刷新资料，记录 bio/状态/头像变化</span>
       </div>
       <div class="tk-tools">
         <InputText v-model="q" placeholder="搜索昵称 / ID…" class="tk-search" aria-label="搜索追踪用户" />
@@ -273,7 +280,15 @@ onMounted(load);
       </div>
     </div>
 
-    <div v-if="items === null" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
+    <div v-if="items === null && !loadErr" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
+    <!-- 2026-11-17 第 171 轮：错误态排在「暂无追踪用户」之前。
+         实测断网时 toast 3 秒后消失，界面显示「暂无追踪用户」，
+         而那时库里其实有 15 条 —— 把加载失败说成了「你没追踪任何人」。 -->
+    <div v-else-if="loadErr" class="empty" style="padding:24px">
+      <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
+      加载追踪列表失败：{{ loadErr }}
+      <div style="margin-top:8px;font-size:12px;opacity:0.8">这不代表没有追踪用户 —— 是请求本身失败了。可点「立即刷新」重试。</div>
+    </div>
     <div v-else-if="!filtered.length" class="empty" style="padding:24px">
         <i class="pi pi-user-plus empty-icon" aria-hidden="true"></i>
       {{ q ? '无匹配的追踪用户' : '暂无追踪用户——好友动态中出现过的非好友会自动加入，也可点「添加追踪」手动指定' }}
