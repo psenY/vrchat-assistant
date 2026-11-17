@@ -38,8 +38,9 @@
   --shadow-soft: rgba(0, 0, 0, 0.35);
   --font-mono: ui-monospace, 'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace;
   --header-h: 48px;
-  --rail-w: 200px;
-  --rightbar-w: 300px;
+  /* 2026-11-17：默认值直接取收窄档 —— 原 200/300 在所有宽度下都被媒体查询覆盖，是死值 */
+  --rail-w: 168px;
+  --rightbar-w: 248px;
   --footer-h: 30px;
 }
 
@@ -350,10 +351,22 @@ button:focus-visible, a[href]:focus-visible, [role="button"]:focus-visible {
   .mtab .pi { font-size: 17px; }
 }
 
-/* C4 窄窗口（平板横屏/小笔记本）：收窄两侧栏，给主区留空间 */
-@media (min-width: 900px) and (max-width: 1280px) {
-  :root { --rail-w: 168px; --rightbar-w: 248px; }
-}
+/* C4 窄窗口：两侧栏宽度已统一进 :root 默认值（168/248），此档无需再写 */
+
+/* 2026-11-17 第 48 轮：**消除 1280/1281 断点倒挂**。
+   实测（同一页面，只改窗口宽度）：
+     1279px 侧栏 168 + 主区 863 + 右栏 248
+     1280px 侧栏 168 + 主区 864 + 右栏 248
+     1281px 侧栏 200 + 主区 781 + 右栏 300   ← 窗口变宽 1px，主区反而窄了 83px
+   原因：900-1280 用 168/248，而 >1280 回落到 200/300 的默认值 —— 两侧栏同时加宽 84px，
+   全从主区扣。窗口变大主内容反而缩小，这是断点设计的方向性错误。
+   修法：>1280 也保持 168/248，只在宽屏（≥1600）才放宽右栏（那里空间充足）。 */
+
+/* ⚠️ 不要在这里再加「宽屏放宽侧栏」的档位（2026-11-17 第 48 轮自我纠正）：
+   我先写了个 @media (min-width: 1600px) { 200/300 }，被本轮新护栏当场抓住 ——
+   1590px 主区 1174 → 1600px 主区 1100，**同一个倒挂只是从 1280 挪到了 1600**。
+   任何「到某个宽度就加宽侧栏」的台阶式设计，都会在该台阶处让主区顿挫。
+   侧栏宽度保持恒定，主区才随视口单调增长。 */
 
 /* PrimeVue 覆盖：暗色下边框/输入框 */
 .app-dark .p-dialog, .app-dark .p-drawer { background: var(--surface-2); }
