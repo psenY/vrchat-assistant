@@ -160,7 +160,8 @@ onMounted(load);
 .xw-manage { margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
 .xm-add { display: flex; gap: 8px; flex-wrap: wrap; }
 .xm-input { flex: 1 1 200px; }
-.xc-remove { background: none; border: none; color: var(--text-dim); cursor: pointer; padding: 4px 6px; font-size: 12px; display: inline-flex; align-items: center; min-height: 28px; }
+/* 2026-11-17 第 255 轮：实测 22x28 —— 宽度不足 24（WCAG 2.2 AA 2.5.8）。加 min-width。 */
+.xc-remove { background: none; border: none; color: var(--text-dim); cursor: pointer; padding: 4px 6px; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; min-height: 28px; min-width: 24px; }
 .xc-remove:hover { color: var(--danger); }
 .xc-remove:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 3px; }
 .xw-creators { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }

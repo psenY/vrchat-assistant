@@ -113,7 +113,10 @@ onMounted(load);
         <img v-if="a.imageUrl" class="av-cover" :src="a.imageUrl" :alt="a.name" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
         <div v-else class="av-cover av-nocover"><i class="pi pi-user-edit"></i></div>
         <div class="ac-body">
-          <b class="ac-name" :title="a.name || a.avatarId || a.id" v-clickable="(e) => (a.id && openAvatar(a.id))">{{ a.name || a.avatarId || a.id }}</b>
+          <!-- 2026-11-17 第 255 轮：原写法在 <button class="av-card">（外层已 openAvatar）内部又套了
+     v-clickable 的 <b> ⇒ 嵌套 role=button，且动作与外层完全相同（多余）。
+     实测 17px 高，也不达 WCAG 2.2 AA 2.5.8 的 24×24。去掉内层可点。 -->
+<b class="ac-name" :title="a.name || a.avatarId || a.id">{{ a.name || a.avatarId || a.id }}</b>
           <small class="ac-sub">
             <template v-if="a.authorName"><span
               v-if="a.authorId && a.authorId.startsWith('usr_')"
@@ -163,6 +166,7 @@ onMounted(load);
 .ac-fav:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ac-body { padding: 7px 9px; }
 .ac-name { font-size: 12px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 2026-11-17 第 255 轮：可点的作者名只有 15px 高 -> 加 min-height（inline-flex 保居中）。 */
 .ac-name:hover { color: var(--accent); text-decoration: underline; }
 .ac-sub { font-size: 10px; color: var(--text-dim); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -173,7 +177,8 @@ onMounted(load);
   /* C1 触控目标：模型卡片收藏/选中按钮 26px→34px */
   .ac-fav { width: 34px; height: 34px; font-size: 15px; }
 }
-.av-author { color: var(--accent); cursor: pointer; }
+/* 2026-11-17 第 255 轮：可点的作者名只有 15px 高（WCAG 2.2 AA 2.5.8 要求 24x24）。 */
+.av-author { color: var(--accent); cursor: pointer; display: inline-flex; align-items: center; min-height: 24px; }
 .av-author:hover { text-decoration: underline; }
 .av-author:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 3px; }
 </style>
