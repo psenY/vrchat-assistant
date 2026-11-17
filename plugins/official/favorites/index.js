@@ -237,7 +237,8 @@ export default function register(api) {
           category: classify(w),
           favoriteGroup: f.favoriteGroupName || '',
           favOrder: idx,
-          cached: false,
+          // 2026-11-17 第 153 轮：删掉 `cached: false` —— 它此前是唯一的赋值（永远 false），
+          // 且前端从不读它 ⇒ 纯噪音字段。将来要做「来自缓存 vs 实时」的标记应给真值。
         };
       });
 
