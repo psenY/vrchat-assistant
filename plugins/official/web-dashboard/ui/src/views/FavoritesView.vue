@@ -10,6 +10,8 @@ const worlds = ref(null);
 const avatars = ref(null);
 const friends = ref(null);
 const loading = ref(false);
+// 还有几项在飞（并行加载后，三项各自完成；0 表示全部落位）
+const pending = ref(0);
 const removing = ref(new Set());
 
 // 收藏夹 tag → 友好名（worlds0=收藏夹1, worlds1=收藏夹2 ...）
@@ -49,25 +51,38 @@ async function load() {
       // 2026-09-22 彻查：失败不写正常态（[]=「确实没有」✗）⇒ 保持旧值 + 如实报错 ✓
       toast('收藏分组加载失败：' + ((err && err.message) || err), 'error');
     }
-    // 2026-11-17 第 50 轮：三个请求从**串行**改为**并行**。
+    // 2026-11-17 第 50 轮：三个请求从**串行**改为**并行且各自独立落位**。
     // 生产实测冷加载：worlds 3ms、friends 2ms、avatars **13.1s**（逐个查 avatar 详情 + 限流）。
-    // 串行时用户要等 13.1s 才看到「世界」标签页的内容 —— 而它其实 3ms 就好了。
-    // 改为 Promise.allSettled 后：世界/好友立即出，模型单独晚到，互不阻塞。
-    const [w, a, f] = await Promise.allSettled([
-      worlds.value ? Promise.resolve(null) : get('/api/dashboard/favorites?type=worlds&limit=200'),
-      avatars.value ? Promise.resolve(null) : get('/api/dashboard/favorites?type=avatars&limit=120'),
-      friends.value ? Promise.resolve(null) : get('/api/dashboard/favorites?type=friends&limit=120'),
-    ]);
-    if (w.status === 'fulfilled' && w.value) worlds.value = (w.value && w.value.worlds) || [];
-    if (a.status === 'fulfilled' && a.value) avatars.value = (a.value && a.value.avatars) || [];
-    if (f.status === 'fulfilled' && f.value) friends.value = (f.value && f.value.favorites) || [];
-    // 失败的单独报错（不再让一个失败拖掉另外两个）
-    const failed = [
-      ['世界', w], ['模型', a], ['好友', f],
-    ].filter(([, r]) => r.status === 'rejected');
-    for (const [name, r] of failed) {
-      toast('加载收藏' + name + '失败：' + ((r.reason && r.reason.message) || r.reason), 'error');
-    }
+    // 串行时用户要等 13.1s 才看到「世界」标签页 —— 而它其实 3ms 就好了。
+    //
+    // ⚠️ 第一版用 Promise.allSettled 是**错的**：它要等全部 settle 才返回，
+    //    等于把「并行发起」又变回「等最慢的那个」—— 实测世界标签仍要 11.2s 才出现。
+    //    正确做法是每个请求自己 then 落位，谁先回来谁先渲染。
+    const tasks = [
+      worlds.value ? null : ['世界', '/api/dashboard/favorites?type=worlds&limit=200', (v) => (v && v.worlds) || [], (x) => { worlds.value = x; }],
+      avatars.value ? null : ['模型', '/api/dashboard/favorites?type=avatars&limit=120', (v) => (v && v.avatars) || [], (x) => { avatars.value = x; }],
+      friends.value ? null : ['好友', '/api/dashboard/favorites?type=friends&limit=120', (v) => (v && v.favorites) || [], (x) => { friends.value = x; }],
+    ].filter(Boolean);
+    pending.value = tasks.length;
+    await Promise.all(tasks.map(async ([name, url, pick, assign]) => {
+      try {
+        const v = await get(url);
+        // 2026-11-17 第 50 轮：**后端失败也返回 HTTP 200**（count:0 + message 报错）。
+        // 生产实测：worlds 接口在限流超时时返回 {count:0, worlds:[], message:'拉取收藏失败: Rate limiter 任务超时'}，
+        // 旧代码照样 assign([]) ⇒ 界面显示「暂无收藏世界」，把**加载失败**说成**你确实没有收藏**。
+        // 这正是本文件第 51 行注释里立过的规矩（失败不写正常态），worlds/avatars/friends 三处此前没照做。
+        if (v && v.message && /失败|error|timeout|超时/i.test(String(v.message))) {
+          throw new Error(String(v.message));
+        }
+        assign(pick(v));
+      } catch (e) {
+        // 单项失败只报自己，不影响其它两项（旧的单个 try/catch 会一起拖掉）；
+        // 且**不清空**已有数据 —— 保持旧值，用户不会看到「原本 21 个世界突然变成 0 个」。
+        toast('加载收藏' + name + '失败：' + ((e && e.message) || e), 'error');
+      } finally {
+        pending.value = Math.max(0, pending.value - 1);
+      }
+    }));
   } catch (e) {
     toast('加载收藏失败：' + (e.message || e), 'error');
   } finally {
@@ -221,7 +236,9 @@ const statusText = (f) => {
   <div class="fv">
     <div class="fv-head">
       <h2><i class="pi pi-star"></i> 收藏</h2>
-      <span class="fv-count">{{ loading ? '加载中…' : ((worlds ? worlds.length : 0) + (avatars ? avatars.length : 0) + (friends ? friends.length : 0)) + ' 项' }}</span>
+      <!-- 2026-11-17 第 50 轮：pending 只在 groups 请求之后才赋值，那之前顶部会显示「0 项」—— -->
+      <!-- 让人以为「一个收藏都没有」。用 loading || pending 兜住整个加载窗口。 -->
+      <span class="fv-count">{{ (loading || pending > 0) ? '加载中…' : ((worlds ? worlds.length : 0) + (avatars ? avatars.length : 0) + (friends ? friends.length : 0)) + ' 项' }}</span>
       <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="reload" aria-label="刷新" />
     </div>
 
