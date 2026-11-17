@@ -126,6 +126,11 @@ onMounted(async () => {
         <button v-for="g in invites" :key="g.groupId" class="mg-row mg-invite" @click="openGroup(g.groupId)">
           <img v-if="g.iconUrl" class="mg-icon mg-icon-img" :src="g.iconUrl" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
           <div v-else class="mg-icon"><i class="pi pi-users"></i></div>
+          <!-- 2026-11-17 第 152 轮：isVerified / myRank 当前恒为 undefined。
+               实测 VRChat /users/{id}/groups 返回里**没有**这两个字段（54 群组 0 个命中），
+               而 get_user_groups 的映射代码已正确尝试取它们（源头没有）。
+               补齐需对 54 个群组各请求一次 /groups/{id}（限流队列，实测 50s 级）⇒ 代价过高，暂不补。
+               保留显示逻辑是为了「后端补上后自动生效」，不是死代码遗留。 -->
           <div class="mg-info">
             <b class="mg-name">{{ g.name || g.groupId }}</b>
             <small class="mg-sub">{{ g.memberCount != null ? g.memberCount + ' 成员' : '' }}{{ g.isVerified ? ' · 已认证' : '' }}</small>
