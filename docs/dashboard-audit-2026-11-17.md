@@ -169,7 +169,7 @@
 
 ## 四、护栏体系（90 轮累计）
 
-    UI 侧   155 个测试文件 / 646 条用例
+    UI 侧   156 个测试文件 / 650 条用例
     主套件  542 条
     三时区  UTC / Asia+8 / America/New_York 全部一致
 
@@ -239,14 +239,28 @@
 > vi.resetModules 打掉 vi.mock、原生触摸事件模拟、mutation-check 特殊锚点、
 > ego_script 静默吞异常、单文件产物拆包。**想用这些路线前先看那里。**
 
+## 七点四、折叠状态不持久化（有意为之，2026-11-17 第 257 轮核实）
+
+好友页的分组折叠状态存在 `collapsed = ref(new Set(['offline']))`（纯内存），
+**刷新后回到默认**（只折叠离线组）。
+
+核实结论：**这是设计，不是缺陷。**
+理由：离线组默认折叠的原因是「41 个好友占 3-4 屏」（第 98 轮），
+即「每次进页面都应从最有用的视图开始」。若持久化，用户上次展开过离线组、
+下次进来又是 3-4 屏 —— 反而更差。
+
+验证方式：点开「离线 41」→ 检查 `localStorage` 无相关键 → 刷新 → 回到折叠 ✓
+
+**如果以后有人想「修」这个，先看本条。**
+
 ## 七点五、护栏抽查覆盖率（第 246 轮如实记录）
 
-全仓 **137 条**扫源码的护栏（`readFileSync` 出现在测试文件里）：
+全仓 **138 条**扫源码的护栏（`readFileSync` 出现在测试文件里）：
 
 ```
 全仓遍历（walk(SRC)）  37 条
 动态（遍历时逐个读）     27 条
-单文件（readFileSync 直读） 73 条
+单文件（readFileSync 直读） 74 条
 ```
 
 ### 已抽查咬合力：约 36 条（19%）
@@ -304,8 +318,8 @@
 
 ### 跑测试
 
-    cd plugins/official/web-dashboard/ui && npx vitest run     # 期望 646 passed（155 个测试文件）
-    cd /workspace/vrchat-assistant && npm test                  # 期望 646 passed
+    cd plugins/official/web-dashboard/ui && npx vitest run     # 期望 650 passed（156 个测试文件）
+    cd /workspace/vrchat-assistant && npm test                  # 期望 650 passed
 
     注：UI 侧的用例数会随护栏增加而变化。**判断「是否正常」看 fail 数是否为 0**，
     而不是看 passed 数是否等于某个具体值 —— 后者每加一条护栏就变。
