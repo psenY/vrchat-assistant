@@ -305,6 +305,23 @@ const isMobileDev = () => (typeof window !== 'undefined' && window.innerWidth < 
 //   450 行 / 7955 节点   p95 67ms   max 367ms  超33ms 40 帧  ← 明显卡顿
 // 200 行在节点数上留出余量，同时仍是「一屏看很多」的量级。
 const feedHardCap = computed(() => (isMobileDev() ? 120 : 200));
+
+// 2026-11-17 第 110 轮：把「当前生效的筛选」拼成人话，用于空态提示。
+// 用户选了一个没人有的类型筛选时，之前只看到「暂无动态」，不知道是哪条筛掉的。
+const activeFilters = computed(() => {
+  const out = [];
+  if (store.feedFilter.length) {
+    out.push(store.feedFilter.map((t) => TYPE_LABELS[t] || t).join('/'));
+  }
+  if (store.feedSearch.trim()) out.push('搜索「' + store.feedSearch.trim() + '」');
+  if (store.feedDateFrom || store.feedDateTo) {
+    const f = store.feedDateFrom || '最早', t = store.feedDateTo || '最新';
+    out.push('日期 ' + f + ' ~ ' + t);
+  }
+  if (store.feedOnlyFav) out.push('仅星标');
+  if (store.feedOnlyWorld) out.push('指定世界');
+  return out;
+});
 function hasFilter() {
   return !!(store.feedFilter.length || store.feedSearch || store.feedDateFrom || store.feedDateTo || store.feedOnlyFav || store.feedOnlyWatch || store.feedOnlyMe || store.feedOnlyUser || store.feedOnlyTracked || store.feedOnlyWorld);
 }
@@ -461,11 +478,19 @@ onUnmounted(() => {
     </div>
     <div v-else-if="!rows.length" class="empty">
       <i class="pi pi-bolt empty-icon" aria-hidden="true"></i>
+      <!-- 2026-11-17 第 110 轮：原来只有 5 个分支（Watch/Me/User/Tracked/默认），
+           漏了 feedFilter（12 种类型多选）/ feedSearch / 日期范围 / feedOnlyFav / feedOnlyWorld。
+           用户选了一个没人有的类型筛选，只看到「暂无动态」——不知道是哪一条筛掉的。
+           现在 v-else 里把「生效的筛选」逐条列出来。 -->
       <template v-if="store.feedOnlyWatch">暂无动态——关注名单为空或没有新动态，去资料弹窗点「关注」添加</template>
       <template v-else-if="store.feedOnlyMe">暂无我的事件（位置/资料变化会出现在这里）</template>
       <template v-else-if="store.feedOnlyUser">该用户暂无匹配事件，或调整筛选条件</template>
       <template v-else-if="store.feedOnlyTracked">暂无追踪用户事件——去「非好友追踪」页添加追踪，或调整筛选</template>
-      <template v-else>暂无动态<small>调整筛选条件，或等待好友活动（上线、位置、状态、模型变化）</small></template>
+      <template v-else>
+        暂无动态
+        <small v-if="activeFilters.length">当前筛选：{{ activeFilters.join(' · ') }}——试试放宽条件</small>
+        <small v-else>等待好友活动（上线、位置、状态、模型变化）</small>
+      </template>
     </div>
 
     <!-- 表格 -->
