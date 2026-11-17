@@ -218,7 +218,7 @@ async function rateWorld(rating) {
   try {
     const r = await post('/api/dashboard/world/rate', { worldId: world.value.worldId, rating });
     if (r && r.error) throw new Error(r.error);
-    toast(rating === 1 ? '已标记喜欢 👍' : rating === -1 ? '已标记不喜欢 👎' : '已清除评分', 'success');
+    toast(rating === 1 ? '已标记喜欢' : rating === -1 ? '已标记不喜欢' : '已清除评分', 'success');
   } catch (e) {
     toast('评分失败：' + (e.message || e), 'error');
   } finally { rateBusy.value = 0; }

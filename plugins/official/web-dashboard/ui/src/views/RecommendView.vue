@@ -59,7 +59,7 @@ async function rate(w, rating) {
   try {
     const r = await post('/api/dashboard/world/rate', { worldId: w.worldId, rating });
     if (r && r.error) throw new Error(r.error);
-    toast(rating === 1 ? '已标记为喜欢 👍（影响后续推荐）' : rating === -1 ? '已标记为不喜欢 👎' : '已清除评分', 'success');
+    toast(rating === 1 ? '已标记为喜欢（影响后续推荐）' : rating === -1 ? '已标记为不喜欢' : '已清除评分', 'success');
     // 5 分钟后缓存过期，下次加载反映新评分
   } catch (e) {
     toast('评分失败：' + (e.message || e), 'error');
