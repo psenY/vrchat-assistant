@@ -48,11 +48,16 @@ describe('弹窗事实行一致性', () => {
   it('.fact 的子元素规则必须用直接子选择器（避免被嵌套 span 误命中）', () => {
     const css = files.find((f) => f.rel === 'style.css').src;
     const bad = [];
+    let scanned = 0;
     for (const m of css.matchAll(/^\.fact ([^{]+)\{/gm)) {
+      scanned++;
       const sel = m[1].trim();
       // 允许 > span:first-child / > span:last-child；不允许裸 span:first-child
       if (/^span:/.test(sel) || /^span\s/.test(sel)) bad.push('.fact ' + sel);
     }
+    // 2026-11-17 第 89 轮：加数量下限。没有这条时，若 `.fact span…` 规则被整体删除，
+    // 循环一次都不执行、bad 恒空 ⇒ **空集通过**（第 88 轮在登录页上「24 视图全通过」是同一类错误）。
+    expect(scanned, '.fact 子元素规则一条都没扫到 ⇒ 判据失效（空集通过）').toBeGreaterThanOrEqual(1);
     expect(bad, '后代选择器会命中嵌套元素，应改为 > span:...').toEqual([]);
   });
 

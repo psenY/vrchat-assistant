@@ -60,8 +60,10 @@ describe('CSS 令牌卫生', () => {
     // 允许清单：空。真有例外必须写明理由并在这里登记。
     const ALLOW = new Set();
     const offenders = [];
+    let scannedVue = 0;   // 2026-11-17 第 89 轮：数量下限用（防空集通过）
     for (const f of files) {
       if (!f.endsWith('.vue')) continue;
+      scannedVue++;
       const s = readFileSync(f, 'utf8');
       for (const blk of s.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)) {
         for (const line of blk[1].split('\n')) {
@@ -74,6 +76,8 @@ describe('CSS 令牌卫生', () => {
         }
       }
     }
+    // 没有这条时，若收集条件被改坏（循环一次不执行），断言恒绿 —— 空集通过。
+    expect(scannedVue, '扫描的 .vue 文件数异常偏少 ⇒ 判据失效').toBeGreaterThanOrEqual(20);
     expect(offenders, '写死颜色会绕过明暗两套令牌').toEqual([]);
   });
 

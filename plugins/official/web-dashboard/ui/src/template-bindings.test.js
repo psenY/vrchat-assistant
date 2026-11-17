@@ -58,6 +58,8 @@ function templateCallNames(tpl) {
   return out;
 }
 
+let scannedNames = 0;
+
 describe('模板调用名必须在 script 里有定义（能抓到「模板用了不存在的函数」这一类）', () => {
   for (const rel of SFC_FILES) {
     it(rel, () => {
@@ -65,8 +67,18 @@ describe('模板调用名必须在 script 里有定义（能抓到「模板用�
       const tpl = (src.match(/<template>([\s\S]*)<\/template>/) || [])[1] || '';
       const script = (src.match(/<script[^>]*>([\s\S]*?)<\/script>/) || [])[1] || '';
       const declared = declaredNames(script);
-      const missing = [...templateCallNames(tpl)].filter((n) => !declared.has(n) && !GLOBALS.has(n));
+      // 2026-11-17 第 89 轮：数量下限（防空集通过）。
+      // 若 templateCallNames 因模板结构变化而解析失败，names 为空 ⇒ missing 恒空 ⇒ 断言恒绿。
+      const names = [...templateCallNames(tpl)];
+      scannedNames += names.length;
+      const missing = names.filter((n) => !declared.has(n) && !GLOBALS.has(n));
       expect(missing, rel + ' 模板调用了未定义的名字 ⇒ 运行期 ReferenceError').toEqual([]);
     });
   }
+
+  // 2026-11-17 第 89 轮：全局数量下限（防空集通过）。
+  // 不能按文件设 ≥1 —— OpenView / LoginView / TrustBadge 等纯静态组件确实没有方法调用。
+  it('全局：解析到的方法调用数必须足够（防空集通过）', () => {
+    expect(scannedNames, '全仓模板方法调用数异常偏少 ⇒ 解析器失效').toBeGreaterThanOrEqual(200);
+  });
 });
