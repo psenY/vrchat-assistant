@@ -70,9 +70,13 @@ async function addTracked(user) {
 // 直接粘贴 userId 添加（搜索结果里找不到时用）
 const directId = ref('');
 const directBusy = ref(false);
+// 2026-11-17 第 103 轮：格式错误时的内联反馈（此前只有 toast）
+const directErr = ref('');
 async function addDirectId() {
   const id = directId.value.trim();
-  if (!id || !id.startsWith('usr_')) { toast('请输入 usr_ 开头的用户 ID', 'warn'); return; }
+  directErr.value = '';
+  if (!id) { directErr.value = '请粘贴用户 ID'; toast('请粘贴用户 ID', 'warn'); return; }
+  if (!id.startsWith('usr_')) { directErr.value = '用户 ID 必须以 usr_ 开头'; toast('请输入 usr_ 开头的用户 ID', 'warn'); return; }
   if (directBusy.value) return;
   directBusy.value = true;
   try {
@@ -80,6 +84,7 @@ async function addDirectId() {
     if (r && r.error) throw new Error(r.error);
     toast(r.added ? '已添加追踪（正在拉取资料…）' : '该用户已在追踪列表中', r.added ? 'success' : 'info');
     directId.value = '';
+    directErr.value = '';
     addOpen.value = false;
     await load();
   } catch (e) {
@@ -257,8 +262,13 @@ onMounted(load);
         </div>
         <div class="ta-direct">
           <span class="ta-dlabel">或直接粘贴 ID</span>
-          <input v-model="directId" class="ta-input" placeholder="usr_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" aria-label="直接粘贴用户 ID" @keydown.enter="addDirectId" />
+          <input v-model="directId" class="ta-input" placeholder="usr_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                 aria-label="直接粘贴用户 ID"
+                 :aria-invalid="directErr ? 'true' : undefined"
+                 :aria-describedby="directErr ? 'tk-direct-err' : undefined"
+                 @input="directErr = ''" @keydown.enter="addDirectId" />
           <Button size="small" :loading="directBusy" label="添加" @click="addDirectId" />
+          <span v-if="directErr" id="tk-direct-err" class="ta-err" role="alert">{{ directErr }}</span>
         </div>
       </div>
     </div>
@@ -384,6 +394,8 @@ onMounted(load);
 .tk-addbox { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
 .ta-inputrow { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
 .ta-inputrow i { color: var(--text-dim); }
+/* 2026-11-17 第 103 轮：格式错误的内联提示（此前只有 toast） */
+.ta-err { font-size: 11px; color: var(--danger); margin-left: 8px; }
 .ta-hint { font-size: 12px; color: var(--text-dim); padding: 8px 2px; }
 .ta-direct { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); }
 .ta-dlabel { font-size: 11px; color: var(--text-dim); flex: none; }
