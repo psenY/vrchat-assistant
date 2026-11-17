@@ -45,6 +45,8 @@ def main():
     ap.add_argument('--replace', required=True, help='替换成什么')
     ap.add_argument('--test-cmd', required=True, help='变异后要跑的测试命令')
     ap.add_argument('--cwd', default='.', help='工作目录')
+    ap.add_argument('--nth', type=int, default=0,
+                    help='锚点出现多次时替换第几个（0=默认，要求唯一；1=第一个；-1=最后一个）')
     ap.add_argument('--expect', choices=['fail', 'pass'], default='fail',
                     help='期望测试的结果（默认 fail：变异应该让护栏转红）')
     args = ap.parse_args(fixed)
@@ -52,20 +54,38 @@ def main():
     path = os.path.join(args.cwd, args.file)
     orig = open(path, encoding='utf-8').read()
     cnt = orig.count(args.anchor)
-    if cnt != 1:
-        print(f'[ABORT] 锚点出现 {cnt} 次（必须恰好 1 次）')
-        print('        锚点不足 1 次说明字符串写错了；多于 1 次说明它会命中别处。')
-        print('        请带上结构上下文（class= / 行首 / 相邻属性）让锚点唯一。')
-        if cnt > 1:
-            idx = 0
-            for _ in range(cnt):
-                i = orig.find(args.anchor, idx)
-                line = orig[:i].count(chr(10)) + 1
-                print(f'        命中 L{line}')
-                idx = i + 1
-        return 2
-
-    mutated = orig.replace(args.anchor, args.replace, 1)
+    if args.nth:
+        # 2026-11-17 第 244 轮：允许指定替换第几个。
+        # 起因：view-animation 的锚点 `.main-viewport > * { animation: ... }` 在
+        # style.css 里出现 2 次（一处是注释里的引用、一处是真规则）。
+        # 手工 `replace(old, new, 1)` 替换到了注释里 ⇒ 变异无效 ⇒ 误判「护栏不咬」。
+        if cnt < abs(args.nth):
+            print(f'[ABORT] 锚点只出现 {cnt} 次，--nth {args.nth} 越界')
+            return 2
+        if args.nth > 0:
+            idx = -1
+            for _ in range(args.nth):
+                idx = orig.find(args.anchor, idx + 1)
+        else:
+            idx = orig.rfind(args.anchor)
+        line = orig[:idx].count(chr(10)) + 1
+        print(f'[INFO] 指定替换第 {args.nth} 处（L{line}）')
+        mutated = orig[:idx] + args.replace + orig[idx + len(args.anchor):]
+    else:
+        if cnt != 1:
+            print(f'[ABORT] 锚点出现 {cnt} 次（必须恰好 1 次）')
+            print('        锚点不足 1 次说明字符串写错了；多于 1 次说明它会命中别处。')
+            print('        请带上结构上下文（class= / 行首 / 相邻属性）让锚点唯一。')
+            print('        或用 --nth N 指定替换第几个（1=第一个，-1=最后一个）。')
+            if cnt > 1:
+                idx = 0
+                for _ in range(cnt):
+                    i = orig.find(args.anchor, idx)
+                    line = orig[:i].count(chr(10)) + 1
+                    print(f'        命中 L{line}')
+                    idx = i + 1
+            return 2
+        mutated = orig.replace(args.anchor, args.replace, 1)
     if mutated == orig:
         print('[ABORT] 替换后内容未变（--replace 与 --anchor 相同？）')
         return 2
