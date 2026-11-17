@@ -573,6 +573,15 @@ button { font-family: inherit; }
    ⇒ label 两态都必须用 --text（深色文字）。
    第一版把 checked 写成 var(--on-accent)（= 纯白）=> 白字白底，实测 1.00:1 完全看不见。 */
 .p-togglebutton .p-togglebutton-content .p-togglebutton-label { color: var(--text) !important; }
+/* 2026-11-17 第 216 轮：PrimeVue Tag 的 severity 配色是「浅色字 on 同色系底」，实测不可读：
+   warn:  rgb(253,186,116) on rgb(249,115,22) = 1.66:1（差 AA 2.84）
+   统一改为：中性底 + 文字用对应语义色（色相保留，对比度靠底色保证）。
+   即「浅色底 + 深色字」，而不是「同色系浅字 on 深底」。 */
+.p-tag { background: var(--surface-3) !important; color: var(--text) !important; border: 1px solid var(--border) !important; }
+.p-tag.p-tag-warn { color: var(--warn) !important; border-color: var(--warn) !important; }
+.p-tag.p-tag-danger { color: var(--danger) !important; border-color: var(--danger) !important; }
+.p-tag.p-tag-success { color: var(--ok) !important; border-color: var(--ok) !important; }
+.p-tag.p-tag-info { color: var(--info) !important; border-color: var(--info) !important; }
 /* 选中态改用边框区分，不靠文字色（避免与白底同色） */
 .p-togglebutton.p-togglebutton-checked .p-togglebutton-content { box-shadow: inset 0 0 0 2px var(--accent); }
 .p-button .p-button-label { color: inherit; }
