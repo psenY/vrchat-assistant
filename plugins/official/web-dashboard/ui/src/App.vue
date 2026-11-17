@@ -367,7 +367,11 @@ async function refresh() {
            必须点进通知页才知道。这里与桌面同源（store.notifCount / store.annHasNew）。 -->
       <button v-for="m in mobileTabs" :key="m.view" class="mtab" :class="{ active: store.view === m.view }" @click="setView(m.view)">
         <i :class="m.ico"></i>
-        <span>{{ m.label }}<span v-if="m.view === 'notifications' && store.notifCount" class="nav-badge">{{ store.notifCount > 99 ? '99+' : store.notifCount }}</span><span v-else-if="m.view === 'announcements' && store.annHasNew" class="nav-badge">新</span></span>
+        <!-- 2026-11-17 第 145 轮：只保留 notifications 分支。
+             原稿从桌面模板整段复制，带了 announcements 分支 —— 但 mobileTabs 只有
+             feed/friends/notifications/favorites 四项，**没有 announcements** ⇒ 那是死代码。
+             公告只能从「更多」抽屉到达，抽屉里的徽标（桌面同款模板）已覆盖。 -->
+        <span>{{ m.label }}<span v-if="m.view === 'notifications' && store.notifCount" class="nav-badge">{{ store.notifCount > 99 ? '99+' : store.notifCount }}</span></span>
       </button>
       <!-- 当前视图不属于前四个 tab 时，"更多"保持高亮（用户知道自己身在何处） -->
       <button class="mtab" :class="{ active: store.navOpen || !mobileTabs.some((m) => m.view === store.view) }" @click="store.navOpen = true">

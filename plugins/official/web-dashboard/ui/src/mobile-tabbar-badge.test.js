@@ -52,7 +52,11 @@ describe('移动端底栏徽标', () => {
     const code = block.replace(/<!--[\s\S]*?-->/g, '');
     expect(code.length, '剥注释后块异常偏小 ⇒ 判据失效').toBeGreaterThan(200);
     expect(code, '移动端底栏缺未读数徽标').toMatch(/store\.notifCount/);
-    expect(code, '移动端底栏缺公告「新」标记').toMatch(/store\.annHasNew/);
+    // 2026-11-17 第 145 轮修正：原判据还要求底栏有 annHasNew，但 mobileTabs 只有
+    // feed/friends/notifications/favorites 四项，**没有 announcements** ⇒ 那个分支是死代码。
+    // 公告只能从「更多」抽屉到达，抽屉用的是桌面同款 nav-item 模板（已有徽标）。
+    // 现在改为断言「底栏不得出现死代码」（announcements 不在 mobileTabs 时不该写它的分支）。
+    expect(code, '底栏写了 announcements 分支，但 mobileTabs 无该项 ⇒ 死代码').not.toMatch(/store\.annHasNew/);
   });
 
   it('必须有移动端专属的徽标样式', () => {
@@ -64,6 +68,6 @@ describe('移动端底栏徽标', () => {
     expect(deskIdx, '找不到桌面 nav-item').toBeGreaterThan(-1);
     // 桌面那块（含徽标的那个模板）必须在两份 nav 里都出现
     const n = [...app.matchAll(/nav-badge/g)].length;
-    expect(n, 'nav-badge 出现次数应 >= 4（桌面 2 处 + 移动 2 处），实际 ' + n).toBeGreaterThanOrEqual(4);
+    expect(n, 'nav-badge 出现次数应 >= 3（桌面 2 处 + 底栏 1 处），实际 ' + n).toBeGreaterThanOrEqual(3);
   });
 });
