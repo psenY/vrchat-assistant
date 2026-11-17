@@ -10,6 +10,14 @@
   --text: #ececee;
   --text-dim: #8b8b93;
   --accent: #8e5efc;   /* 2026-11-17：深底 --surface-2 上 4.38→4.56，过 WCAG AA 正文线；沿色相 k=1.025，肉眼无差 */
+  /* 信任等级色（第 211 轮）：深底优化，实测全部 >= 4.5:1（见 apps 下方注释） */
+  --trust-visitor: #cccccc;   /* 12.54:1 */
+  --trust-basic:   #1778ff;   /* 4.95:1 */
+  --trust-known:   #2bcf5c;   /* 9.76:1 */
+  --trust-trusted: #ff7b42;   /* 7.83:1 */
+  --trust-veteran: #b18fff;   /* 7.90:1 */
+  --trust-vip:     #ff2626;   /* 5.33:1 */
+  --trust-troll:   #d98a8a;   /* 第 211 轮修：原 #782f2f 深底上 2.15:1（几乎看不见）⇒ 提亮到 5.55:1 */
   --accent-2: #22d3ee;
   --ok: #2bcf5c;
   --warn: #ff7b42;
@@ -64,6 +72,16 @@ html:not(.app-dark) {
   --info: #2563eb;
   --danger: #d52525;   /* 2026-11-17：沿色相缩放到 0.97 ⇒ 浅底 --surface-2 上 4.32→4.56，过 WCAG AA 正文线；肉眼与 #dc2626 无差 */
   --star: #b3820b;    /* 浅底星标金：原 #ffca28 只有 1.53:1（几乎看不见）⇒ 2026-11-17 沿色相缩放到 k=0.972，图标 3:1 线 3.07 达标，仍是金色观感 */
+  /* 信任等级色（第 211 轮）：浅底优化。
+     原硬编码 hex 在白底上 5/7 个不达标（1.61 / 2.06 / 2.57 / 2.55 / 4.06 / 3.78）。
+     这里统一调深到 >= 4.5:1，色相保持不变（用户仍能靠颜色分辨等级）。 */
+  --trust-visitor: #6e6e73;   /* 5.07:1 */
+  --trust-basic:   #0b5fd0;   /* 5.90:1 */
+  --trust-known:   #12843d;   /* 4.78:1 */
+  --trust-trusted: #b34a00;   /* 5.39:1 */
+  --trust-veteran: #6d28d9;   /* 7.10:1 */
+  --trust-vip:     #c41414;   /* 6.07:1 */
+  --trust-troll:   #782f2f;   /* 9.35:1（浅底上本来就好） */
 }
 html:not(.app-dark) ::-webkit-scrollbar-thumb { background: var(--scroll-thumb); }
 html:not(.app-dark) ::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); }

@@ -237,14 +237,25 @@ export function platformIcon(p) {
 
 // ── 信用等级（对齐 VRCX，已核对 VRCX-Luo 源码 stores/settings/appearance.js TRUST_COLOR_DEFAULTS）──
 // VRChat tag 与等级名语义反直觉：system_trust_veteran=Trusted User(紫)、system_trust_trusted=Known User(橙)
+// 信任等级色（第 211 轮改为 CSS 变量，两套主题各一组）。
+//
+// 原实现硬编码 hex，实测在白底（浅色主题卡片）上大面积不达标：
+//   visitor 1.61:1 / known 2.06:1 / trusted 2.57:1 / veteran 2.55:1
+//   basic 4.06:1 / vip 3.78:1 / troll 9.35:1
+// ⇒ 7 个里 5 个远低于 AA 4.5:1（信任等级名字在浅色下几乎看不清）。
+//
+// 而深底上几乎全达标（12.54 / 9.76 / 7.83 / 7.90 / 5.33），只有 troll 暗红 2.15 不行
+// ⇒ 同一组色值无法同时满足两套主题（浅底需 L<=0.1833，深底需 L>=0.185，几乎不重叠）。
+//
+// 改为变量：style.css 里 :root 一组（深色优化）、html:not(.app-dark) 一组（浅色优化）。
 export const TRUST_COLORS = {
-  visitor: '#CCCCCC',
-  basic: '#1778FF',     // New User 蓝
-  known: '#2BCF5C',     // User 绿
-  trusted: '#FF7B42',   // Known User 橙
-  veteran: '#B18FFF',   // Trusted User 紫
-  vip: '#FF2626',       // 团队/管理员 红
-  troll: '#782F2F',     // 劣迹玩家 暗红
+  visitor: 'var(--trust-visitor)',
+  basic: 'var(--trust-basic)',      // New User 蓝
+  known: 'var(--trust-known)',      // User 绿
+  trusted: 'var(--trust-trusted)',  // Known User 橙
+  veteran: 'var(--trust-veteran)',  // Trusted User 紫
+  vip: 'var(--trust-vip)',          // 团队/管理员 红
+  troll: 'var(--trust-troll)',      // 劣迹玩家 暗红
 };
 export function trustColor(t) {
   const s = String(t || '').toLowerCase();

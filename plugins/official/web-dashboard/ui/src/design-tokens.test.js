@@ -25,7 +25,11 @@ function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
     const p = path.join(dir, name);
     if (statSync(p).isDirectory()) walk(p, out);
+    // 2026-11-17 第 211 轮：加入 .js（排除测试）。
+    // 原因：JS 里返回 'var(--trust-xxx)' 字符串给 inline style 是合法用法，
+    // 但原 walk 只收 .vue/.css ⇒ 这些令牌被判「无人引用」（7 个全中）。
     else if (/\.(vue|css)$/.test(name)) out.push(p);
+    else if (/\.js$/.test(name) && !name.includes('.test.')) out.push(p);
   }
   return out;
 }
