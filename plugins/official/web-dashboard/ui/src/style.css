@@ -364,6 +364,17 @@ button:focus-visible, a[href]:focus-visible, [role="button"]:focus-visible {
   }
   .mtab.active { color: var(--accent); }
   .mtab .pi { font-size: 17px; }
+  /* 2026-11-17 第 137 轮：底栏补了徽标（与桌面同源）。
+     .nav-badge 的 margin-left:auto 在 column 布局里会失效（主轴变了），
+     这里改成紧贴文字的行内徽标。 */
+  .mtab .nav-badge {
+    margin-left: 3px;
+    min-width: 15px;
+    height: 15px;
+    padding: 0 4px;
+    font-size: 9px;
+    vertical-align: middle;
+  }
 }
 
 /* C4 窄窗口：两侧栏宽度已统一进 :root 默认值（168/248），此档无需再写 */

@@ -362,9 +362,12 @@ async function refresh() {
 
     <!-- 移动端底部导航 -->
     <div v-if="store.isMobile" class="mobile-tabbar">
+      <!-- 2026-11-17 第 137 轮：补徽标。桌面 nav-item 有未读数 / 「新」标记，
+           而移动端底栏此前只有图标 + 文字 ⇒ 移动用户看不到「有未读通知」这个信息，
+           必须点进通知页才知道。这里与桌面同源（store.notifCount / store.annHasNew）。 -->
       <button v-for="m in mobileTabs" :key="m.view" class="mtab" :class="{ active: store.view === m.view }" @click="setView(m.view)">
         <i :class="m.ico"></i>
-        <span>{{ m.label }}</span>
+        <span>{{ m.label }}<span v-if="m.view === 'notifications' && store.notifCount" class="nav-badge">{{ store.notifCount > 99 ? '99+' : store.notifCount }}</span><span v-else-if="m.view === 'announcements' && store.annHasNew" class="nav-badge">新</span></span>
       </button>
       <!-- 当前视图不属于前四个 tab 时，"更多"保持高亮（用户知道自己身在何处） -->
       <button class="mtab" :class="{ active: store.navOpen || !mobileTabs.some((m) => m.view === store.view) }" @click="store.navOpen = true">
