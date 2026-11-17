@@ -177,9 +177,19 @@
   逐个查 catch 块后，真实缺陷只有 3 个（XWorldsView / AnnouncementsView / EventsView
   把 data 设成空数组 ⇒ 失败显示成「暂无」）。其余 10 个视图的 catch 保持旧值（`x = x || []`）
   或用 null，形态是对的，不需要改。已加 `load-error-not-empty.test.js`（6 条）钉住。
+- ~~加载失败伪装成空态~~ **第 170→174 轮全部修完**：13 个视图/弹窗
+  （LogsView / TrackedView / WorldsView / NotificationsView / AvatarsView / WeeklyReportView /
+  BoothView / ChartsView / RecommendView / GroupDialog / WorldDialog）逐个加 loadErr 持久错误态，
+  护栏 `load-error-must-not-look-empty.test.js`（11 条）。
+  同期修的还有：安全模式徽标说明只在 title（第 190 轮）、图表数值只在 title（第 191 轮）。
 - 间距/圆角的档位收编（会大面积改版式，风险 > 收益）
 - 字号档位合并（同上）
 - 「空集通过」的自动检查（三种判据写法误报率 70%+，按自己的规矩不进 CI）
+- **触屏真机验证**：本环境无法模拟原生触摸（4 种方法都失败：合成 TouchEvent / PointerEvent /
+  page.touchscreen / CDP Input.dispatchTouchEvent）。代码层面已确认 0 处桌面专有交互，
+  但「真触摸能触发 v-clickable」未经验证 —— 需要真机或带 touchscreen 的完整 Playwright。
+- **冷启动首次访问慢**（prints 8-10s）：内存缓存只在进程生命周期内有效。
+  持久化缓存代价高于收益（第 203 轮评估）。
 
 ## 八、她可以自己怎么复核
 
