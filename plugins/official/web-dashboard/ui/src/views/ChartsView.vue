@@ -3,6 +3,8 @@ import { ref, onMounted, computed } from 'vue';
 import { get } from '../api.js';
 import { fmtMin } from '../utils.js';
 import { openUser } from '../store.js';
+// 2026-11-17 第 125 轮：需要 toast 报告「全部/部分接口失败」
+import { toast } from '../toast.js';
 
 // 图表（对齐 VRCX Charts）：活跃时段分布 + 在线热图（InstanceActivity）+ 每日/类型统计。
 // 数据源：/stats（byHour/byType/byDay）、/game-sessions（游玩时长）、/activity-heatmap（24h 热图）。
@@ -27,6 +29,19 @@ async function load() {
     if (settled[0].status === 'fulfilled') stats.value = settled[0].value || {};
     if (settled[1].status === 'fulfilled') gameStats.value = settled[1].value || {};
     if (settled[2].status === 'fulfilled') heatmap.value = settled[2].value || null;
+    // 2026-11-17 第 125 轮：allSettled 永不 reject ⇒ 下面的 catch 永远不执行。
+    // 此前三个接口**全部失败**时界面毫无提示（loading 正常关闭、保留旧值/空图表）
+    // ⇒ 看起来像「加载成功了但没数据」。必须显式检测全失败。
+    const okCount = settled.filter((x) => x.status === 'fulfilled').length;
+    if (okCount === 0) {
+      // 拼上首个失败原因：用户要知道是「网络不可达」还是「HTTP 500」还是「解析失败」
+      const first = settled.find((x) => x.status === 'rejected');
+      const why = (first && first.reason && (first.reason.message || String(first.reason))) || '原因未知';
+      toast('图表数据加载失败：' + why, 'error');
+    } else if (okCount < settled.length) {
+      // 部分失败：不打断阅读，但留痕（用户能判断图表是否完整）
+      toast('部分图表数据加载失败（' + (settled.length - okCount) + '/' + settled.length + '）', 'warn');
+    }
   } catch {
     /* 单接口失败保留旧值 */
   } finally {
