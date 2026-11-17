@@ -57,7 +57,11 @@ function pick(u) {
 
 <template>
   <Dialog v-model:visible="visible" header="快速搜索" :style="{ width: 'min(460px, 92vw)' }" :dismissable-mask="true" @after-show="focusInput">
-    <InputText v-model="q" placeholder="输入玩家名…（Enter 打开资料）" class="qs-input w-full" autocomplete="off" autofocus />
+    <!-- 2026-11-17 第 122 轮：补 aria-label。
+     只有 placeholder 时，读屏软件对「这是搜索框」的识别不可靠（部分读屏不读 placeholder）。
+     Dialog 的 header 是对话框标题，不是输入框的可访问名。 -->
+    <InputText v-model="q" placeholder="输入玩家名…（Enter 打开资料）" class="qs-input w-full"
+               aria-label="搜索玩家名" autocomplete="off" autofocus />
     <div v-if="searching" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
     <div v-else-if="!q.trim()" class="empty" style="padding:16px">输入名字搜索好友 / VRChat 用户</div>
     <div v-else>
