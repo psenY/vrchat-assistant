@@ -247,7 +247,12 @@ function offlineSince(f) {
   max-width: 42%;
   min-width: 0;
 }
-.fg-body { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px; }
+/* 2026-11-17 第 84 轮：minmax 从 240px 降到 230px。
+   实测 900-956px 区间主区只有 484-544px（桌面三栏下两侧栏占 416px），
+   minmax(240) + gap 6 需要 486px 才能放 2 列 ⇒ 484px 时掉成 1 列，
+   而主区再宽 2px 立刻变 2 列 —— 临界点抖动。降到 230px 让 484px 稳定放 2 列。
+   1280px+ 不受影响（主区 >700px，本来就 2-3 列）。 */
+.fg-body { display: grid; grid-template-columns: repeat(auto-fill, minmax(216px, 1fr)); gap: 6px; }
 .friend-card {
   display: flex;
   align-items: center;
