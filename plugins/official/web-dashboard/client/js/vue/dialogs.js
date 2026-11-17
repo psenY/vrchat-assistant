@@ -711,7 +711,7 @@
               <div v-if="group.shortCode" class="fact-item"><span>短标识码</span><b>#{{ group.shortCode }}</b></div>
               <div class="fact-item"><span>成员总数</span><b>{{ group.memberCount || 0 }} 人</b></div>
               <div class="fact-item"><span>加入规则</span><b>{{ group.joiningEnabled ? '自由加入' : '需要审批' }}</b></div>
-              <div class="fact-item"><span>公开状态</span><b>{{ group.isPublic !== false ? '公开' : '私密' }}</b></div>
+              <div class="fact-item"><span>公开状态</span><b>{{ group.isPublic === true ? '公开' : '私密' }}</b></div>
             </div>
 
             <div v-if="group.description" class="bio-section mt-3">
