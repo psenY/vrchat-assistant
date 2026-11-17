@@ -15,6 +15,7 @@ const lvlSel = ref('all');      // 文件来源：最低级别
 const nameSel = ref('all');     // 文件来源：logger 标签
 const qSel = ref('');           // 文件来源：关键词
 const loading = ref(false);
+const loadErr = ref('');   // 2026-11-17 第 170 轮：持久错误态（toast 只存在 3 秒）
 const fileExists = ref(true);   // monitor.log 是否存在
 const filePath = ref('');
 
@@ -53,6 +54,7 @@ async function load() {
   if (loading.value) return;
   loading.value = true;
   try {
+    loadErr.value = '';   // 重试前先清错误态（成功后才不会残留上次的失败提示）
     if (src.value === 'db') {
       const q = kindSel.value === 'all' ? '' : '&kind=' + kindSel.value;
       const r = await get('/api/dashboard/ops-log?limit=200' + q);
@@ -72,7 +74,12 @@ async function load() {
       }
     }
   } catch (e) {
+    // 2026-11-17 第 170 轮：除了 toast，还要有**持久**错误态。
+    // 实测：断网时 toast 出现 3 秒后消失，界面随即回到
+    // 「暂无日志记录（服务运行平稳时此处安静是正常的）」—— 把失败伪装成正常结论。
+    // 用户若没看到那 3 秒，会以为真的没有日志（与第 101 轮同类，本文件漏了）。
     items.value = items.value || [];
+    loadErr.value = String((e && e.message) || e);
     toast('加载服务日志失败：' + (e.message || e), 'error');
   } finally {
     loading.value = false;
@@ -157,7 +164,16 @@ onUnmounted(() => {
       <i class="pi pi-info-circle"></i> 文件日志 (monitor.log) 不存在：该来源未启用或尚未落盘。
     </div>
 
-    <div v-if="items === null" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
+    <div v-if="items === null && !loadErr" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
+    <!-- 2026-11-17 第 170 轮：错误态必须排在「暂无」之前。
+         实测断网时 toast 出现 3 秒后消失，界面接着显示
+         「暂无日志记录（服务运行平稳时此处安静是正常的）」—— 把加载失败说成了正常结论。
+         用户没看到那 3 秒就会以为真的没有日志。 -->
+    <div v-else-if="loadErr" class="empty" style="padding:24px">
+      <i class="pi pi-exclamation-triangle"></i>
+      加载服务日志失败：{{ loadErr }}
+      <div class="lvhint" style="margin-top:8px">这不代表没有日志 —— 是请求本身失败了。可稍后刷新重试。</div>
+    </div>
     <div v-else-if="!shown.length" class="empty" style="padding:24px">
       {{ src === 'file' ? '暂无文件日志条目（试调低筛选或稍后刷新）' : '暂无日志记录（服务运行平稳时此处安静是正常的）' }}
     </div>
