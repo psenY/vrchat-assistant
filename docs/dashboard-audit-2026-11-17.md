@@ -73,6 +73,17 @@
         ⇒ 嵌套 role=button，点击语义重复 ⇒ 去掉内层
       修复后：worlds 视图 153 → 93 个可点元素，0 个 <24px，0 个嵌套
 
+    ⚠️ 第 254 轮扫全部 6 个视图，又发现 notifications 95 个 <24px：
+      · .nt-name（可点名字）19px / .nt-msg-clamp（可点消息正文）16px
+      · 而 .nt-row 本身不可点 ⇒ 这两个是唯一入口
+      ⇒ 各加 min-height: 24px（消息正文另加 padding 4px 0 保持 2 行截断）
+      修复后：120 → 110 个达标（剩 10 个是未加载图片的自然尺寸 0，非缺陷）
+
+    feed 66 / tracked 15 个「嵌套 role=button」核实为**合理设计**：
+      · feed 的 .c-player（36px，有 v-clickable.stop 阻止冒泡）
+      · tracked 的展开按钮（40px，有 aria-label「展开变化历史」）
+      两者都有独立 aria-label 且尺寸达标 ⇒ 不改。但 feed 的两个层次此前都缺 aria-label，已补。
+
 ### 交互 —— 已验证（第 170→204 轮补充）
 
     第 170→174 轮：**加载失败不得伪装成空态**
@@ -144,7 +155,7 @@
 
 ## 四、护栏体系（90 轮累计）
 
-    UI 侧   152 个测试文件 / 635 条用例
+    UI 侧   153 个测试文件 / 639 条用例
     主套件  542 条
     三时区  UTC / Asia+8 / America/New_York 全部一致
 
@@ -216,12 +227,12 @@
 
 ## 七点五、护栏抽查覆盖率（第 246 轮如实记录）
 
-全仓 **134 条**扫源码的护栏（`readFileSync` 出现在测试文件里）：
+全仓 **135 条**扫源码的护栏（`readFileSync` 出现在测试文件里）：
 
 ```
 全仓遍历（walk(SRC)）  37 条
 动态（遍历时逐个读）     27 条
-单文件（readFileSync 直读） 70 条
+单文件（readFileSync 直读） 71 条
 ```
 
 ### 已抽查咬合力：约 36 条（19%）
@@ -279,8 +290,8 @@
 
 ### 跑测试
 
-    cd plugins/official/web-dashboard/ui && npx vitest run     # 期望 635 passed（152 个测试文件）
-    cd /workspace/vrchat-assistant && npm test                  # 期望 635 passed
+    cd plugins/official/web-dashboard/ui && npx vitest run     # 期望 639 passed（153 个测试文件）
+    cd /workspace/vrchat-assistant && npm test                  # 期望 639 passed
 
     注：UI 侧的用例数会随护栏增加而变化。**判断「是否正常」看 fail 数是否为 0**，
     而不是看 passed 数是否等于某个具体值 —— 后者每加一条护栏就变。

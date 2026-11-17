@@ -232,7 +232,7 @@ onUnmounted(() => clearInterval(timer));
               <span class="nt-time mono" :title="date(x.created_at)">{{ time(x.created_at) }}</span>
             </div>
             <div class="nt-msg" :class="{ 'nt-msg-clamp': !isMsgExpanded(x) }" :title="!isMsgExpanded(x) ? (x.message || x.details || '') : ''" v-clickable="(e) => (toggleMsg(x))" >{{ x.message || x.details || typeLabel(x) }}</div>
-            <img v-if="x.imageUrl && !isGroupNotif(x)" class="nt-img" :src="x.imageUrl" alt="" loading="lazy" title="查看原图" v-clickable="(e) => (openImage(x.imageUrl))" @error="(e) => { e.target.style.display = 'none'; }" />
+            <img v-if="x.imageUrl && !isGroupNotif(x)" class="nt-img" :src="x.imageUrl" :alt="'通知图片（点击查看原图）'" loading="lazy" title="查看原图" v-clickable="(e) => (openImage(x.imageUrl))" @error="(e) => { e.target.style.display = 'none'; }" />
           </div>
           <div class="nt-acts">
             <!-- 2026-11-17 第 157 轮：邀请类也必须有接受/拒绝。
@@ -279,7 +279,7 @@ onUnmounted(() => clearInterval(timer));
               <span class="nt-time mono" :title="date(x.createdAt)">{{ time(x.createdAt) }}<small>{{ date(x.createdAt) }}</small></span>
             </div>
             <div class="nt-msg" :class="{ 'nt-msg-clamp': !isMsgExpanded(x) }" :title="!isMsgExpanded(x) ? (x.message || x.title || '') : ''" v-clickable="(e) => (toggleMsg(x))" >{{ x.message || x.title || typeLabel(x) }}</div>
-            <img v-if="x.imageUrl && !isGroupNotif(x)" class="nt-img" :src="x.imageUrl" alt="" loading="lazy" title="查看原图" v-clickable="(e) => (openImage(x.imageUrl))" @error="(e) => { e.target.style.display = 'none'; }" />
+            <img v-if="x.imageUrl && !isGroupNotif(x)" class="nt-img" :src="x.imageUrl" :alt="'通知图片（点击查看原图）'" loading="lazy" title="查看原图" v-clickable="(e) => (openImage(x.imageUrl))" @error="(e) => { e.target.style.display = 'none'; }" />
           </div>
         </div>
       </div>
@@ -314,14 +314,17 @@ onUnmounted(() => clearInterval(timer));
 .nt-av-empty { display: flex; align-items: center; justify-content: center; background: var(--surface-3); color: var(--text-dim); font-weight: 600; }
 .nt-body { min-width: 0; flex: 1; }
 .nt-top { display: flex; align-items: center; gap: 7px; min-width: 0; }
-.nt-name { font-size: 12.5px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 2026-11-17 第 254 轮：通知行里唯一的可点入口（.nt-row 不可点），实测 .nt-name 只有 19px 高。
+   WCAG 2.2 AA 2.5.8 要求 24x24（display:block 不享受行内文本豁免）-> min-height 扩大可点区。 */
+.nt-name { font-size: 12.5px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 24px; display: flex; align-items: center; }
 .nt-name:hover { text-decoration: underline; }
 .nt-type { font-size: 10px; color: var(--text-dim); background: var(--surface-3); border-radius: 8px; padding: 0 6px; flex: none; }
 .nt-ico { font-size: 9px; margin-right: 4px; opacity: 0.8; }
 .nt-time { font-size: 10px; color: var(--text-dim); margin-left: auto; flex: none; font-family: var(--font-mono, monospace); }
 .nt-time small { margin-left: 4px; }
 .nt-msg { font-size: 11.5px; color: var(--text-dim); margin-top: 3px; overflow-wrap: anywhere; }
-.nt-msg-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+/* 同上：折叠态只有 16px 高 -> 加 min-height + padding（不改变 2 行截断）。 */
+.nt-msg-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; min-height: 24px; padding: 4px 0; box-sizing: border-box; }
 /* 通知图片（封面/活动图）：消息下方大图展示，点击新标签看原图；头像区仍用 nt-av 小圆 */
 .nt-img { display: block; max-width: 100%; max-height: 220px; border-radius: 8px; margin-top: 7px; object-fit: contain; cursor: zoom-in; border: 1px solid var(--border-soft); }
 /* 图片放大预览遮罩 */

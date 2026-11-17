@@ -501,11 +501,15 @@ onUnmounted(() => {
 
       <template v-for="x in feedRows" :key="x.__sep ? 'sep-' + x.__sep : rowId(x)">
       <div v-if="x.__sep" class="ev-daysep"><span>{{ x.__sep }}</span></div>
-      <div v-else class="ev-row" :class="{ open: expanded === rowId(x) }" v-clickable="(e) => (toggleRow(x))" >
+      <!-- 2026-11-17 第 254 轮：ev-row 与内部 c-player 都是 role=button（嵌套），
+     但两者都缺 aria-label ⇒ 读屏只报「按钮」，不知点它会做什么。 -->
+<div v-else class="ev-row" :class="{ open: expanded === rowId(x) }"
+         :aria-label="(expanded === rowId(x) ? '收起' : '展开') + '这条活动详情'"
+         v-clickable="(e) => (toggleRow(x))" >
         <div v-if="!store.isMobile" class="c-time mono"><span class="ct-hm">{{ time(x.createdAt) }}</span><small>{{ date(x.createdAt) }}</small></div>
         <div v-else class="c-time mono"><span class="ct-hm">{{ time(x.createdAt) }}</span><small>{{ date(x.createdAt) }}</small></div>
         <div class="c-type"><Tag :value="TYPE_LABELS[typeOf(x)]" :severity="TYPE_SEVERITIES[typeOf(x)]" rounded><i class="pi ctype-ico" :class="TYPE_ICONS[typeOf(x)] || 'pi-circle'"></i></Tag></div>
-        <div class="c-player" v-clickable.stop="(e) => (playerOpen(x))" >
+        <div class="c-player" :aria-label="'打开 ' + playerNameOf(x) + ' 的资料'" v-clickable.stop="(e) => (playerOpen(x))" >
           <Avatar :image="playerAvatarOf(x)" shape="circle" size="small" :label="avatarLabel(playerAvatarOf(x), playerNameOf(x))" />
           <span class="pl-name" :style="{ color: trustColor(x.trustLevel) }" :title="playerNameOf(x)">{{ playerNameOf(x) }}</span>
           <i v-if="isFav(x)" class="pi pi-star-fill pl-star" title="收藏好友"></i>
