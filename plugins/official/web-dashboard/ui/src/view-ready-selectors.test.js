@@ -61,8 +61,14 @@ describe('视图就绪标志表', () => {
       // 取选择器里所有 .cls（忽略 :not 等）
       for (const m of sel.matchAll(/\.([\w-]+)/g)) {
         const cls = m[1];
-        // 在源码里找该 class 的出现（.cls 或 class="...cls..." 或 :class 里的 'cls'）
-        const re = new RegExp('(\\.' + cls + '\\b|class="[^"]*\\b' + cls + '\\b|\'' + cls + '\')');
+        // 2026-11-17 第 239 轮：原判据含 `\\.cls\\b` —— 它会匹配 CSS 里的 `.lv-list {` 定义，
+        // 于是「模板里的 class 被删掉、CSS 定义还留着」时仍判为存在（变异实测：
+        // 把 LogsView 的 class="lv-list" 改成 lv-listX，护栏仍绿）。
+        // 就绪标志必须**真的作为 class 用在元素上**，所以只看：
+        //   class="...cls..."  |  class='...cls...'  |  :class 里的 'cls' / "cls"
+        const re = new RegExp(
+          '(class="[^"]*\\b' + cls + '\\b|class=\x27[^\x27]*\\b' + cls + '\\b|\x27' + cls + '\x27|"' + cls + '")',
+        );
         if (!re.test(srcAll)) missing.push(view + ' → .' + cls);
       }
     }
