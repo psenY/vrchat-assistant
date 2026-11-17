@@ -308,7 +308,13 @@ async function refresh() {
           <span>加载失败：{{ store.loadError }}</span>
           <Button label="重试" size="small" text icon="pi pi-refresh" :loading="store.feedLoading" @click="load()" />
         </div>
-        <Transition name="view-fade" mode="out-in">
+        <!-- 2026-11-17 第 75 轮：去掉 Transition 包裹（修死锁）。
+             实测：连续切换 3 次后 .main-viewport 变成 0 节点，永久不恢复；
+             transitionstart 4 次但 transitionend 只到 2 轮，第 3 次 leave 的事件永不触发
+             => out-in 状态机停在 leaving，新组件挂不上。
+             卡住后即使禁用 CSS 过渡也不恢复（死锁不可自愈）。
+             改用 CSS animation（不依赖 Vue 过渡状态机）。 -->
+        <div class="view-anim" :key="store.view">
           <FeedView v-if="store.view === 'feed'" key="feed" />
           <FriendsView v-else-if="store.view === 'friends'" key="friends" />
           <FavoritesView v-else-if="store.view === 'favorites'" key="favorites" />
@@ -333,7 +339,7 @@ async function refresh() {
           <SettingsView v-else-if="store.view === 'settings'" key="settings" />
           <OpenView v-else-if="store.view === 'open'" key="open" />
           <PlaceholderView v-else :view="store.view" key="placeholder" />
-        </Transition>
+        </div>
         </template>
       </main>
 
