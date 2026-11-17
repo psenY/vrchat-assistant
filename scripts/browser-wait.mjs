@@ -44,3 +44,45 @@ export function waitForGone(selector, timeoutMs = 10000) {
 export function waitForPresent(selector, timeoutMs = 15000) {
   return waitFor(() => !!document.querySelector(selector), timeoutMs);
 }
+
+// 各视图的「就绪标志」选择器（第 195/196 轮实测校准）。
+//
+// 为什么需要这张表：用通用的 `innerText.length > 20` 当就绪条件会立刻满足
+// （页面刚渲染完标题就超过 20 字符）⇒ 量到未就绪的数据：
+//   charts    测出 37 字符   实际 634
+//   logs      测出 75 字符   实际 8136
+//   recommend 测出 96 字符   实际 4578
+//
+// 每个视图必须用**自己的**标志。这张表是唯一来源，改视图时同步更新。
+export const VIEW_READY = {
+  feed: '.ev-row',
+  friends: '.friend-card',
+  tracked: '.tk-item, .empty',
+  players: '.pl-row, .empty',
+  notifications: '.nt, .empty',
+  search: '.sv-input',
+  favorites: '[class*="fav-"]',
+  worlds: '[class*="ws-"]',
+  avatars: '.av-card, .empty',
+  prints: '.pr-card, .pr-grid, .empty',   // 第 196 轮：.pr-card（相册/画廊卡片）与 .pr-grid（网格容器）都存在，两个都留
+  booth: '.bh-hint, .bh-grid',
+  groups: '.mg-row, .empty',
+  announcements: '.ga-item, .empty',
+  recommend: '.rc-list, .rc-card, .empty',   // 第 196 轮浏览器实测校正（原 .rec-card 不存在）
+  xworlds: '.xw-card, .empty',
+  events: '.ev-list, .ev-card, .empty',      // 同上（原 .ce-item 不存在）
+  logs: '.lv-list, .empty',
+  charts: '.chart-sec',
+  report: '.wr-body, .empty',                // 同上（原 .wr-card 不存在）
+  moderation: '.md-count, .empty',           // 同上（原 .md-tab 不存在）
+  tools: '.tw-grid, .empty',                   // 同上（原 .tl-sec 不存在）
+  settings: '.set-card',
+  open: '.op-input',   // 第 196 轮校正：.op-form 不存在（实际是 .op > .op-box > .op-input）
+};
+
+// 等某个视图就绪（用上表的标志，而不是文本长度）
+export function waitForView(view, timeoutMs = 15000) {
+  const sig = VIEW_READY[view];
+  if (!sig) throw new Error('未登记的视图: ' + view + '（请先在 VIEW_READY 里加就绪标志）');
+  return waitFor(() => document.querySelectorAll(sig).length > 0, timeoutMs);
+}

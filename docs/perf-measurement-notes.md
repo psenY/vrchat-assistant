@@ -193,3 +193,58 @@ el.getAttribute('title')   // 两端都返回字符串
 ```
 
 **没有遗漏。**
+
+## 十一、就绪判据：必须用视图自己的标志（第 195 轮）
+
+### 现象
+
+我用 `innerText.trim().length > 20` 当「视图就绪」的判据，测出一批异常小的数字：
+
+```
+charts     37 字符    ← 实际 634
+logs       75 字符    ← 实际 8136
+recommend  96 字符    ← 实际 4578
+```
+
+原因：页面刚渲染完标题就超过 20 字符了 ⇒ `waitFor` 立刻返回。
+
+### 正确做法：每个视图用专属选择器
+
+| 视图 | 就绪标志 |
+|---|---|
+| feed | `.ev-row` |
+| friends | `.friend-card` |
+| worlds | `[class*="ws-"]` |
+| charts | `.chart-sec` |
+| logs | `.lv-list, .empty` |
+| groups | `.mg-row` |
+| tracked | `.tk-item, .empty` |
+| recommendations | `.rec-card, .empty, .pi-star` |
+
+（完整表见第九节）
+
+### 三种「等错」的形态（第 10 次记录）
+
+```
+1-6   等了固定时间，但数据没到       → 改为轮询
+7     缓存返回旧结构                 → 请求两次
+8     打印时截断了数据               → 不截断
+9     异步渲染未完成                 → 轮询到条件成立
+10    就绪判据太松（>20 字符）       → 用专属选择器
+```
+
+**「等得不够久」与「判据太松」效果一样（都量到未就绪数据），但排查方向相反。**
+
+### 判别方法
+
+如果一个数字**明显偏小但非零**，先怀疑判据太松：
+
+```js
+// 可疑：通用条件
+waitFor(() => el.innerText.length > 20)
+
+// 可靠：专属标志
+waitFor(() => document.querySelectorAll('.chart-sec').length > 0)
+```
+
+如果**完全为 0 / null**，先怀疑时间不够或对象不存在。
