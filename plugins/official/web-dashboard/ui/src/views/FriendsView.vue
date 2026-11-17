@@ -155,11 +155,15 @@ function offlineSince(f) {
 
       <!-- 离线 -->
       <div v-if="grouped.offline.length" class="fg">
-        <div class="fg-head">
+        <!-- 2026-11-17 第 49 轮：离线组此前**是唯一不可折叠的分组**（其余 4 个都有 toggleGroup + 箭头）。
+             生产实测 41 个离线好友，占好友页总高度的 3/4 —— 想找在线的人得先滚过一整屏离线名单。
+             补上与其余分组完全一致的折叠交互（key 用 'offline'，与其它组的 key 风格一致）。 -->
+        <div class="fg-head" title="折叠 / 展开" v-clickable="(e) => (toggleGroup('offline'))" >
           <span>离线</span>
           <span class="fg-count">{{ grouped.offline.length }}</span>
+          <i class="pi fg-arrow" :class="isCollapsed('offline') ? 'pi-chevron-down' : 'pi-chevron-up'"></i>
         </div>
-        <div class="fg-body">
+        <div v-if="!isCollapsed('offline')" class="fg-body">
           <div v-for="f in grouped.offline" :key="f.userId" class="friend-card" v-clickable="(e) => (openUser(f.userId))" >
             <Avatar :image="avatarOf(f)" shape="circle" :label="avatarLabel(avatarOf(f), f.displayName)" />
             <div class="fc-text">

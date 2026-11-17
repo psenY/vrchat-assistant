@@ -259,9 +259,15 @@ async function submitStatus() {
     </div>
 
     <div class="rb-sec">
-      <div class="rb-sec-head"><span>离线好友</span><span class="rb-cnt">{{ offline.length }}</span></div>
+      <!-- 2026-11-17 第 49 轮：离线区此前是右栏唯一不可折叠的区块（其余分组都有 toggleGroup + 箭头）。
+           生产实测 41 个离线好友，占右栏总高度的绝大部分 —— 想快点看到在线的人被一整屏离线名单挡住。
+           key 用 'offline'，与好友页同一语义（两处状态各自独立，不共享，避免互相干扰）。 -->
+      <div class="rb-sec-head rb-sec-toggle" title="折叠 / 展开" v-clickable="(e) => (toggleGroup('offline'))" >
+        <span>离线好友</span><span class="rb-cnt">{{ offline.length }}</span>
+        <i class="pi" :class="isCollapsed('offline') ? 'pi-chevron-down' : 'pi-chevron-up'"></i>
+      </div>
       <div v-if="!offline.length" class="rb-empty">暂无离线好友</div>
-      <div v-else class="rb-groups">
+      <div v-else-if="!isCollapsed('offline')" class="rb-groups">
         <div v-for="f in offline" :key="f.userId" class="rb-friend" @click="openUser(f.userId)">
           <Avatar :image="avatarOf(f)" shape="circle" size="small" :label="avatarLabel(avatarOf(f), f.displayName)" />
           <div class="rf-text">

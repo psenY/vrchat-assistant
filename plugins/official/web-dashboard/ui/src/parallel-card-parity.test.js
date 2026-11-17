@@ -115,4 +115,40 @@ describe('同型卡片功能对齐', () => {
     }
     expect(bad, '这些 class 重复定义:\n' + bad.join('\n')).toEqual([]);
   });
+
+  it('离线分组在两个视图里都必须可折叠（否则在线好友被一整屏离线名单挡住）', () => {
+    // 生产实测：41 个离线好友，占好友页/右栏总高度的绝大部分。
+    // 缺陷：离线组是两处唯一不可折叠的分组（其余 4 个都有 toggleGroup + 箭头）。
+    const fv = readFileSync(path.join(SRC, 'views/FriendsView.vue'), 'utf8');
+    const rb = readFileSync(path.join(SRC, 'components/RightBar.vue'), 'utf8');
+
+    // ⚠️ 不能用 [^>]* 跨属性（2026-11-17 又踩一次）：
+    // v-clickable="(e) => ..." 里的箭头 `=>` 含 `>`，[^>]* 会在那里截断，断言永远不匹配。
+    // 改为在「开标签整段」里查找（用非贪婪 .*? 且限定在同一个 <div ...> 内）。
+    // 找「开标签的结束位置」不能用 indexOf('>')：箭头函数里的 => 也含 >。
+    // 用「引号配对」扫描：进入引号后忽略 >，出引号后才认 >。
+    const openTagOf = (src, marker) => {
+      const i = src.indexOf(marker);
+      if (i < 0) return '';
+      let q = null;
+      for (let j = i; j < src.length; j++) {
+        const ch = src[j];
+        if (q) { if (ch === q) q = null; continue; }
+        if (ch === '"' || ch === "'") { q = ch; continue; }
+        if (ch === '>') return src.slice(i, j + 1);
+      }
+      return '';
+    };
+
+    // 好友页：离线组的 fg-head 必须带 toggleGroup('offline')，body 必须有 !isCollapsed 守卫
+    const fvOffHead = openTagOf(fv.slice(fv.indexOf('<!-- 离线 -->')), '<div class="fg-head"');
+    expect(fvOffHead, '好友页离线组头缺折叠').toContain("toggleGroup('offline')");
+    expect(fv, '好友页离线组缺箭头').toMatch(/isCollapsed\('offline'\) \? 'pi-chevron-down' : 'pi-chevron-up'/);
+    expect(fv, '好友页离线组 body 缺折叠守卫').toContain("v-if=\"!isCollapsed('offline')\" class=\"fg-body\"");
+
+    // 右栏：同一语义
+    const rbOffHead = openTagOf(rb.slice(rb.indexOf('离线好友')), '<div class="rb-sec-head');
+    expect(rbOffHead, '右栏离线区头缺折叠').toContain("toggleGroup('offline')");
+    expect(rb, '右栏离线区 body 缺折叠守卫').toContain("v-else-if=\"!isCollapsed('offline')\"");
+  });
 });
