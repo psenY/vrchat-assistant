@@ -175,7 +175,7 @@ async function submitStatus() {
               <Avatar :image="avatarOf(f)" shape="circle" size="small" :label="avatarLabel(avatarOf(f), f.displayName)" />
               <div class="rf-text">
                 <b :style="{ color: trustColor(f.trustLevel) }">{{ nameFor(f) }}</b><i v-if="store.watchlistIds.has(f.userId)" class="pi pi-eye rb-watch" title="关注名单"></i>
-                <small><span class="rf-dot" :style="friendDotStyle(f)"></span>{{ statusText(f) }}<i v-if="platformIcon(f.platform)" class="pi rf-plat" :class="platformIcon(f.platform)" :title="platformLabel(f.platform)"></i></small>
+                <small><span class="rf-dot" :style="friendDotStyle(f)"></span><span class="rf-st">{{ statusText(f) }}</span><i v-if="platformIcon(f.platform)" class="pi rf-plat" :class="platformIcon(f.platform)" :title="platformLabel(f.platform)"></i></small>
               </div>
             </div>
           </template>
@@ -193,7 +193,7 @@ async function submitStatus() {
               <Avatar :image="avatarOf(f)" shape="circle" size="small" :label="avatarLabel(avatarOf(f), f.displayName)" />
               <div class="rf-text">
                 <b :style="{ color: trustColor(f.trustLevel) }">{{ nameFor(f) }}</b><i v-if="store.watchlistIds.has(f.userId)" class="pi pi-eye rb-watch" title="关注名单"></i>
-                <small><span class="rf-dot" :style="friendDotStyle(f)"></span>{{ statusText(f) }}<i v-if="platformIcon(f.platform)" class="pi rf-plat" :class="platformIcon(f.platform)" :title="platformLabel(f.platform)"></i></small>
+                <small><span class="rf-dot" :style="friendDotStyle(f)"></span><span class="rf-st">{{ statusText(f) }}</span><i v-if="platformIcon(f.platform)" class="pi rf-plat" :class="platformIcon(f.platform)" :title="platformLabel(f.platform)"></i></small>
               </div>
             </div>
           </template>
@@ -216,7 +216,7 @@ async function submitStatus() {
               <div class="rf-text">
                 <b :style="{ color: trustColor(f.trustLevel) }">{{ nameFor(f) }}</b><i v-if="store.watchlistIds.has(f.userId)" class="pi pi-eye rb-watch" title="关注名单"></i>
                 <small v-if="g.mixedRooms && roomLabelOf(f)" @click.stop="openInstance(f.location)" :title="'查看房间信息'"><i class="pi pi-map-marker"></i> {{ roomLabelOf(f) }}</small>
-                <small><span class="rf-dot" :style="friendDotStyle(f)"></span>{{ statusText(f) }}<i v-if="platformIcon(f.platform)" class="pi rf-plat" :class="platformIcon(f.platform)" :title="platformLabel(f.platform)"></i></small>
+                <small><span class="rf-dot" :style="friendDotStyle(f)"></span><span class="rf-st">{{ statusText(f) }}</span><i v-if="platformIcon(f.platform)" class="pi rf-plat" :class="platformIcon(f.platform)" :title="platformLabel(f.platform)"></i></small>
               </div>
             </div>
           </template>
@@ -232,7 +232,7 @@ async function submitStatus() {
           <Avatar :image="avatarOf(f)" shape="circle" size="small" :label="avatarLabel(avatarOf(f), f.displayName)" />
           <div class="rf-text">
             <b :style="{ color: trustColor(f.trustLevel) }">{{ nameFor(f) }}</b><i v-if="store.watchlistIds.has(f.userId)" class="pi pi-eye rb-watch" title="关注名单"></i>
-            <small><span class="rf-dot" :style="friendDotStyle(f)"></span>{{ statusText(f) }}<i v-if="platformIcon(f.platform)" class="pi rf-plat" :class="platformIcon(f.platform)" :title="platformLabel(f.platform)"></i></small>
+            <small><span class="rf-dot" :style="friendDotStyle(f)"></span><span class="rf-st">{{ statusText(f) }}</span><i v-if="platformIcon(f.platform)" class="pi rf-plat" :class="platformIcon(f.platform)" :title="platformLabel(f.platform)"></i></small>
           </div>
         </div>
       </div>
@@ -275,7 +275,7 @@ async function submitStatus() {
             <!-- 2026-11-17：离线好友补最后所在世界（生产实测 41 个离线好友里 14 个仍有 worldName）。
                  好友页的离线卡片早就有这一行，右栏没有 —— 同型卡片的分叉，用户换个地方看就丢了信息。 -->
             <small v-if="f.worldName" class="rb-loc" :title="'最后所在世界：' + f.worldName">{{ f.worldName }}</small>
-            <small><span class="rf-dot" :style="friendDotStyle(f)"></span>{{ statusText(f) }}<i v-if="platformIcon(f.platform)" class="pi rf-plat" :class="platformIcon(f.platform)" :title="platformLabel(f.platform)"></i></small>
+            <small><span class="rf-dot" :style="friendDotStyle(f)"></span><span class="rf-st">{{ statusText(f) }}</span><i v-if="platformIcon(f.platform)" class="pi rf-plat" :class="platformIcon(f.platform)" :title="platformLabel(f.platform)"></i></small>
           </div>
         </div>
       </div>
@@ -441,7 +441,12 @@ async function submitStatus() {
 .rf-text { min-width: 0; flex: 1; }
 .rf-text b { display: block; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rb-loc { display: block; font-size: 10px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.85; }
-.rf-text small { display: flex; align-items: center; gap: 4px; color: var(--text-dim); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rf-text small { display: flex; align-items: center; gap: 4px; color: var(--text-dim); font-size: 10px; white-space: nowrap; overflow: hidden; }
+/* 2026-11-17 第 81 轮：状态文本必须单独成 flex item 才能截断。
+   此前文本是匿名的 flex item，`text-overflow: ellipsis` 对 flex item **无效** ——
+   长状态不会截断，而是把后面的平台图标挤出容器被 overflow:hidden 裁掉 ⇒ 图标消失。
+   实测：状态「在哪？在做什么？身边都有谁？报备！」时 .rf-plat right=1288，父 small right=1251。 */
+.rf-st { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rf-plat {
   flex: none;
   font-size: 10px;
