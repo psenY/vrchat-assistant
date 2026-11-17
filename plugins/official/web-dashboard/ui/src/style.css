@@ -66,7 +66,7 @@ html:not(.app-dark) {
   --scroll-thumb: #c9c9d0;
   --scroll-thumb-hover: #b0b0b9;
   --accent: #7c3aed;
-  --accent-2: #0891b2;
+  --accent-2: #0e7490;   /* 2026-11-17 第 212 轮：原 #0891b2 白底仅 3.68:1（.world-link 用它当文字色，实测 3.07-3.44）⇒ 调深到 5.36:1。深色主题用 #22d3ee，不受影响 */
   --ok: #157e3c;      /* 2026-11-17：k=0.988 ⇒ 4.49→4.60（原值差 0.01 未达标，肉眼无差） */
   --warn: #ea580c;
   --info: #2563eb;
