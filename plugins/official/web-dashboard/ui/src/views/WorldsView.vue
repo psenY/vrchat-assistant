@@ -188,8 +188,9 @@ onMounted(load);
 .ws-img-empty { display: flex; align-items: center; justify-content: center; color: var(--text-dim); }
 /* 2026-11-17 第 210 轮：85% 透明度的 accent 底色 + 白字 = 4.44:1，**差 0.06 到 AA 门槛**（需 4.5:1）。
    10px 小字不属于「大字」（WCAG 大字 = 18pt/24px 或 14pt/19px 粗体）⇒ 必须 4.5:1。
-   改为 100% 不透明（直接用 var(--accent)）⇒ 实测 5.70:1 ✓ */
-.ws-latest { position: absolute; top: 5px; left: 5px; font-size: 10px; background: var(--accent); color: var(--on-accent); border-radius: 8px; padding: 0 7px; line-height: 16px; }
+   改为 100% 不透明，第 215 轮进一步改用 --accent-solid
+   （--accent 在深色主题下作背景时白字只有 4.07，--accent-solid 是专为此拆的令牌）⇒ 5.70:1 ✓ */
+.ws-latest { position: absolute; top: 5px; left: 5px; font-size: 10px; background: var(--accent-solid); color: var(--on-accent); border-radius: 8px; padding: 0 7px; line-height: 16px; }
 .ws-info { padding: 7px 9px 9px; }
 .ws-name { font-size: 12.5px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 /* 2026-11-17：与 fws-name 同样补可点 + hover（同一页两个世界名，此前都不能点） */

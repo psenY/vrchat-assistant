@@ -40,6 +40,11 @@
   /* 实色块（accent / danger / ok 等）之上的文字色。深色令牌里这些底色都偏亮，白字最稳；
      浅色令牌里 accent 变深（#7c3aed）、danger 变深（#dc2626），白字同样成立 ⇒ 两套都是白。 */
   --on-accent: #ffffff;
+  /* 2026-11-17 第 215 轮：拆出 --accent-solid 专用于**实心背景**。
+     深色 --accent #8e5efc 作文字色在深底上 4.94:1 ✓，但作按钮/标签背景时白字只有 4.07:1 ✗。
+     没有任何单一色值能同时满足两者（作文字要亮、作背景要暗）⇒ 必须拆。
+     --accent-solid = #7c3aed：白字 5.70:1 ✓（与浅色主题的 accent 同值，跨主题一致）。 */
+  --accent-solid: #7c3aed;
   /* 需要更强对比的投影（全屏查看器里的图片阴影、浮动按钮） */
   --shadow-strong: rgba(0, 0, 0, 0.6);
   /* 轻投影/描边（卡片上浮、角标底） */
@@ -66,6 +71,8 @@ html:not(.app-dark) {
   --scroll-thumb: #c9c9d0;
   --scroll-thumb-hover: #b0b0b9;
   --accent: #7c3aed;
+  /* 浅色主题下 --accent 自身白字 5.70:1 ✓，--accent-solid 取同值即可 */
+  --accent-solid: #7c3aed;
   --accent-2: #0c6a83;   /* 2026-11-17 第 212/213 轮：原 #0891b2 白底 3.68:1 不达 AA。先调 #0e7490（白底 5.36）但 .world-link 的 surface-3 底上只有 4.38 ⇒ 再调到 #0c6a83（白底 6.17 / surface-3 上 5.05）。深色主题用 #22d3ee，不受影响 */
   --ok: #157e3c;      /* 2026-11-17：k=0.988 ⇒ 4.49→4.60（原值差 0.01 未达标，肉眼无差） */
   --warn: #ea580c;
@@ -216,7 +223,7 @@ a[href]:active {
   z-index: 4000;
   padding: 8px 14px;
   border-radius: 8px;
-  background: var(--accent);
+  background: var(--accent-solid);
   color: var(--on-accent);
   font-size: 13px;
   font-weight: 600;
@@ -445,7 +452,7 @@ button:focus-visible, a[href]:focus-visible, [role="button"]:focus-visible {
 }
 .chip:hover { border-color: var(--accent); color: var(--text); }
 .chip:active { transform: scale(0.96); opacity: 0.85; }
-.chip.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.chip.active { background: var(--accent-solid); border-color: var(--accent-solid); color: var(--on-accent); }
 .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .chip-n { opacity: 0.75; font-size: 10px; margin-left: 3px; }
 .star-btn.active { background: transparent; border-color: var(--accent); color: var(--accent); }
