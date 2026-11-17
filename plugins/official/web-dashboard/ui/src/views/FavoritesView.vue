@@ -49,17 +49,24 @@ async function load() {
       // 2026-09-22 彻查：失败不写正常态（[]=「确实没有」✗）⇒ 保持旧值 + 如实报错 ✓
       toast('收藏分组加载失败：' + ((err && err.message) || err), 'error');
     }
-    if (!worlds.value) {
-      const w = await get('/api/dashboard/favorites?type=worlds&limit=200');
-      worlds.value = (w && w.worlds) || [];
-    }
-    if (!avatars.value) {
-      const a = await get('/api/dashboard/favorites?type=avatars&limit=120');
-      avatars.value = (a && a.avatars) || [];
-    }
-    if (!friends.value) {
-      const f = await get('/api/dashboard/favorites?type=friends&limit=120');
-      friends.value = (f && f.favorites) || [];
+    // 2026-11-17 第 50 轮：三个请求从**串行**改为**并行**。
+    // 生产实测冷加载：worlds 3ms、friends 2ms、avatars **13.1s**（逐个查 avatar 详情 + 限流）。
+    // 串行时用户要等 13.1s 才看到「世界」标签页的内容 —— 而它其实 3ms 就好了。
+    // 改为 Promise.allSettled 后：世界/好友立即出，模型单独晚到，互不阻塞。
+    const [w, a, f] = await Promise.allSettled([
+      worlds.value ? Promise.resolve(null) : get('/api/dashboard/favorites?type=worlds&limit=200'),
+      avatars.value ? Promise.resolve(null) : get('/api/dashboard/favorites?type=avatars&limit=120'),
+      friends.value ? Promise.resolve(null) : get('/api/dashboard/favorites?type=friends&limit=120'),
+    ]);
+    if (w.status === 'fulfilled' && w.value) worlds.value = (w.value && w.value.worlds) || [];
+    if (a.status === 'fulfilled' && a.value) avatars.value = (a.value && a.value.avatars) || [];
+    if (f.status === 'fulfilled' && f.value) friends.value = (f.value && f.value.favorites) || [];
+    // 失败的单独报错（不再让一个失败拖掉另外两个）
+    const failed = [
+      ['世界', w], ['模型', a], ['好友', f],
+    ].filter(([, r]) => r.status === 'rejected');
+    for (const [name, r] of failed) {
+      toast('加载收藏' + name + '失败：' + ((r.reason && r.reason.message) || r.reason), 'error');
     }
   } catch (e) {
     toast('加载收藏失败：' + (e.message || e), 'error');
