@@ -247,6 +247,12 @@ function offlineSince(f) {
   display: flex;
   align-items: center;
   gap: 10px;
+  /* 2026-11-17 第 59 轮：grid 项必须 min-width:0。
+     grid 的 `1fr` 默认是 minmax(auto, 1fr)，auto 最小值取内容的 min-content ——
+     卡片里的 <b>/<small> 都有 white-space:nowrap，它们的 min-content 把 track 撑到 364px，
+     超过 360px 视口下的容器 326px ⇒ 卡片右侧被裁 38px（实测 6 张卡片全部 right=376）。
+     加 min-width:0 后 grid 回到 326px，溢出消失。 */
+  min-width: 0;
   padding: 8px 10px;
   background: var(--surface);
   border: 1px solid var(--border-soft);
