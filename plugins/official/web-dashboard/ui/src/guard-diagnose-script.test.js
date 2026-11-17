@@ -32,7 +32,7 @@ describe('guard-diagnose.py 三步排查', () => {
 
   it('步骤 1：报出扫描范围', () => {
     const out = run([GUARD]);
-    expect(out, '缺步骤 1').toContain('[1/3]');
+    expect(out, '缺步骤 1').toContain('[1/4]');
     expect(out, '未报出 FavoritesView').toContain('views/FavoritesView.vue');
   });
 
@@ -57,9 +57,33 @@ describe('guard-diagnose.py 三步排查', () => {
     expect(out, '未识别「锚点没被断言」').toContain('未出现在任何断言表达式里');
   });
 
-  it('反向断言：三步标题必须都在（防被改成空壳）', () => {
+  it('步骤 4：改法改变「存在性」时要识别出来（第 236 轮的隐蔽坑）', () => {
+    // empty-state-guidance 用 /class="empty"[^>]*>…<\/div>/ 精确匹配。
+    // 把 class 改名后该正则匹配数下降 ⇒ 变异测的是「元素是否存在」。
+    const out = run([
+      'plugins/official/web-dashboard/ui/src/empty-state-guidance.test.js',
+      '--target', 'views/LogsView.vue',
+      '--anchor', 'class="empty"',
+      '--replace', 'class="empty-box"',
+    ]);
+    expect(out, '未识别「改完匹配数下降」').toContain('匹配数下降');
+    expect(out, '未指出这是存在性变异').toContain('元素是否存在');
+  });
+
+  it('步骤 4：改内容时要说「测的是内容」而非「存在性」', () => {
+    // 第 237 轮：errs.worlds → false && worlds 会让 v-else-if 正则匹配数下降（3→2），
+    // 但那是因为结构被破坏，测的正是内容 —— 不能笼统报「存在性」。
+    const out = run([
+      GUARD, '--target', 'views/FavoritesView.vue',
+      '--anchor', 'errs.worlds', '--replace', 'false && worlds',
+    ]);
+    expect(out, '未区分内容变异').toContain('测的是内容');
+    expect(out, '误报为存在性变异').not.toContain('元素是否存在');
+  });
+
+  it('反向断言：四步标题必须都在（防被改成空壳）', () => {
     const out = run([GUARD, '--target', 'views/FavoritesView.vue', '--anchor', 'x']);
-    for (const step of ['[1/3]', '[2/3]', '[3/3]']) {
+    for (const step of ['[1/4]', '[2/4]', '[3/4]', '[4/4]']) {
       expect(out, '缺 ' + step).toContain(step);
     }
     expect(out.length, '输出异常短').toBeGreaterThan(150);
