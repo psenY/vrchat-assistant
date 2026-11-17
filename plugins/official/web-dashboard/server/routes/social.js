@@ -105,6 +105,14 @@ export function registerSocialRoutes(api, dashboardState) {
       const limit = parseLimit(url.searchParams.get('limit') || 30, 30, 100);
       const offset = Math.max(Number.parseInt(url.searchParams.get('offset') || '0', 10) || 0, 0);
       const types = url.searchParams.get('types') || undefined;
+      // 2026-11-17 第 201 轮：加短 TTL 缓存（30s）。此前每次走 VRChat API 实测 3.9s / 5.2s。
+      // ⚠️ 只缓存「默认参数」那次（limit=30, offset=0, 无 types）—— 带参数的是分页/筛选请求，
+      //    缓存它们会让不同页互相污染。且**不做** stale-while-revalidate（通知必须新鲜）。
+      const isDefaultQuery = limit === 30 && offset === 0 && !types;
+      if (isDefaultQuery) {
+        const hit = getCached(dashboardState, 'notifications');
+        if (hit) return sendJson(res, hit);
+      }
       const [current, history] = await Promise.allSettled([
         api.tools.call('get_notifications', { limit, offset, types }),
         api.consume('dashboard.notificationEvents', { limit: Math.min(limit, 50) }),
@@ -133,11 +141,13 @@ export function registerSocialRoutes(api, dashboardState) {
         };
       };
       const notifications = await Promise.all((currentData.notifications || []).map(enrich));
-      sendJson(res, {
+      const payload = {
         ...currentData,
         notifications,
         history: history.status === 'fulfilled' ? history.value : [],
-      });
+      };
+      if (isDefaultQuery) setCached(dashboardState, 'notifications', payload);
+      sendJson(res, payload);
     },
   });
 

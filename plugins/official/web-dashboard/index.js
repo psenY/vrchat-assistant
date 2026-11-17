@@ -156,10 +156,16 @@ export default function register(api) {
     path: '/api/dashboard/player-list',
     handler: async (_req, res) => {
       try {
+        // 2026-11-17 第 201 轮：加 15s 缓存。此前每次串行跑 3 次 API
+        // （/auth/user → /instances/... → friends），实测 13.2s / 10.4s。
+        const hit = getCached(dashboardState, 'playerList');
+        if (hit) return sendJson(res, hit);
         const me = await api.vrchat.fetch('/auth/user').catch(() => null);
         const myLoc = (me && me.location) || '';
         if (!myLoc || myLoc === 'offline' || !myLoc.includes(':')) {
-          return sendJson(res, { inInstance: false, location: myLoc || 'offline' });
+          const payload = { inInstance: false, location: myLoc || 'offline' };
+          setCached(dashboardState, 'playerList', payload);
+          return sendJson(res, payload);
         }
         const [worldId, instFull] = myLoc.split(':');
         const instRes = await api.vrchat.fetch(`/instances/${encodeURIComponent(worldId)}:${encodeURIComponent(instFull)}`).catch(() => null);
@@ -175,7 +181,7 @@ export default function register(api) {
           imageUrl: (inst.world && (inst.world.imageUrl || inst.world.thumbnailImageUrl)) || '',
           authorName: (inst.world && inst.world.authorName) || '',
         };
-        sendJson(res, {
+        const payload = {
           inInstance: true,
           location: myLoc,
           world,
@@ -189,7 +195,9 @@ export default function register(api) {
           },
           players,
           friendsInInstance: players.length,
-        });
+        };
+        setCached(dashboardState, 'playerList', payload);
+        sendJson(res, payload);
       } catch (e) {
         sendJson(res, { inInstance: false, error: String(e.message || e) });
       }

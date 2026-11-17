@@ -11,6 +11,14 @@ export const CACHE_TTLS = Object.freeze({
   prints: 30 * 60_000,
   // 2026-11-17 第 200 轮：gallery 与 prints 同型（同样无缓存，实测两次 8.1s / 10.4s）。
   gallery: 30 * 60_000,
+  // 2026-11-17 第 201 轮：notifications 无缓存（实测 3.9s / 5.2s）。
+  // 通知是时效性数据 ⇒ TTL 只能 30 秒，且**不做** stale-while-revalidate
+  // （宁可多等一会儿，也不能让用户看到过期通知）。
+  notifications: 30_000,
+  // 2026-11-17 第 201 轮：player-list 无缓存（实测 13.2s / 10.4s）。
+  // 它串行跑 3 次 API（/auth/user → /instances/... → friends）⇒ 慢。
+  // 实例成员变化快（进进出出）⇒ TTL 只 15 秒。
+  playerList: 15_000,
 });
 
 export function createDashboardState() {
@@ -23,6 +31,8 @@ export function createDashboardState() {
     coPlay: { at: 0, data: null },
     prints: { at: 0, data: null },
     gallery: { at: 0, data: null },
+    notifications: { at: 0, data: null },
+    playerList: { at: 0, data: null },
     worldRefillRunning: false,
   };
 }

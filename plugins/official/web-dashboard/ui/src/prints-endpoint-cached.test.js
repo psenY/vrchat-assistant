@@ -35,9 +35,10 @@ const idx = readFileSync(path.join(PLUG, 'index.js'), 'utf8');
 
 describe('prints / gallery 接口缓存', () => {
   // 第 200 轮扩展：gallery 与 prints 完全同型（同样无缓存，实测 8.1s / 10.4s）
-  for (const key of ['prints', 'gallery']) {
+  for (const key of ['prints', 'gallery', 'notifications', 'playerList']) {
     it('state.js 必须有 ' + key + ' 的 TTL 与初始槽位', () => {
-      expect(state, '缺 ' + key + ' 的 TTL').toMatch(new RegExp(key + ':\\s*\\d+\\s*\\*\\s*60_000'));
+      // TTL 形式可能是 N * 60_000 或 N_000（秒级）
+      expect(state, '缺 ' + key + ' 的 TTL').toMatch(new RegExp(key + ':\\s*\\d+[\\d_]*'));
       expect(state, '缺 ' + key + ' 的初始槽位').toMatch(new RegExp(key + ':\\s*\\{\\s*at:\\s*0,\\s*data:\\s*null\\s*\\}'));
     });
   }
