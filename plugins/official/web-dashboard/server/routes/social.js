@@ -180,16 +180,21 @@ export function registerSocialRoutes(api, dashboardState) {
   // 远好于让首屏或轮询卡 3.87s。
   const NOTIF_COUNT_HARD_TTL = 600_000;
   let notifCountCache = { at: 0, data: null };
-  let notifRefreshing = false;
-  const refreshNotifCount = async () => {
-    if (notifRefreshing) return;
-    notifRefreshing = true;
-    try {
-      const r = await api.vrchat.fetch('/auth/user/notifications?n=50');
-      const list = (Array.isArray(r) ? r : []).filter((x) => !x.hidden && !x.seen);
-      notifCountCache = { at: Date.now(), data: { count: list.length } };
-    } catch { /* 后台失败静默，保留旧值 */ }
-    finally { notifRefreshing = false; }
+  let notifRefreshing = null;   // 2026-11-17 第 114 轮：存 Promise 而不是 boolean
+  // 为什么改：原来 `if (notifRefreshing) return;` 会让**硬过期路径**的 `await` 立即返回
+  // （另一个请求正在刷新时），随后 `sendJson(notifCountCache.data)` 发的是 >10 分钟的陈旧值 ——
+  // 而硬过期路径的语义是「必须等新的」。改为存 Promise，后来的调用等同一个 Promise。
+  const refreshNotifCount = () => {
+    if (notifRefreshing) return notifRefreshing;
+    notifRefreshing = (async () => {
+      try {
+        const r = await api.vrchat.fetch('/auth/user/notifications?n=50');
+        const list = (Array.isArray(r) ? r : []).filter((x) => !x.hidden && !x.seen);
+        notifCountCache = { at: Date.now(), data: { count: list.length } };
+      } catch { /* 后台失败静默，保留旧值 */ }
+      finally { notifRefreshing = null; }
+    })();
+    return notifRefreshing;
   };
   api.http.registerRoute({
     method: 'GET',
