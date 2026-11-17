@@ -534,10 +534,21 @@ export async function load(quiet = false) {
       get('/api/dashboard/nicknames-all'),
     ]).then(([fv, nk]) => {
       loadCoPlay();
-      store.favFriendIds = new Set(((fv && fv.value && fv.value.favorites) || []).map((x) => x.userId));
-      store.nicknameMap = {};
-      for (const n of ((nk && nk.value && nk.value.nicknames) || [])) {
-        store.nicknameMap[n.user_id || n.userId] = n.nickname || n.displayName || '';
+      // 2026-11-17 第 126 轮：必须判 status。
+      // 原写法 `fv && fv.value && ...` 在 status='rejected' 时 fv.value 是 undefined
+      // ⇒ `(undefined && ...) || []` = [] ⇒ favFriendIds 被清空 ⇒ 右栏星标全消失，
+      // 且 nicknameMap 也被清空 ⇒ 昵称回退原名。只有下一次刷新才恢复。
+      // 注意：不能改成 `if (fv && fv.value)` —— 那个条件在 rejected 时同样不成立，
+      // 看起来「修好了」但只是把「清空」换成「跳过」，语义正确性依赖于巧合。
+      // 显式判 status 才是自证的写法。
+      if (fv && fv.status === 'fulfilled' && fv.value) {
+        store.favFriendIds = new Set(((fv.value.favorites) || []).map((x) => x.userId));
+      }
+      if (nk && nk.status === 'fulfilled' && nk.value) {
+        store.nicknameMap = {};
+        for (const n of (nk.value.nicknames || [])) {
+          store.nicknameMap[n.user_id || n.userId] = n.nickname || n.displayName || '';
+        }
       }
       syncRightGroups();   // 不等 me
     });
