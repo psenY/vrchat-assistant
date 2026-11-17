@@ -87,13 +87,29 @@ describe('同型卡片功能对齐', () => {
     // 同一组人在两处看，一处能确认「我们确实在同一个房间」，另一处不能。
     const rb = readFileSync(path.join(SRC, 'components/RightBar.vue'), 'utf8');
     const fv = readFileSync(path.join(SRC, 'views/FriendsView.vue'), 'utf8');
-    expect(fv, '好友页应显示我所在房间').toContain('locLabelFull(store.me.location)');
+    // ⚠️ 不能只 toContain（2026-11-17 第 57 轮变异实测）：把好友页那处改成
+    // `locLabel(store.me.location)`（短标签，口径分叉）后，字符串仍以 locLabelFull 前缀出现？
+    // 不会 —— 但改成 locLabel 后 toContain('locLabelFull(...)') 确实失效了。
+    // 真正漏的是「前缀包含」：'locLabelFullX(...)' 也含 'locLabelFull'。
+    // 这里断言到完整的调用表达式 + 模板绑定位置。
+    // ⚠️ 还要数**数量**（2026-11-17 第 57 轮变异实测）：好友页有两处组头 chip
+    // （同实例 L94 / 同世界 L116），把其中一处改成 locLabel 后另一处仍匹配 ⇒ 测试绿。
+    // 两处都是「我所在房间」，口径必须一致。
+    const roomChips = [...fv.matchAll(/\{\{ locLabelFull\(store\.me\.location\) \}\}/g)].length;
+    expect(roomChips, '好友页两处组头 chip 都应使用 locLabelFull，实际 ' + roomChips).toBe(2);
     // ⚠️ 断言要钉到「chip 里真的渲染了变量」（2026-11-17 修正）：
     // 初版只查 myRoomLabel 与 wg-loc 共现，把插值改成空串测试照样绿（变异实测）。
     // 注意：class 与插值之间隔着 @click / :title 和一个 '>'，光用 [^>]* 跨不过标签闭合。
     expect(rb, '右栏缺「我所在房间」chip').toMatch(/class="wg-loc"[^>]*>\s*\{\{ myRoomLabel \}\}/);
     // 两处必须用同一个格式化函数，否则标签口径会分叉
-    expect(rb, '右栏应复用 locLabelFull').toContain('locLabelFull(loc)');
+    // 同上：断言到完整 return 表达式，防止「存在但未返回」。
+    expect(rb, '右栏应复用 locLabelFull（完整 return）')
+      .toMatch(/return loc && loc !== 'offline' \? locLabelFull\(loc\) : '';/);
+    // ⚠️ 还要断言 definition 存在（2026-11-17 第 57 轮变异实测）：把
+    // `const myRoomLabel = computed(...)` 改名成 myRoomLabelX 后，模板里的
+    // {{ myRoomLabel }} 仍在 ⇒ 上面的 match 照样命中，但运行时 ReferenceError。
+    expect(rb, 'myRoomLabel 的 computed 定义缺失（改名后模板会 ReferenceError）')
+      .toMatch(/const myRoomLabel = computed\(\(\) => \{/);
   });
 
   it('同一个 class 不得在单文件里重复定义（后写会覆盖前一条）', () => {

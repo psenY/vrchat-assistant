@@ -104,7 +104,11 @@ describe('通知群组跳转的字段名（2026-11-17）', () => {
     // 缺陷：历史区此前只写 `openUser(...)`，群组通知点不开 ——
     // 与「当前通知」区同型的分叉（第 43 轮修了前者、漏了后者）。
     const hist = view.slice(view.indexOf('历史通知'), view.indexOf('图片放大预览'));
-    expect(hist, '历史区找不到 openNotificationTarget').toContain('openNotificationTarget(x)');
+    // ⚠️ 不能只 toContain（2026-11-17 第 57 轮变异实测）：把 handle 改成 `(e) => void 0`
+    // 后，字符串 openNotificationTarget(x) 只剩函数定义处 ⇒ 断言照样绿，但点击已无反应。
+    // 必须断言「在 v-clickable 里被调用」这个使用点。
+    expect(hist, '历史区的 v-clickable 未真正调用 openNotificationTarget')
+      .toMatch(/v-clickable="\(e\) => openNotificationTarget\(x\)"/);
     expect(hist, '历史区仍在直接调 openUser').not.toMatch(/v-clickable="\(e\) => \(x\.senderUserId\?\.startsWith\('usr_'\) && openUser/);
     expect(hist, '历史区的可点状态漏了 groupId').toMatch(/'nt-link':[^}]*x\.groupId/);
   });
