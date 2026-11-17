@@ -34,8 +34,15 @@ export function registerFavoriteRoutes(api, dashboardState) {
         if (cached) return sendJson(res, cached);
         try {
           const favs = await api.vrchat.fetch('/favorites?type=friend');
+          // 2026-11-17 第 148 轮：字段取错了 ⇒ 前端星标永远匹配不上。
+          // VRChat /favorites?type=friend 的元素结构是 { id, favoriteId, type, tags, note }：
+          //   · id          = **收藏记录 ID**（fvrt_xxx，取消收藏时用）
+          //   · favoriteId  = **被收藏对象的 ID**（usr_xxx，这才是用户 ID）
+          // 原写法 `f.friendId || f.id` 两个都不对：friendId 不存在、id 是 fvrt_。
+          // 实测（第 148 轮）：favFriendIds = ['fvrt_9cee…']，而 friends 的 id = 'usr_…'，
+          // 交集 0 ⇒ 右栏「星标好友」永远空、好友卡片星标永不显示。
           const list = (Array.isArray(favs) ? favs : []).map(f => ({
-            userId: f.friendId || f.id || '',
+            userId: f.favoriteId || f.friendId || f.id || '',
             name: f.displayName || f.name || '',
             note: f.note || '',
             tags: Array.isArray(f.tags) ? f.tags : [],
