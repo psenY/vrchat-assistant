@@ -48,9 +48,20 @@ async function load() {
 async function save() {
   if (saving.value) return;
   const tpl = template.value.trim();
-  const hasPh = ['{total}', '{online}', '{webOnline}', '{gameOnline}'].some((k) => tpl.includes(k));
-  if (!hasPh && tpl.length > 0) {
-    toast('模板建议包含占位符：{total}/{webOnline}/{gameOnline}（会替换为对应计数）', 'warn');
+  // 2026-11-17 第 119 轮：后端 setConfig 对空模板/空分隔符会**静默兜底**成默认值
+  // （core/status-sync.js:181-182 `(typeof x === 'string' && x.trim()) ? x : DEFAULT_*`）。
+  // 实测：提交 template:'' 后端返回 template:'在线 {total} 人'，而界面只显示「已保存」
+  // ⇒ 用户以为「清空 = 不要状态文本」，实际变成了默认模板。这里必须说清楚。
+  if (!tpl) {
+    toast('模板为空，将使用默认模板「在线 {total} 人」（清空不代表关闭，要关请关掉上方开关）', 'warn');
+  } else {
+    const hasPh = ['{total}', '{online}', '{webOnline}', '{gameOnline}'].some((k) => tpl.includes(k));
+    if (!hasPh) {
+      toast('模板建议包含占位符：{total}/{webOnline}/{gameOnline}（会替换为对应计数）', 'warn');
+    }
+  }
+  if (!separator.value) {
+    toast('分隔符为空，将使用默认值「 · 」', 'warn');
   }
   saving.value = true;
   try {
