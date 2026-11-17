@@ -84,7 +84,11 @@ export const store = reactive({
   groupModal: null,
   instanceModal: null,
 
-  vrcStatus: null,
+  // 2026-11-17 第 158 轮：删除 vrcStatus 死字段。
+  // overview 从不返回 vrcStatus / status（实测 keys = auth/ws/friendState/db/plugins/safeMode/uptime）
+  // ⇒ 下面两处赋值永不生效；新 UI 模板也从未显示它（旧版曾显示 `VRC {{vrcStatus}}`）。
+  // 若将来要恢复「VRChat 服务状态」显示，需先确认 /api/dashboard/vrc-status 可达
+  // （本环境实测 fetch failed，status.vrchat.com 不可达）。
   notifyEnabled: false,    // 浏览器通知提醒（好友请求/邀请等，localStorage 记忆）
   safeMode: false,       // 安全模式（VRC_MONITOR_SAFE_MODE）——页脚 🔒 徽标
   uptime: 0,             // 服务运行时长（秒，overview.uptime）——页脚显示
@@ -516,8 +520,7 @@ export async function load(quiet = false) {
       store.safeMode = !!o.safeMode;
       store.uptime = o.uptime || 0;
       store.dbStatus = o.db ? (o.db.events || 0) : 0;
-      if (o.vrcStatus) store.vrcStatus = o.vrcStatus;
-      else if (o.status && o.status.indicator) store.vrcStatus = o.status.indicator;
+      // （vrcStatus 赋值已删 —— overview 不提供该字段，见上方字段声明处的说明）
     }
     store.loadError = feedOk ? '' : (okAny ? '动态流加载失败（其余数据正常）' : '本轮请求全部失败（网络或服务不可达）');   // 关键请求成功才清；文案不带前缀（模板已拼「加载失败：」）
     store.friends = (f && f.friends) || (Array.isArray(f) ? f : store.friends);
