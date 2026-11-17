@@ -174,23 +174,39 @@ export function registerSocialRoutes(api, dashboardState) {
   // 而它被三处调用（store 首屏、导航徽标轮询、useNotif），每次都实时打 VRChat API。
   // 导航徽标不需要秒级准确 —— 30s 缓存足以，且能显著降低首屏排队压力。
   const NOTIF_COUNT_TTL = 30_000;
+  // 软过期：超过 TTL 但有旧值时**先回旧值**，后台刷新（stale-while-revalidate）。
+  // 硬过期：超过 10 分钟才认为旧值不可用（必须先拿新的）。
+  // 依据：冷请求实测 3.87s（VRChat 限流队列）；导航徽标显示一个刚过期几秒的数字
+  // 远好于让首屏或轮询卡 3.87s。
+  const NOTIF_COUNT_HARD_TTL = 600_000;
   let notifCountCache = { at: 0, data: null };
+  let notifRefreshing = false;
+  const refreshNotifCount = async () => {
+    if (notifRefreshing) return;
+    notifRefreshing = true;
+    try {
+      const r = await api.vrchat.fetch('/auth/user/notifications?n=50');
+      const list = (Array.isArray(r) ? r : []).filter((x) => !x.hidden && !x.seen);
+      notifCountCache = { at: Date.now(), data: { count: list.length } };
+    } catch { /* 后台失败静默，保留旧值 */ }
+    finally { notifRefreshing = false; }
+  };
   api.http.registerRoute({
     method: 'GET',
     path: '/api/dashboard/notifications/count',
     handler: async (_req, res) => {
       const hit = notifCountCache.data;
-      if (hit && Date.now() - notifCountCache.at < NOTIF_COUNT_TTL) return sendJson(res, hit);
-      try {
-        const r = await api.vrchat.fetch('/auth/user/notifications?n=50');
-        const list = (Array.isArray(r) ? r : []).filter((x) => !x.hidden && !x.seen);
-        const payload = { count: list.length };
-        notifCountCache = { at: Date.now(), data: payload };
-        sendJson(res, payload);
-      } catch (e) {
-        // 失败不写缓存（下次仍会重试）；但有旧值时先给旧值，避免徽标闪 0
-        sendJson(res, hit || { count: 0, error: String(e.message || e) });
+      const age = Date.now() - notifCountCache.at;
+      // 新鲜：直接回
+      if (hit && age < NOTIF_COUNT_TTL) return sendJson(res, hit);
+      // 有旧值且未硬过期：立即回旧值，后台刷新（不阻塞调用方）
+      if (hit && age < NOTIF_COUNT_HARD_TTL) {
+        refreshNotifCount();   // 不 await
+        return sendJson(res, hit);
       }
+      // 无旧值或硬过期：必须等（首个请求 / 极端陈旧）
+      await refreshNotifCount();
+      sendJson(res, notifCountCache.data || { count: 0 });
     },
   });
 

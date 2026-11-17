@@ -46,15 +46,25 @@ describe('未读数缓存', () => {
     expect(idx, '找不到该 route').toBeGreaterThan(-1);
     const block = social.slice(idx, idx + 1400);
     // 缓存命中要在 fetch 之前
-    const hitIdx = block.indexOf('if (hit && Date.now()');
-    const fetchIdx = block.indexOf('api.vrchat.fetch');
-    expect(hitIdx, '缺缓存命中判断').toBeGreaterThan(-1);
-    expect(hitIdx, '缓存判断必须在 fetch 之后（等于没缓存）').toBeLessThan(fetchIdx);
+    // 2026-11-17 第 109 轮：改为 stale-while-revalidate 后，缓存判断变成两条：
+    //   若 age < NOTIF_COUNT_TTL            → 直接回（新鲜）
+    //   若 age < NOTIF_COUNT_HARD_TTL       → 立即回旧值 + 后台刷新
+    const freshIdx = block.indexOf('age < NOTIF_COUNT_TTL');
+    const staleIdx = block.indexOf('age < NOTIF_COUNT_HARD_TTL');
+    expect(freshIdx, '缺新鲜缓存判断').toBeGreaterThan(-1);
+    expect(staleIdx, '缺软过期（stale）判断').toBeGreaterThan(-1);
+    // 两条判断都必须在 await refreshNotifCount 之前（否则等于没缓存）
+    const awaitIdx = block.indexOf('await refreshNotifCount');
+    expect(awaitIdx, '缺 await refreshNotifCount').toBeGreaterThan(-1);
+    expect(freshIdx, '新鲜判断必须在 await 之后（等于没缓存）').toBeLessThan(awaitIdx);
+    expect(staleIdx, '软过期判断必须在 await 之后（等于没缓存）').toBeLessThan(awaitIdx);
   });
 
   it('失败时若有旧值必须返回旧值（避免徽标闪 0）', () => {
     const idx = social.indexOf("path: '/api/dashboard/notifications/count'");
     const block = social.slice(idx, idx + 1400);
-    expect(block, '失败分支未回退旧值').toMatch(/hit \|\| \{ count: 0/);
+    // SWR 下「失败」在 refreshNotifCount 内部静默处理（保留旧值），
+    // 外部只需保证「无旧值时不返回空壳」—— 由 `|| { count: 0 }` 兜底。
+    expect(block, '无旧值兜底缺失').toMatch(/\|\| \{ count: 0 \}/);
   });
 });

@@ -3,7 +3,15 @@ import { getCached, setCached } from '../state.js';
 
 // /auth/user 结果缓存：uid 与当前模型短时间内不变，避免每次冷缓存都串行多 1 个限流请求
 let meCache = { at: 0, data: null };
-const ME_TTL = 30_000;
+// 2026-11-17 第 109 轮：30s → 5min。
+// 依据：
+//  ① 实测 /me 冷缓存 **5.85s**（loadMe 打 VRChat /auth/user，限流队列）
+//  ② 它被首屏 store.js 调用，30s TTL 意味着每分钟必有一次 5.85s 的慢请求
+//  ③ 数据本身（userId / displayName）变化极慢；status 变化由 index.js 的
+//     `dashboard.latestSelfStatus`（本地 events 表）覆盖，**不依赖这个缓存**
+//  ④ index.js:1110 的注释本来就写着「复用 avatars.js 的 5min /auth/user 缓存」——
+//     实现与注释不符，这里按注释的语义对齐。
+const ME_TTL = 300_000;
 export async function loadMe(api, fresh = false) {
   if (!fresh && meCache.data && Date.now() - meCache.at < ME_TTL) return meCache.data;
   const me = await api.vrchat.fetch('/auth/user');

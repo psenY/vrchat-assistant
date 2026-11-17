@@ -503,20 +503,27 @@ export async function load(quiet = false) {
       eventsRange: store.eventsRange,
     });
 
+    // 2026-11-17 第 109 轮：拆成两组。
+    // 实测 `/api/dashboard/me` 冷缓存 11.1s（loadMe → VRChat /auth/user 限流队列），
+    // 而 `syncRightGroups()` 在同一个 .then 里 ⇒ 右栏要等 11 秒才渲染。
+    // favorites / nicknames 都快（1-2ms），与 me 无依赖，不该被它拖住。
     Promise.allSettled([
       get('/api/dashboard/favorites?type=friends'),
       get('/api/dashboard/nicknames-all'),
-      get('/api/dashboard/me'),
-    ]).then(([fv, nk, me]) => {
+    ]).then(([fv, nk]) => {
       loadCoPlay();
       store.favFriendIds = new Set(((fv && fv.value && fv.value.favorites) || []).map((x) => x.userId));
       store.nicknameMap = {};
       for (const n of ((nk && nk.value && nk.value.nicknames) || [])) {
         store.nicknameMap[n.user_id || n.userId] = n.nickname || n.displayName || '';
       }
-      store.me = (me && me.value && !me.value.error) ? me.value : null;
-      syncRightGroups();
+      syncRightGroups();   // 不等 me
     });
+    // me 单独走：拿到后只需要重算一次右栏（不阻塞上面的渲染）
+    get('/api/dashboard/me').then((me) => {
+      store.me = (me && !me.error) ? me : null;
+      syncRightGroups();
+    }).catch(() => { /* me 失败不影响其余数据；右栏用旧值 */ });
   } catch (err) {
     console.warn('Dashboard load error:', err);
   } finally {
