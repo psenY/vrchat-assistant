@@ -28,7 +28,7 @@ describe('已知走不通的路', () => {
     // ⚠️ 第二版只查序号（## 3.）—— 变异实测：把标题改成「## 3. （已删除）」
     //    序号仍是 3 ⇒ 测试仍绿。必须检查标题里的**主题词**。
     const headings = [...s.matchAll(/^## \d+\.\s*(.+)$/gm)].map((m) => m[1]);
-    expect(headings.length, '章节数异常少').toBeGreaterThanOrEqual(7);
+    expect(headings.length, '章节数异常少').toBeGreaterThanOrEqual(8);
     const TOPICS = [
       ['prefers-color-scheme', '主题'],
       ['resetModules', 'vi.mock'],
@@ -36,10 +36,11 @@ describe('已知走不通的路', () => {
       ['选错对象', '假护栏'],          // 第 230 轮新增
       ['mutation-check', '锚点'],
       ['ego_script', '异常'],
+      ['转义', '反斜杠', 'charCode'],
       ['singlefile', '拆包', '按需加载', '单文件产物'],
     ];
     const bad = [];
-    for (const n of [1, 2, 3, 4, 5, 6, 7]) {
+    for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) {
       const h = headings[n - 1] || '';
       // 该章节标题里必须出现至少一个主题词（中文或英文）
       const topics = TOPICS[n - 1];
@@ -47,7 +48,7 @@ describe('已知走不通的路', () => {
     }
     expect(bad, bad.join(' | ')).toEqual([]);
     const sections = headings.length;
-    expect(sections, '章节数不足 7').toBeGreaterThanOrEqual(7);
+    expect(sections, '章节数不足 8').toBeGreaterThanOrEqual(8);
     // 每条还要有实质内容（标题后 20 行内必须有内容）
     const required = ['prefers-color-scheme', 'resetModules', 'dispatchTouchEvent', 'mutation-check', 'ego_script', 'singlefile'];
     const missing = required.filter((k) => !s.includes(k));

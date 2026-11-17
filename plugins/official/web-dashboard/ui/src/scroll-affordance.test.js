@@ -58,6 +58,14 @@ describe('横向滚动容器可滚提示', () => {
       const re = new RegExp('\\.' + cls + '[^{]*\\{[^}]*mask-image');
       return !re.test(css);
     }).map((x) => x.rel + '  .' + x.cls);
-    expect(missing, '这些滚动容器没有可滚提示，用户不知道右边还有内容:\n' + missing.join('\n')).toEqual([]);
+        // 2026-11-17 第 241 轮自检：判据用 \.cls[^{]*\{[^}]*mask-image，其中 [^{]* 可以跨注释。
+    // 若有人把 .xxx-chips, 写进注释块、后面跟着含 mask-image 的规则，正则就会误判「有渐隐」。
+    // 这条自检要求：至少一个候选在剥掉注释后仍匹配，证明判据不依赖注释文字。
+    const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    const stillMatched = needHint.filter(({ cls }) =>
+      new RegExp('\\.' + cls + '[^{]*\\{[^}]*mask-image').test(stripped),
+    );
+    expect(stillMatched.length, '剥掉注释后没有任何 class 匹配 ⇒ 判据可能靠注释文字通过').toBeGreaterThanOrEqual(1);
+expect(missing, '这些滚动容器没有可滚提示，用户不知道右边还有内容:\n' + missing.join('\n')).toEqual([]);
   });
 });
