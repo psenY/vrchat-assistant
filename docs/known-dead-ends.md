@@ -84,7 +84,51 @@ Input.dispatchTouchEvent({ type: 'touchStart', touchPoints: [...] })
 
 **代价**：无法证明「真手指按下去会触发」。需要真机或带 touchscreen 的完整 Playwright。
 
-## 4. `mutation-check.py` 对特殊锚点的限制
+## 4. 变异验证时「选错对象」会得出假的「假护栏」结论
+
+**试过**
+
+抽查护栏咬合力时，直接按「这个功能在哪修过」找文件，然后变异那处：
+
+```
+想验 error-state-before-empty.test.js
+  ⇒ 变异 views/LogsView.vue 的错误态（第 170 轮在这里修过）
+  ⇒ 测试仍绿
+  ⇒ 结论「这是假护栏」  ← **错了**
+```
+
+**观察到**
+
+`error-state-before-empty.test.js` 第 21 行写的是：
+
+```js
+const src = readFileSync(path.join(SRC, 'views/FavoritesView.vue'), 'utf8');
+```
+
+它只扫 **FavoritesView.vue**，和 LogsView 无关。变异完全没碰到被测对象。
+
+同样的事还发生了一次：想验 `aria-state.test.js`，去删安全模式徽标的 `aria-label` ——
+而那条护栏测的是 `.nav-item` 的 `aria-current`。
+
+**换成**
+
+变异前**先读护栏的第一行**，确认它 readFileSync 的是哪个文件：
+
+```bash
+grep -n "readFileSync" <护栏文件>.test.js
+```
+
+正确对象下重验，两条都是真护栏（都咬住）：
+
+```
+aria-state.test.js           删 aria-current（2 处）      => 红（2 条断言）
+error-state-before-empty     把 errs.worlds 条件改 false  => 红（"expected -1 to be > -1"）
+```
+
+**教训**："测试没变红" 有两种可能 —— 护栏是假的，或**我变异错了地方**。
+先排除第二种，再下结论。
+
+## 5. `mutation-check.py` 对特殊锚点的限制
 
 **试过**
 
@@ -103,7 +147,7 @@ Input.dispatchTouchEvent({ type: 'touchStart', touchPoints: [...] })
 
 第 152 / 221 轮各踩一次。
 
-## 5. `ego_script` 静默吞掉 JS 异常
+## 6. `ego_script` 静默吞掉 JS 异常
 
 **试过**
 
@@ -124,7 +168,7 @@ console.log(JSON.stringify(res));
 
 第 215 轮踩。
 
-## 6. 单文件产物无法「按需加载」
+## 7. 单文件产物无法「按需加载」
 
 **试过**
 
