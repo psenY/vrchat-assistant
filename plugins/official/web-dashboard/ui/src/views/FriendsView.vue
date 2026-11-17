@@ -176,7 +176,12 @@ function offlineSince(f) {
         </div>
       </div>
 
-      <div v-if="!grouped.same.length && !(grouped.sworld && grouped.sworld.length) && !grouped.groups.length && !grouped.offline.length" class="empty">无匹配好友——试试清空搜索或切换分组</div>
+      <!-- 2026-11-17 第 71 轮：这条空态此前固定写「试试清空搜索」，但搜索框为空时它也显示
+           （例如切到「关注」tab 而关注名单为空）⇒ 让用户去清空一个本来就空的框。
+           按「有没有搜索词」分成两种文案。 -->
+      <div v-if="!grouped.same.length && !(grouped.sworld && grouped.sworld.length) && !grouped.groups.length && !grouped.offline.length" class="empty">
+        {{ store.friendsSearch ? '无匹配好友——试试清空搜索或切换分组' : (store.friendsTab === 'fav' ? '关注名单为空——在资料弹窗点「关注」加入' : '当前分组没有好友——切换到「全部」查看') }}
+      </div>
     </template>
   </div>
 </template>
