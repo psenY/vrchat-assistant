@@ -14,8 +14,14 @@ export function friendDotStyle(f) {
 }
 
 export function useFriendGroups() {
-  // 分组折叠（默认展开，点分组头折叠）
-  const collapsed = ref(new Set());
+  // 分组折叠（点分组头切换）。2026-11-17 第 98 轮：
+  // **离线组默认折叠** —— 实测有 41 个离线好友，展开时占 3-4 屏，
+  // 每次刷新都要手动折一次。折叠状态本身不做持久化（那是临时浏览状态，不是配置），
+  // 但把「离线默认收起」做成初始值，既省掉重复操作，也不会让用户找不到离线的人。
+  //
+  // 判断依据：主题/搜索历史这类**配置**要持久化；折叠这类**当前视图状态**不持久化，
+  // 但可以选一个更聪明的初始值。
+  const collapsed = ref(new Set(['offline']));
   function toggleGroup(key) {
     const s = new Set(collapsed.value);
     if (s.has(key)) s.delete(key); else s.add(key);
