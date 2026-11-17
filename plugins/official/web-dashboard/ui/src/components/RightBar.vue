@@ -344,7 +344,12 @@ async function submitStatus() {
   font-family: inherit;
   transition: border-color 0.12s;
 }
+/* 2026-11-17 第 176 轮：补 :focus-visible。
+   原来只有 :focus { border-color } —— 键盘 Tab 到此处时仅边框变色，
+   实测在深色模式下几乎看不出来（getComputedStyle 无 outline / 无 box-shadow）。
+   全站其余 52 条焦点规则都用 outline: 2px solid var(--accent)，此处补齐。 */
 .mp-input:focus { border-color: var(--accent); }
+.mp-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .rb-search {
   width: 100%;
   margin-bottom: 8px;

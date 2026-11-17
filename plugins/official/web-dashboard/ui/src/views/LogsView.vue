@@ -205,7 +205,9 @@ onUnmounted(() => {
   color: var(--text); background: var(--surface); border: 1px solid var(--border-soft);
   border-radius: 8px; outline: none;
 }
+/* 2026-11-17 第 176 轮：补 :focus-visible（原来只有边框变色，键盘用户看不出焦点）。 */
 .lv-q:focus { border-color: var(--accent); }
+.lv-q:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .lv-name { text-transform: lowercase; min-width: 46px; justify-content: center; }
 .lvhint { font-size: 11px; color: var(--warn); margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
 .lv-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }

@@ -86,7 +86,9 @@ async function submit() {
 .login-input-row { position: relative; display: flex; align-items: center; }
 .login-ico { position: absolute; left: 12px; color: var(--text-dim); font-size: 14px; pointer-events: none; }
 .login-input { flex: 1; height: 44px; padding: 0 44px 0 36px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-size: 14px; font-family: var(--font-mono, monospace); outline: none; transition: border-color 0.15s; }
+/* 2026-11-17 第 176 轮：补 :focus-visible（原来只有边框变色，键盘用户看不出焦点）。 */
 .login-input:focus { border-color: var(--accent); }
+.login-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .login-eye { position: absolute; right: 8px; width: 32px; height: 32px; background: none; border: none; color: var(--text-dim); cursor: pointer; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
 .login-eye:hover { color: var(--text); }
 .login-error { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding: 8px 10px; background: color-mix(in srgb, var(--danger) 12%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); border-radius: 8px; color: var(--danger); font-size: 12px; }
