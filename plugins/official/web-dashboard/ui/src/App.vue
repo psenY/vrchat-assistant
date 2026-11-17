@@ -394,8 +394,16 @@ async function refresh() {
     </Drawer>
 
     <!-- 移动端好友抽屉（A1：桌面右侧栏在手机上由此打开；含好友分组/收藏/状态设置） -->
-    <Drawer v-if="store.isMobile" v-model:visible="store.friendsOpen" position="right" header="好友列表"
-      class="friends-drawer" :style="{ width: 'min(380px, 92vw)' }">
+    <!-- 2026-11-17 第 163 轮：去掉 header="好友列表" —— 移动端抽屉里会与内嵌 RightBar 的
+         .rb-title「好友列表」重复显示两次（实测：Drawer header 1 个 + RightBar 标题 1 个）。
+         RightBar 自带标题 + 在线/总数计数，语义更完整，所以保留它、去掉 Drawer 的 header。
+         代价：Drawer 失去右上角关闭按钮 —— 已由遮罩点击关闭覆盖（PrimeVue 默认 dismissable-mask）。 -->
+    <!-- 2026-11-17 第 163 轮补充：去掉 header 会连带去掉右上角关闭按钮。
+         必须同时显式开 dismissable-mask —— 实测 PrimeVue Drawer 默认值是 false，
+         第一版只删 header 没加这个属性，结果抽屉打开后点遮罩关不掉（实测 maskCloseWorks: false），
+         用户只能刷新页面。原注释写「默认 dismissable-mask」是我写错了。 -->
+    <Drawer v-if="store.isMobile" v-model:visible="store.friendsOpen" position="right"
+      class="friends-drawer" :style="{ width: 'min(380px, 92vw)' }" :dismissable-mask="true">
       <RightBar />
     </Drawer>
 
