@@ -660,7 +660,7 @@ onUnmounted(() => {
             <b class="mono ed-id">{{ locLabel(x.location) || x.location }}</b>
             <Button icon="pi pi-copy" text rounded :aria-label="'复制实例位置'" @click="copyText(x.location)" /></div>
           <div v-if="x.avatarName || x.avatarId" class="ed-cell"><span>模型</span>
-            <b class="ed-ellip">{{ x.avatarName || '未知模型' }}</b>
+            <b class="ed-ellip" :title="x.avatarName || '未知模型'">{{ x.avatarName || '未知模型' }}</b>
             <b v-if="x.avatarId" class="mono ed-id">{{ x.avatarId }}</b>
             <Button v-if="x.avatarId" icon="pi pi-copy" text rounded :aria-label="'复制模型 ID'" @click="copyText(x.avatarId)" /></div>
           <div v-if="x.reconcile" class="ed-cell"><span>下线判定</span>
@@ -668,12 +668,12 @@ onUnmounted(() => {
           <div v-if="x.reconcile && x.lastSeenAt" class="ed-cell"><span>最后在线</span>
             <b>{{ time(x.lastSeenAt) }}</b></div>
           <div v-if="x.type === 'unknown' && x.unknownContent" class="ed-cell"><span>事件内容</span>
-            <b class="mono ed-id">{{ x.unknownContent }}</b>
+            <b class="mono ed-id" :title="x.unknownContent">{{ x.unknownContent }}</b>
             <Button icon="pi pi-copy" text rounded :aria-label="'复制事件内容'" @click="copyText(x.unknownContent)" /></div>
           <div v-if="x.updateType === 'displayName'" class="ed-cell"><span>改名</span>
-            <b class="ed-ellip">{{ x.previousDisplayName || '?' }} → {{ x.displayName }}</b></div>
+            <b class="ed-ellip" :title="(x.previousDisplayName || '?') + ' → ' + x.displayName">{{ x.previousDisplayName || '?' }} → {{ x.displayName }}</b></div>
           <div v-if="x.updateType === 'pronouns'" class="ed-cell"><span>代词</span>
-            <b class="ed-ellip">{{ x.previousPronouns || '(空)' }} → {{ x.pronouns || '(空)' }}</b></div>
+            <b class="ed-ellip" :title="(x.previousPronouns || '(空)') + ' → ' + (x.pronouns || '(空)')">{{ x.previousPronouns || '(空)' }} → {{ x.pronouns || '(空)' }}</b></div>
           <div v-if="x.updateType === 'user_icon'" class="ed-cell"><span>头像图标</span>
             <b class="ed-ellip">{{ x.previousUserIcon ? '已更换' : '已设置' }}</b>
             <img v-if="x.userIcon" class="uicon" :src="x.userIcon" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" /></div>
@@ -681,15 +681,15 @@ onUnmounted(() => {
             <span class="slamp" :style="{ background: statusColor(x.previousStatus) }" :title="statusText(x.previousStatus)"></span>
             <span class="arr">→</span>
             <span class="slamp" :style="{ background: statusColor(x.status) }" :title="statusText(x.status)"></span>
-            <b class="ed-ellip">{{ x.previousStatusDescription || statusText(x.previousStatus) }} → {{ x.statusDescription || statusText(x.status) }}</b></div>
+            <b class="ed-ellip" :title="(x.previousStatusDescription || statusText(x.previousStatus)) + ' → ' + (x.statusDescription || statusText(x.status))">{{ x.previousStatusDescription || statusText(x.previousStatus) }} → {{ x.statusDescription || statusText(x.status) }}</b></div>
           <div v-else-if="x.status" class="ed-cell"><span>状态</span>
             <span class="slamp" :style="{ background: statusColor(x.status) }" :title="statusText(x.status)"></span>
-            <b class="ed-ellip">{{ x.statusDescription || statusText(x.status) }}</b></div>
-          <div v-if="isNoti(x) && x.senderUsername" class="ed-cell"><span>发送者</span><b class="ed-ellip">{{ x.senderUsername }}</b></div>
-          <div v-if="x.summary && !['location', 'status'].includes(typeOf(x))" class="ed-cell"><span>摘要</span><b class="ed-ellip">{{ x.summary }}</b></div>
+            <b class="ed-ellip" :title="x.statusDescription || statusText(x.status)">{{ x.statusDescription || statusText(x.status) }}</b></div>
+          <div v-if="isNoti(x) && x.senderUsername" class="ed-cell"><span>发送者</span><b class="ed-ellip" :title="x.senderUsername">{{ x.senderUsername }}</b></div>
+          <div v-if="x.summary && !['location', 'status'].includes(typeOf(x))" class="ed-cell"><span>摘要</span><b class="ed-ellip" :title="x.summary">{{ x.summary }}</b></div>
           <div v-if="typeOf(x) === 'groupRoleUpdated' && (x.roleName || (x.rolePermissions && x.rolePermissions.length))" class="ed-cell">
             <span>角色权限</span>
-            <b v-if="x.roleName" class="ed-ellip">{{ x.roleName }}</b>
+            <b v-if="x.roleName" class="ed-ellip" :title="x.roleName">{{ x.roleName }}</b>
             <span v-if="x.rolePermissions && x.rolePermissions.length" class="ed-perms">{{ x.rolePermissions.join(' / ') }}</span>
           </div>
           <div class="ed-cell ed-actions">
