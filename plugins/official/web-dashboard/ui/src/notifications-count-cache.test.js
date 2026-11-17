@@ -1,0 +1,60 @@
+// @vitest-environment node
+/**
+ * notifications-count-cache.test.js —— 未读数端点必须有缓存（2026-11-17 第 107 轮）
+ *
+ * 真实问题：
+ *
+ *   `/api/dashboard/notifications/count` 每次都实时打 VRChat API
+ *   （`/auth/user/notifications?n=50`），**没有任何缓存**。
+ *
+ *   实测三次连续请求：1.19s / 1.75s / 3.32s（递增，走 VRChat 限流队列）。
+ *   而它被三处调用：
+ *     · store.js 首屏
+ *     · 导航徽标轮询
+ *     · composables/useNotif.js
+ *
+ *   导航徽标不需要秒级准确 —— 30s 缓存完全够用。
+ *
+ * 修复后实测：首冷 4.22s，之后 2ms / 1.5ms / 1.2ms（命中缓存）。
+ *
+ * 判据：
+ *   1. 该 route 必须有模块级缓存变量与 TTL 常量
+ *   2. 命中缓存时必须直接返回，不打 VRChat API
+ *   3. 失败时若有旧值必须返回旧值（避免徽标闪 0）
+ */
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const SRC = path.dirname(fileURLToPath(import.meta.url));
+const REPO = path.resolve(SRC, '../../../../..');
+const social = readFileSync(path.join(REPO, 'plugins/official/web-dashboard/server/routes/social.js'), 'utf8');
+
+describe('未读数缓存', () => {
+  it('必须有 TTL 常量与缓存变量', () => {
+    expect(social.length, 'social.js 内容异常偏少 ⇒ 判据失效').toBeGreaterThan(5000);
+    const m = social.match(/const NOTIF_COUNT_TTL\s*=\s*([\d_]+)/);
+    expect(m, '缺 NOTIF_COUNT_TTL').toBeTruthy();
+    // 必须 >= 5000ms：TTL=0 等于没缓存（变异实测这条会漏）
+    expect(parseInt(m[1].replace(/_/g, ''), 10), 'TTL 过小，等于没缓存').toBeGreaterThanOrEqual(5000);
+    expect(social, '缺 notifCountCache').toMatch(/let notifCountCache\s*=/);
+  });
+
+  it('命中缓存时必须直接返回（不打 VRChat API）', () => {
+    const idx = social.indexOf("path: '/api/dashboard/notifications/count'");
+    expect(idx, '找不到该 route').toBeGreaterThan(-1);
+    const block = social.slice(idx, idx + 1400);
+    // 缓存命中要在 fetch 之前
+    const hitIdx = block.indexOf('if (hit && Date.now()');
+    const fetchIdx = block.indexOf('api.vrchat.fetch');
+    expect(hitIdx, '缺缓存命中判断').toBeGreaterThan(-1);
+    expect(hitIdx, '缓存判断必须在 fetch 之后（等于没缓存）').toBeLessThan(fetchIdx);
+  });
+
+  it('失败时若有旧值必须返回旧值（避免徽标闪 0）', () => {
+    const idx = social.indexOf("path: '/api/dashboard/notifications/count'");
+    const block = social.slice(idx, idx + 1400);
+    expect(block, '失败分支未回退旧值').toMatch(/hit \|\| \{ count: 0/);
+  });
+});

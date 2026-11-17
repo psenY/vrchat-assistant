@@ -169,17 +169,27 @@ export function registerSocialRoutes(api, dashboardState) {
     },
   });
 
+  // 2026-11-17 第 107 轮：加 30s 内存缓存。
+  // 实测这条端点耗时 1.2s / 1.7s / 3.3s（三次递增，走 VRChat 限流队列），
+  // 而它被三处调用（store 首屏、导航徽标轮询、useNotif），每次都实时打 VRChat API。
+  // 导航徽标不需要秒级准确 —— 30s 缓存足以，且能显著降低首屏排队压力。
+  const NOTIF_COUNT_TTL = 30_000;
+  let notifCountCache = { at: 0, data: null };
   api.http.registerRoute({
     method: 'GET',
     path: '/api/dashboard/notifications/count',
     handler: async (_req, res) => {
-      // 当前未读通知数（导航徽标；API 调用，轻量）
+      const hit = notifCountCache.data;
+      if (hit && Date.now() - notifCountCache.at < NOTIF_COUNT_TTL) return sendJson(res, hit);
       try {
         const r = await api.vrchat.fetch('/auth/user/notifications?n=50');
         const list = (Array.isArray(r) ? r : []).filter((x) => !x.hidden && !x.seen);
-        sendJson(res, { count: list.length });
+        const payload = { count: list.length };
+        notifCountCache = { at: Date.now(), data: payload };
+        sendJson(res, payload);
       } catch (e) {
-        sendJson(res, { count: 0, error: String(e.message || e) });
+        // 失败不写缓存（下次仍会重试）；但有旧值时先给旧值，避免徽标闪 0
+        sendJson(res, hit || { count: 0, error: String(e.message || e) });
       }
     },
   });
