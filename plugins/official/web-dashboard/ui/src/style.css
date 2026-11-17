@@ -715,3 +715,13 @@ button { font-family: inherit; }
   .chip { height: 40px; padding: 4px 16px; font-size: 12.5px; }
   .vt-actions .chip { height: 40px; padding: 4px 14px; font-size: 12.5px; }
 }
+
+/* ═══ 2026-11-17 第 47 轮：移动端输入框触控目标 ═══
+   实测 360px：.rs-input 高 30px、FeedView .search-input 高 21px —— 都低于 32px。
+   移动端手指点输入框本来就要点得准，30px 在 360 宽的屏上尤其窄；
+   21px 那个更严重（FeedView 的搜索框没有设 height，只靠 line-height 撑）。
+   统一到 36px（与 .feed-more 按钮的移动端尺寸一致）。 */
+@media (max-width: 899px) {
+  .rs-input { height: 36px; }
+  input.search-input { height: 36px; }
+}
