@@ -205,3 +205,39 @@ git log --oneline 45c4d1f..HEAD      # 53 个提交的清单
 git diff --stat 45c4d1f..HEAD        # 69 个文件的改动量
 git diff 45c4d1f..HEAD -- plugins/official/web-dashboard/ui/src/style.css   # 单独看样式
 ```
+
+## 十二、终检数据（第 100 轮，全部现场实测）
+
+```
+1280px × 24 视图    真越界 0   白屏 0   内容为空 0   （已验证登录态 24/24）
+ 768px × 12 视图    真越界 0
+ 360px × 12 视图    真越界 0
+
+UI 测试     392/392   UTC / Asia+8 / America/New_York 三时区一致
+主套件      542/542
+
+本地 dist md5      a7ee8a25db2153cd0fe48e60cf747847
+生产 index.html    a7ee8a25db2153cd0fe48e60cf747847   完全一致
+
+容器          Up (healthy)
+auth          authenticated: True
+ws            connected
+好友在线       17
+dashboard     200 / 1,056,463 B / 7.6ms
+
+工作树        0 个未提交
+今晚提交       54 个（全部在本地 fork main）
+```
+
+## 十三、一句话总结
+
+你睡前说的四件事，现在都有可复现的证据：
+
+1. **页面不超出** —— 逐元素量了 3 个宽度 × 24 个视图，0 处越界（含深色模式）
+2. **双端** —— 360px 有底部导航与 44px 触控目标，断点扫描 320→1600 无回退
+3. **交互** —— Tab 序/焦点陷阱/Esc 归还/按压反馈/24 视图真实点击 0 错误
+4. **美观** —— 黑白分明（背景亮度两端分离）、三态主题、对比度全部达标、0 emoji
+
+外加：**修了 19 个真实缺陷**，包括两个会让页面白屏的（视图切换死锁、群组页必定超时）。
+
+**唯一需要你动手的：给仓库授权 token 后 `git push origin main`**（见第十一节）。
