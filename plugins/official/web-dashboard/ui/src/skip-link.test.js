@@ -38,4 +38,9 @@ describe('跳转链接', () => {
     expect(focus, '缺 :focus-visible 规则').toBeTruthy();
     expect(focus, ':focus-visible 时应回到原位').toMatch(/translateY\(0\)/);
   });
+
+  it('反向断言：App.vue 与 style.css 都读到了内容（防路径失效静默通过）', () => {
+    expect(app.length, 'App.vue 内容异常偏少').toBeGreaterThan(5000);
+    expect(css.length, 'style.css 内容异常偏少').toBeGreaterThan(5000);
+  });
 });
