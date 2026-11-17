@@ -75,3 +75,65 @@ Promise.allSettled 调用点      15 处
 ```
 
 **假阳性率 87%** —— 这个判据如果不逐个核实，会得出「13 处都该修」的错误结论。
+
+## 八、未就绪的第八种形态：stale-while-revalidate 的过期缓存（第 149 轮）
+
+前七类都是「DOM / 数据 / 元素数量」问题。这类是**响应结构本身是旧的**。
+
+### 现象
+
+```
+第 1 次 GET /api/dashboard/favorites?type=worlds
+  → worlds[0] 字段: [... 'tags']                    ← 缺 category / favoriteGroup
+第 2 次 GET 同一端点
+  → worlds[0] 字段: [... 'tags','category','favoriteGroup','favOrder','cached']  ← 齐全
+```
+
+差别不是「数据没到」，而是**返回的是上一次缓存的快照**。
+
+### 根因
+
+```js
+// favorites.js 的 stale-while-revalidate
+const stale = dashboardState.favoriteWorlds && dashboardState.favoriteWorlds.data;
+if (stale) {
+  loadFavoriteWorlds(api, limit).then(...);   // 后台刷新，不阻塞
+  return sendJson(res, stale);                // 秒回旧数据
+}
+```
+
+新字段是后台刷新后才进缓存的 ⇒ 第一次请求永远拿不到。
+
+### 判据
+
+```js
+// 对带 stale-while-revalidate 的端点：必须请求两次
+const first = await get(url);
+await sleep(500);            // 等后台刷新落缓存
+const second = await get(url);
+// 用 second 的字段做比对
+```
+
+或者更直接：**查它依赖的上游 MCP 工具返回值**（绕过 HTTP 层缓存）。
+
+### 哪些端点带这个模式
+
+```
+/api/dashboard/favorites?type=worlds    （loadFavoriteWorlds + setCached）
+/api/dashboard/favorites?type=avatars   （同上）
+/api/dashboard/friends                  （CACHE TTL）
+/api/dashboard/notifications/count      （30s + 10min 硬过期）
+/api/dashboard/me                       （5min TTL）
+```
+
+### 代价
+
+第 149 轮我据此差点「补两个本来就有字段」—— 会产出：
+
+```
+1. 后端加两行无意义代码
+2. 两条永远绿的护栏（断言字段存在，本来就在）
+3. 一次声称「修好了」的提交
+```
+
+**什么都没修，只加了噪音。**

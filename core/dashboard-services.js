@@ -1079,7 +1079,9 @@ export function registerDashboardServices(loader, ctx) {
     try {
       const rows = ctx.storage.query(
         `SELECT t.user_id AS userId, t.display_name AS displayName, t.avatar_image_url AS avatarUrl,
-                t.status, t.status_description AS statusDescription, t.location, t.memo, t.trust_level AS trustLevel,   -- 2026-09-22：SELECT 是显式清单 ⇒ 新列必须显式加 ✗
+                t.status, t.status_description AS statusDescription, t.location, t.memo, t.trust_level AS trustLevel,
+                t.platform,   -- 2026-11-17 第 150 轮补：TrackedView 读 x.platform 渲染平台图标，
+                              -- 而 SELECT 是显式清单、此前没取 ⇒ 该图标永远不显示（实测 tracked DTO 无此字段）。
                 t.added_at AS addedAt, t.last_refresh_at AS lastRefreshAt,
                 (SELECT e.created_at FROM events e
                   WHERE e.user_id = t.user_id AND e.type = 'friend-update' AND e.source = 'poll'
