@@ -112,11 +112,32 @@ const src = readFileSync(path.join(SRC, 'views/FavoritesView.vue'), 'utf8');
 
 **换成**
 
-变异前**先读护栏的第一行**，确认它 readFileSync 的是哪个文件：
+变异前先问「这条护栏读什么」。已有脚本（第 231 轮补）：
 
 ```bash
-grep -n "readFileSync" <护栏文件>.test.js
+# 单条：报出它读的文件 + 候选变异锚点
+python3 scripts/guard-targets.py plugins/official/web-dashboard/ui/src/error-state-before-empty.test.js
+
+# 输出示例：
+#   护栏: .../error-state-before-empty.test.js
+#     扫描范围: 单文件
+#     views/FavoritesView.vue
+#       候选锚点: class="empty"
+#       候选锚点: class="chip"
+
+# 全部护栏一览（文件 → 扫描范围）
+python3 scripts/guard-targets.py --all
 ```
+
+扫描范围有三种，含义不同：
+
+| 输出 | 含义 | 变异建议 |
+|---|---|---|
+| `单文件` + 文件名 | 只读那一个文件 | 改那个文件 |
+| `全仓遍历` | `walk(SRC)` 扫全部 | 改任何源文件都可能命中 |
+| `动态` | 遍历时逐个读 | 同上 |
+
+脚本已验证（`guard-targets-script.test.js` 5 条，含变异自证）。
 
 正确对象下重验，两条都是真护栏（都咬住）：
 
