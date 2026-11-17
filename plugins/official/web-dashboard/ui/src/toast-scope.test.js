@@ -73,7 +73,9 @@ describe('toast 文案的标识符作用域', () => {
         bad.push(path.relative(SRC, f) + '  toast(...) 里的 ' + id);
       }
     }
-    expect(checked, '一个都没扫到 ⇒ 判据失效').toBeGreaterThan(0);
+    // 2026-11-17 第 128 轮：实测 5（不是 127 —— 127 是 toast 总数，
+    // checked 只统计「三元条件里出现的标识符」，是子集）。下限取 3 留余量。
+    expect(checked, '一个都没扫到 ⇒ 判据失效').toBeGreaterThanOrEqual(3);
     expect(bad, '这些 toast 引用了未声明的标识符（真跑到该分支会 ReferenceError）:\n' + bad.join('\n')).toEqual([]);
   });
 });

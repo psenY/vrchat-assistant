@@ -52,7 +52,7 @@ describe('横向滚动容器可滚提示', () => {
         needHint.push({ rel, cls });
       }
     }
-    expect(needHint.length, '一个滚动容器都没收集到 ⇒ 判据失效').toBeGreaterThan(0);
+    expect(needHint.length, '一个滚动容器都没收集到 ⇒ 判据失效').toBeGreaterThanOrEqual(6);   // 实测 12 个候选
     // style.css 里必须给这些类声明 mask-image 渐隐
     const missing = needHint.filter(({ cls }) => {
       const re = new RegExp('\\.' + cls + '[^{]*\\{[^}]*mask-image');

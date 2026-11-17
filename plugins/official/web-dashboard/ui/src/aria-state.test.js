@@ -55,7 +55,10 @@ describe('ARIA 状态语义', () => {
     const all = files.map((f) => f.src).join('\n');
     const current = (all.match(/aria-current/g) || []).length;
     const pressed = (all.match(/aria-pressed/g) || []).length;
-    expect(current, '一个 aria-current 都没有 ⇒ 判据可能失效').toBeGreaterThanOrEqual(1);
+    // 2026-11-17 第 128 轮：下限从 1 提到 2。
+    // App.vue 有**两处** nav 列表（桌面侧栏 + 移动底栏）都带 aria-current ——
+    // 改成 >=1 的话，删掉其中一处仍会通过（读屏在那一端就失去当前位置信息）。
+    expect(current, 'aria-current 数量异常偏少（两处 nav 都要有）').toBeGreaterThanOrEqual(2);
     expect(pressed, 'aria-pressed 数量异常偏少 ⇒ 判据可能失效').toBeGreaterThanOrEqual(8);
   });
 });

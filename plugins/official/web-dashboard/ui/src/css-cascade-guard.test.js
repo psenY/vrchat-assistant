@@ -103,7 +103,7 @@ describe('style.css 级联守卫', () => {
     const sels = decls.map((d) => d.selector);
     // 多行选择器拼出的 selector 应含逗号
     const multi = sels.filter((x) => String(x).includes(','));
-    expect(multi.length, '没有识别出任何跨行选择器 ⇒ 解析器退化').toBeGreaterThan(0);
+    expect(multi.length, '没有识别出任何跨行选择器 ⇒ 解析器退化').toBeGreaterThanOrEqual(10);   // 实测 22
     // 且必须能找到 .ft-chips 作为独立选择器的声明（它在别处单独出现）
     const hasFtChips = sels.some((x) => String(x).split(',').map((y) => y.trim()).includes('.ft-chips'));
     expect(hasFtChips, '.ft-chips 未被任何 selector 涵盖 ⇒ 多行选择器解析失败').toBe(true);

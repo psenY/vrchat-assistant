@@ -32,7 +32,7 @@ describe('触控目标扫描方法', () => {
     // 模板里 radiogroup 用 PrimeVue 的 RadioButton（自带 label 包装）或原生 input + label
     const radios = [...sv.matchAll(/<input[^>]*type=["']?radio/g)].length;
     const pvRadios = [...sv.matchAll(/<RadioButton/g)].length;
-    expect(radios + pvRadios, '设置页一个 radio 都没有 ⇒ 选择器改名了？').toBeGreaterThan(0);
+    expect(radios + pvRadios, '设置页一个 radio 都没有 ⇒ 选择器改名了？').toBeGreaterThanOrEqual(2);   // 实测 3
   });
 
   it('反向断言：设置页的紧凑输入框必须有 36px 触控高度（移动端）', () => {

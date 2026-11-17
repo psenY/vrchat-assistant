@@ -35,7 +35,9 @@ describe('世界名可点性跨视图一致', () => {
         scanned += [...src.matchAll(new RegExp('class="[^"]*\\b' + cls + '\\b', 'g'))].length;
       }
     }
-    expect(scanned, '一个名字元素都没扫到 ⇒ 候选类名可能全部失效').toBeGreaterThan(0);
+    // 2026-11-17 第 128 轮：下限从 >0 提到 >=8（实测 12）。
+    // >0 的约束力太弱：只要还剩 1 个元素就通过，12 个里改坏 11 个也发现不了。
+    expect(scanned, '一个名字元素都没扫到 ⇒ 候选类名可能全部失效').toBeGreaterThanOrEqual(8);
     const bad = [];
     for (const { name, src } of files) {
       // 门槛按类名对应的打开函数分别判断（2026-11-17 修正）：
