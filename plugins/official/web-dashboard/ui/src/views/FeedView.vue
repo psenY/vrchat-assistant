@@ -922,11 +922,14 @@ onUnmounted(() => {
   cursor: pointer;
   padding: 1px 5px;
   border-radius: 5px;
-  background: color-mix(in srgb, var(--accent-2) 10%, transparent);
+  /* 2026-11-17 第 213 轮：原来用 10% accent-2 做背景高亮，
+     但前景也是 accent-2 ⇒ 底色抵消了对比度（白底 5.36 → 合成后 4.38，差 0.12 不达 AA）。
+     改用中性 surface-3（不参与色相对比），可点提示保留。 */
+  background: var(--surface-3);
   white-space: nowrap;
 }
 .uicon { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; flex: none; }
-.world-link:hover { background: color-mix(in srgb, var(--accent-2) 22%, transparent); }
+.world-link:hover { background: color-mix(in srgb, var(--accent-2) 22%, var(--surface-3)); }
 /* 2026-10-16 恢复（用户 2026-09-24 定案）：目的地/来源各绑成一组 ⇒ 房间信息不再被世界名挤到第二行 */
 .dest-group, .src-group { display: inline-flex; align-items: center; gap: 6px; min-width: 0; flex: 0 1 auto; }
 /* 2026-11-17 第 204 轮：flex: none 让它在 flex 容器里**不收缩** ⇒ 长内容撑破父容器

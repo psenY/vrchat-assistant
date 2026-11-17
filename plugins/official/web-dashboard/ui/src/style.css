@@ -66,7 +66,7 @@ html:not(.app-dark) {
   --scroll-thumb: #c9c9d0;
   --scroll-thumb-hover: #b0b0b9;
   --accent: #7c3aed;
-  --accent-2: #0e7490;   /* 2026-11-17 第 212 轮：原 #0891b2 白底仅 3.68:1（.world-link 用它当文字色，实测 3.07-3.44）⇒ 调深到 5.36:1。深色主题用 #22d3ee，不受影响 */
+  --accent-2: #0c6a83;   /* 2026-11-17 第 212/213 轮：原 #0891b2 白底 3.68:1 不达 AA。先调 #0e7490（白底 5.36）但 .world-link 的 surface-3 底上只有 4.38 ⇒ 再调到 #0c6a83（白底 6.17 / surface-3 上 5.05）。深色主题用 #22d3ee，不受影响 */
   --ok: #157e3c;      /* 2026-11-17：k=0.988 ⇒ 4.49→4.60（原值差 0.01 未达标，肉眼无差） */
   --warn: #ea580c;
   --info: #2563eb;
@@ -555,6 +555,21 @@ a:hover { opacity: 0.85; }
 button { font-family: inherit; }
 
 /* 动效克制：尊重系统「减少动态效果」偏好 */
+/* 2026-11-17 第 213 轮：PrimeVue 的 togglebutton / 按钮文字色实测不达 AA：
+     .p-togglebutton-label  浅底 rgb(100,116,139) on rgb(241,245,249) = 4.34:1（差 0.16）
+     .p-button-label        白字 on accent 紫                              = 4.23:1（差 0.27）
+   统一改为项目的 --text / --on-accent 令牌（实测均 >= 4.5）。 */
+/* PrimeVue 内置规则优先级更高（它用 .p-togglebutton .p-togglebutton-content .p-togglebutton-label 这类
+   三级选择器，且 checked 态给白字）⇒ 这里必须同时提高特异性 + !important 才能压过。
+   实测：只写 .p-togglebutton-label 无效（白字 on 白底 = 1.00:1，完全看不见）。 */
+/* checked 态的 p-togglebutton-content 背景实测是白色（PrimeVue 默认），不是 accent
+   ⇒ label 两态都必须用 --text（深色文字）。
+   第一版把 checked 写成 var(--on-accent)（= 纯白）=> 白字白底，实测 1.00:1 完全看不见。 */
+.p-togglebutton .p-togglebutton-content .p-togglebutton-label { color: var(--text) !important; }
+/* 选中态改用边框区分，不靠文字色（避免与白底同色） */
+.p-togglebutton.p-togglebutton-checked .p-togglebutton-content { box-shadow: inset 0 0 0 2px var(--accent); }
+.p-button .p-button-label { color: inherit; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
