@@ -14,6 +14,7 @@ import { toast } from '../toast.js';
 const current = ref(null);
 const history = ref(null);
 const loading = ref(false);
+const loadErr = ref('');   // 2026-11-17 第 172 轮：持久错误态（toast 只存在 3 秒）
 const acting = ref(new Set());
 const kindSel = ref('all');
 const onlyUnseen = ref(false);   // 只看未读
@@ -93,12 +94,16 @@ async function load() {
   if (loading.value) return;
   loading.value = true;
   try {
+    loadErr.value = '';
     const r = await get('/api/dashboard/notifications?limit=60');
     current.value = (r && r.notifications) || [];
     history.value = (r && r.history) || [];
   } catch (e) {
+    // 2026-11-17 第 172 轮：除 toast 外还要持久错误态。
+    // 断网时 toast 3 秒后消失，界面落到「暂无通知」类空态 ⇒ 把加载失败说成「你没有通知」。
     current.value = current.value || [];
     history.value = history.value || [];
+    loadErr.value = String((e && e.message) || e);
     toast('加载通知失败：' + (e.message || e), 'error');
   } finally {
     loading.value = false;
@@ -201,7 +206,13 @@ onUnmounted(() => clearInterval(timer));
     <template v-else>
       <!-- 当前通知（可操作） -->
       <div class="nt-sec"><i class="pi pi-bell"></i> 当前通知</div>
-      <div v-if="!currentShown.length" class="empty" style="padding:14px">
+      <!-- 2026-11-17 第 172 轮：错误态排在空态之前（断网时不能显示「暂无待处理通知」） -->
+      <div v-if="loadErr" class="empty" style="padding:14px">
+        <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
+        加载通知失败：{{ loadErr }}
+        <div style="margin-top:6px;font-size:12px;opacity:0.8">这不代表没有通知 —— 是请求本身失败了。可点右上刷新重试。</div>
+      </div>
+      <div v-else-if="!currentShown.length" class="empty" style="padding:14px">
         <i class="pi pi-bell empty-icon" aria-hidden="true"></i>暂无待处理通知——好友请求、邀请、群组公告会出现在这里</div>
       <div v-else class="nt-list">
         <div v-for="x in currentShown" :key="x.id" class="nt-row" :class="{ unseen: !x.seen }">

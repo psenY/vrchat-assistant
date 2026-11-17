@@ -12,15 +12,21 @@ const q = ref('');
 const myAvatars = ref([]);
 const favAvatars = ref([]);
 const loading = ref(false);
+const loadErr = ref('');   // 2026-11-17 第 172 轮：持久错误态（toast 只存在 3 秒）
 
 async function load() {
   if (loading.value) return;
   loading.value = true;
   try {
+    loadErr.value = '';
     const r = await get('/api/dashboard/avatars?limit=40');
     myAvatars.value = (r && r.avatars) || [];
     favAvatars.value = (r && r.favoriteAvatars) || [];
   } catch (e) {
+    // 2026-11-17 第 172 轮：除 toast 外还要持久错误态。
+    // 断网时 toast 3 秒后消失，界面落到「暂无模型数据 —— VRChat 只返回你自己创建的模型」
+    // ⇒ 把网络失败说成了「你确实没有模型」。
+    loadErr.value = String((e && e.message) || e);
     toast('加载模型失败：' + (e.message || e), 'error');
   } finally {
     loading.value = false;
@@ -95,6 +101,12 @@ onMounted(load);
     </div>
 
     <div v-if="loading && !myAvatars.length" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
+    <!-- 2026-11-17 第 172 轮：错误态排在空态之前（断网时不能显示「暂无模型数据」） -->
+    <div v-else-if="loadErr" class="empty" style="padding:24px">
+      <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
+      加载模型失败：{{ loadErr }}
+      <div style="margin-top:8px;font-size:12px;opacity:0.8">这不代表你没有模型 —— 是请求本身失败了。可点刷新重试。</div>
+    </div>
     <div v-else-if="!filteredList.length" class="empty" style="padding:24px">{{ q ? '无匹配模型——试试清空搜索' : '暂无模型数据——VRChat 只返回你自己创建的模型；在游戏里上传后会出现在这里' }}</div>
     <div v-else class="av-grid">
       <button v-for="a in filteredList" :key="idOf(a)" class="av-card" @click="openAvatar(idOf(a))">

@@ -8,6 +8,7 @@ import { toast } from '../toast.js';
 // 足迹：自己去过的世界（dashboard.recentWorlds 服务）
 const worlds = ref(null);
 const loading = ref(false);
+const loadErr = ref('');   // 2026-11-17 第 172 轮：持久错误态（toast 只存在 3 秒）
 const onlyNoted = ref(false);
 const onlyFav = ref(false);
 // 好友地图统计（dashboard.friendWorldStats 服务，#165 数据层）
@@ -32,10 +33,15 @@ async function load() {
   if (loading.value) return;
   loading.value = true;
   try {
+    loadErr.value = '';
     const r = await get('/api/dashboard/recent-worlds?limit=60');
     worlds.value = (r && r.worlds) || [];
   } catch (e) {
+    // 2026-11-17 第 172 轮：除 toast 外还要持久错误态。
+    // 断网时 toast 3 秒后消失，界面落到「暂无足迹——去逛逛，回来就有了」
+    // ⇒ 把加载失败说成了「你没逛过任何世界」。
     worlds.value = worlds.value || [];
+    loadErr.value = String((e && e.message) || e);
     toast('加载足迹失败：' + (e.message || e), 'error');
   } finally {
     loading.value = false;
@@ -121,6 +127,12 @@ onMounted(load);
     </div>
 
     <div v-if="loading && !worlds" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
+    <!-- 2026-11-17 第 172 轮：错误态排在空态之前（断网时不能显示「暂无足迹」） -->
+    <div v-else-if="loadErr" class="empty" style="padding:24px">
+      <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
+      加载足迹失败：{{ loadErr }}
+      <div style="margin-top:8px;font-size:12px;opacity:0.8">这不代表没有足迹 —— 是请求本身失败了。可点上方刷新重试。</div>
+    </div>
     <div v-else-if="!shown.length" class="empty" style="padding:24px">
         <i class="pi pi-globe empty-icon" aria-hidden="true"></i>
       {{ q || onlyNoted ? '没有匹配的世界' : '暂无足迹——去逛逛，回来就有了' }}
