@@ -73,7 +73,7 @@
 
 ## 四、护栏体系（90 轮累计）
 
-    UI 侧   78 个测试文件 / 379 条用例
+    UI 侧   78 个测试文件 / 392 条用例
     主套件  542 条
     三时区  UTC / Asia+8 / America/New_York 全部一致
 
@@ -105,7 +105,7 @@
 
     容器   Up (healthy)
     构建   1,055,852 B 单文件
-    测试   379/379（三时区）/ 542/542（主套件）
+    测试   392/392（三时区）/ 542/542（主套件）
 
 ## 七、没做的（明确列出）
 
@@ -145,11 +145,11 @@
 
 ## 九、工作量的实数
 
-    提交        50 个（全部在 fork main）
-    改动文件    67 个
-    净变化      +3220 / -129 行
-    测试文件    77 个（UI 侧）
-    用例        UI 390 + 主套件 542
+    提交        53 个（全部在本地 fork main，未推送 —— 见第十一节）
+    改动文件    69 个
+    净变化      +3366 / -131 行
+    测试文件    78 个（UI 侧）
+    用例        UI 392 + 主套件 542
 
 ## 十、这一晚我判断错的地方（完整列表）
 
@@ -163,3 +163,45 @@
 | 修 bug 引入新问题 | 1 | 75 轮修白屏时叠加了一层重复动画，77 轮清掉 |
 
 这些不是为了自我批评，是为了让你知道**哪些结论我验证过、哪些我可能会错**。
+
+## 十一、推送状态（需要你操作一步）
+
+```
+本地 main     53 个提交（今晚）+ 之前积压，工作树干净
+origin        未推送 —— 本会话环境里没有 GitHub 凭据
+```
+
+`git push --dry-run origin main` 报：
+
+```
+fatal: could not read Username for 'https://github.com/psenY/vrchat-assistant'
+```
+
+`GitForge` 查到的项目账号为空（`accountIds: []`）。**这是环境限制，我没有绕过它。**
+
+### 你醒来后怎么推
+
+1. 在 DSH 右侧栏「Git Credentials」给 `/workspace/vrchat-assistant` 授权一个 token 账号
+2. 然后执行：
+
+```bash
+cd /workspace/vrchat-assistant
+git push origin main
+```
+
+### 推送前的检查（都已通过）
+
+```
+工作树        干净（0 个未提交）
+本地测试      UI 392/392（三时区）+ 主套件 542/542
+部署一致性    本地 dist md5 == 生产 index.html md5
+起点可回退    git reset --hard 45c4d1f 可回到今晚开始前
+```
+
+### 如果想先看再推
+
+```bash
+git log --oneline 45c4d1f..HEAD      # 53 个提交的清单
+git diff --stat 45c4d1f..HEAD        # 69 个文件的改动量
+git diff 45c4d1f..HEAD -- plugins/official/web-dashboard/ui/src/style.css   # 单独看样式
+```
