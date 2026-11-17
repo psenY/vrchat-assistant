@@ -128,3 +128,55 @@ function openTagOf(src, marker) {
 - 误报率高（如「同型卡片自动发现器」10 条里 9 条是误报）⇒ 只做定期抽查工具，**不进 CI**
 
 把高误报的扫描器塞进 CI，会让人为了通过而改代码，反而制造问题。
+
+## 锚点唯一性：本会话踩了 10 次（2026-11-17 第 79 轮固化）
+
+最常见的自证失败形态是「锚到了错的地方」，而不是「断言写错」。
+实测的 10 次，全部属于下面三类：
+
+| 类型 | 现象 | 次数 |
+|---|---|---|
+| 注释里原样引用了被测代码 | 变异改的是注释，代码没动 ⇒ 测试仍绿 | 4 |
+| 同一字符串在多个组件出现 | 改的是 A 组件，断言的是 B 组件 | 3 |
+| 同一字段在同一文件多处使用 | `:title="x.summary"` 在 2 个元素上都有 | 3 |
+
+### 强制用法
+
+**不要手写变异脚本。** 用 `scripts/mutation-check.py`：
+
+```bash
+python3 scripts/mutation-check.py \
+  --file src/views/FeedView.vue \
+  --anchor 'class="ed-ellip" :title="x.summary"' \
+  --replace 'class="ed-ellip"' \
+  --test-cmd 'npx vitest run src/ellipsis-needs-title.test.js' \
+  --cwd plugins/official/web-dashboard/ui
+```
+
+它强制三件事，任何一条不满足都不会给出「已验证」的结论：
+
+1. **锚点必须唯一**（`count == 1`）—— 否则打印所有命中行号并退出（exit 2）
+2. **写入后读回一致** —— 防编码/磁盘问题导致的假变异
+3. **测试结果必须与 `--expect` 一致** —— 记 `pass`/`fail` 与 `--expect` 不符时报 FAIL（exit 1）
+4. **永远还原原文件**（`finally`）—— 即使上面任一步失败
+
+### 锚点怎么写才唯一
+
+```
+❌ ' :title="x.summary"'                   ← 文件里 2 处
+✅ 'class="ed-ellip" :title="x.summary"'   ← 带结构上下文
+
+❌ '.main-viewport > * { animation: ... }'  ← 注释里也有一份
+✅ 用行首锚定：l.startswith('.main-viewport > * { animation:')
+```
+
+### 元测试
+
+`mutation-check-tool.test.js` 验证工具本身有效（不是安慰剂）：
+
+    非唯一锚点            => exit 2
+    唯一锚点 + 变异有效    => exit 0 且文件被还原
+    唯一锚点 + 变异无效    => exit 1（防假自证被当成功）
+
+变异工具自己的三条防线（唯一性检查 / 写回校验 / finally 还原）
+逐条关掉，元测试都会转红 —— 这一步也做过。
