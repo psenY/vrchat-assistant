@@ -556,6 +556,25 @@ button { font-family: inherit; }
 .sb-label { display: block; font-size: 11px; color: var(--text-dim); margin-bottom: 4px; }
 .sb-val { font-size: 22px; font-weight: 700; }
 
+/* 2026-11-17 第 91 轮：弹窗 tab 条的可滚提示。
+   实测 UserDialog 在 360px 下：9 个 tab 只有 3 个可见（容器 279px / scrollWidth 845），
+   而 overflowX:auto、maskImage:none、touchAction:auto ——
+   用户不知道右边还有 6 个（共同群组 / 群组 / 创建的世界 / 收藏的世界 / 创建的模型 / 活动记录 / 原始 JSON），
+   且斜着划会带动整页纵向滚动（与第 22 轮 chips 的同一个问题）。
+   与 .ft-chips 等保持一致：右缘渐隐 + pan-x + 滚动吸附。 */
+/* 滑到最右时遮罩不再有意义（内容已到底）；scroll-driven 支持度不足，
+   改为在内容末尾留出与遮罩等宽的 padding-right。 */
+.p-tablist-content {
+  scroll-snap-type: x proximity;
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+  padding-right: 16px;
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 16px), transparent 100%);
+          mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 16px), transparent 100%);
+}
+.p-tablist-content::-webkit-scrollbar { display: none; }
+.p-tablist-content .p-tab { scroll-snap-align: start; }
+
 /* 视图切换淡入（克制、快速；prefers-reduced-motion 已全局禁用） */
 .main-viewport > * { animation: viewFade 0.16s ease; }
 @keyframes viewFade {
