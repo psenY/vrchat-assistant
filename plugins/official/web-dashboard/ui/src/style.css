@@ -143,6 +143,23 @@ body {
 }
 .nav-item:hover { background: var(--surface-2); color: var(--text); }
 .nav-item:active { transform: scale(0.98); }
+/* 2026-11-17 第 94 轮：全局按压反馈兜底。
+   实测：全仓只有 .nav-item 与 .chip 声明了 :active，其余 61 个可点类
+   （.avatar-card / .world-card / .ev-row / .bh-name / .ac-name …）**触屏点击无任何视觉反馈**。
+   鼠标有 :hover 可依赖，手指没有 hover —— 点下去如果毫无变化，用户会怀疑没点上。
+   这里用属性选择器兜住所有可点元素（v-clickable 指令会加 role=button + tabindex），
+   具体类的 :active 规则优先级更高，不受影响。 */
+[role="button"]:active,
+button:not(:disabled):active,
+a[href]:active {
+  transform: scale(0.985);
+  opacity: 0.88;
+}
+@media (prefers-reduced-motion: reduce) {
+  [role="button"]:active,
+  button:not(:disabled):active,
+  a[href]:active { transform: none; }
+}
 .nav-item.active { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); }
 .nav-item.active::before {
   content: '';
