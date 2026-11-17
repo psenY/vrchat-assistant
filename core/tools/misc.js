@@ -414,8 +414,18 @@ export function handleGetNicknames({ userId, query }) {
 export function handleSetNickname({ userId, nickname, displayName }) {
   const { storage } = ctx;
   if (!userId) throw new Error('userId is required');
-  if (!nickname) throw new Error('nickname is required');
-  const result = storage.setNickname({ userId, nickname, displayName });
+  // 2026-11-17 第 140 轮：允许空串 = 清除。
+  // 原实现 `if (!nickname) throw` ⇒ 空串被拒（500「nickname is required」），
+  // 而旧版前端 client/js/app.js 的 UI 文案写的是「输入本地备注（留空清除）」
+  // ⇒ 前端承诺的功能后端不支持，仓库里永远清不掉一条昵称（实测复现）。
+  // 现在：空串/纯空白 ⇒ 删除该条；非空 ⇒ upsert。
+  const name = String(nickname == null ? '' : nickname).trim();
+  if (!name) {
+    storage.run('DELETE FROM nicknames WHERE user_id = $userId', { $userId: userId });
+    storage.save();
+    return { userId, nickname: '', removed: true };
+  }
+  const result = storage.setNickname({ userId, nickname: name, displayName });
   storage.save();
   return result;
 }
