@@ -9,6 +9,8 @@ import { toast } from '../toast.js';
 const data = ref(null);
 const q = ref('');
 const expanded = ref('');
+// 2026-11-17 第 101 轮：加载失败不再写成空数组（会把「失败」显示成「暂无」）
+const loadErr = ref('');
 const loading = ref(false);
 // 公告图片放大预览（lightbox）
 const previewImg = ref('');
@@ -23,7 +25,7 @@ async function load() {
     if (r && r.error) throw new Error(r.error);
     data.value = r;
   } catch (e) {
-    data.value = { announcements: [] };
+    loadErr.value = String((e && e.message) || e);
     toast('加载公告失败：' + (e.message || e), 'error');
   } finally {
     loading.value = false;
@@ -106,6 +108,11 @@ onMounted(load);
     </div>
 
     <div v-if="loading && !data" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
+    <div v-else-if="loadErr && !filtered.length" class="empty" style="padding:24px">
+      <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
+      公告加载失败：{{ loadErr }}
+      <div style="margin-top:12px"><Button size="small" icon="pi pi-refresh" label="重试" :loading="loading" @click="load" /></div>
+    </div>
     <div v-else-if="!filtered.length" class="empty" style="padding:24px">
         <i class="pi pi-megaphone empty-icon" aria-hidden="true"></i>
       {{ q || groupFilter !== 'all' ? '无匹配公告' : '暂无群组公告历史（群组发布公告后会出现在这里）' }}

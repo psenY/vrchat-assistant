@@ -8,6 +8,8 @@ import { confirm } from '../confirm.js';
 
 // X 博主世界推荐：本地 x_world_recommendations 表（x_scan_creators 抓取落库）+ 博主清单
 const data = ref(null);
+// 2026-11-17 第 101 轮：加载失败不再写成空数组（会把「失败」显示成「暂无」）
+const loadErr = ref('');
 const loading = ref(false);
 const q = ref('');
 
@@ -15,10 +17,11 @@ async function load() {
   if (loading.value) return;
   loading.value = true;
   try {
+    loadErr.value = '';
     const r = await get('/api/dashboard/x-worlds?limit=200');
     data.value = r;
   } catch (e) {
-    data.value = { worlds: [], creators: [] };
+    loadErr.value = String((e && e.message) || e);
     toast('加载 X 推荐失败：' + (e.message || e), 'error');
   } finally {
     loading.value = false;
@@ -120,6 +123,11 @@ onMounted(load);
     </div>
 
     <div v-if="loading && !data" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
+    <div v-else-if="loadErr && !worlds.length" class="empty" style="padding:24px">
+      <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
+      X 推荐加载失败：{{ loadErr }}
+      <div style="margin-top:12px"><Button size="small" icon="pi pi-refresh" label="重试" :loading="loading" @click="load" /></div>
+    </div>
     <div v-else-if="!worlds.length" class="empty" style="padding:24px">
       <template v-if="q">无匹配的推荐世界</template>
       <template v-else-if="data && data.creators && data.creators.length">

@@ -9,6 +9,8 @@ import { time, date } from '../utils.js';
 const source = ref('vrc');
 const win = ref('week');
 const data = ref(null);
+// 2026-11-17 第 101 轮：加载失败不再写成空数组（会把「失败」显示成「暂无」）
+const loadErr = ref('');
 const loading = ref(false);
 const expanded = ref('');
 
@@ -30,7 +32,7 @@ async function load() {
     if (r && r.error) throw new Error(r.error);
     data.value = r;
   } catch (e) {
-    if (mySeq === seq) { data.value = { events: [] }; toast('加载社区活动失败：' + (e.message || e), 'error'); }
+    if (mySeq === seq) { loadErr.value = String((e && e.message) || e); toast('加载社区活动失败：' + loadErr.value, 'error'); }
   } finally {
     if (mySeq === seq) loading.value = false;
   }
@@ -137,7 +139,12 @@ onMounted(() => { loadCal(true); load(); });
     <template v-else>
 
     <div v-if="loading && !data" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
-    <div v-else-if="!events.length" class="empty" style="padding:24px">
+    <div v-else-if="loadErr && !events.length" class="empty" style="padding:24px">
+        <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
+        社区活动加载失败：{{ loadErr }}
+        <div style="margin-top:12px"><Button size="small" icon="pi pi-refresh" label="重试" :loading="loading" @click="load" /></div>
+      </div>
+      <div v-else-if="!events.length" class="empty" style="padding:24px">
       {{ data && data.error ? '加载失败：' + data.error : '暂无活动（可 set_community_events_google_key 启用 VRCEve/VRCEvent-KR 日历源）' }}
     </div>
     <div v-else class="ev-list">
