@@ -7,6 +7,8 @@ import { toast } from '../toast.js';
 // 我的群组（get_user_groups；详情由 GroupDialog 走 /group 接口带缓存）
 const data = ref(null);
 const loading = ref(false);
+// 加载错误（第 69 轮）：失败不再写成「确实没有群组」
+const loadErr = ref('');
 const q = ref('');
 
 // 最新公告懒加载（每个群组一次本地查询，秒回）
@@ -44,13 +46,19 @@ function annLoadTriggered(g) {
 async function load() {
   if (loading.value) return;
   loading.value = true;
+  loadErr.value = '';
   try {
-    const r = await get('/api/dashboard/my-groups');
+    // 2026-11-17 第 69 轮：`get()` 默认 25s 超时，而 /my-groups 冷加载实测 **51.1s**
+    // （54 个群组，逐个走限流队列）⇒ 用默认超时**必定失败**。这里放宽到 90s。
+    const r = await get('/api/dashboard/my-groups', 90000);
     if (r && r.error) throw new Error(r.error);
     data.value = r;
   } catch (e) {
-    data.value = { groups: [] };
-    toast('加载群组失败：' + (e.message || e), 'error');
+    // ⚠️ 不再写 `data.value = { groups: [] }`：那会把「加载失败」显示成
+    // 「暂未加入任何群组」——用户会去检查自己是不是真的没加群。
+    // 保持旧值 + 记错误态（模板里有可重试的错误块）。
+    loadErr.value = String((e && e.message) || e);
+    toast('加载群组失败：' + loadErr.value, 'error');
   } finally {
     loading.value = false;
   }
@@ -98,7 +106,16 @@ onMounted(async () => {
       <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="load" aria-label="刷新" />
     </div>
 
-    <div v-if="loading && !data" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
+    <div v-if="loading && !data" class="loading-mini">
+      <ProgressSpinner style="width:28px;height:28px" strokeWidth="4" />
+      <!-- 冷加载实测 51s（54 个群组逐个走限流队列）—— 明确告知，避免用户以为卡死 -->
+      <div style="margin-top:8px;font-size:11.5px;color:var(--text-dim)">群组较多时需要几十秒（逐个查询限流），请稍候</div>
+    </div>
+    <div v-else-if="loadErr && !groups.length" class="empty" style="padding:24px">
+      <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
+      群组加载失败：{{ loadErr }}
+      <div style="margin-top:12px"><Button size="small" icon="pi pi-refresh" label="重试" :loading="loading" @click="load" /></div>
+    </div>
     <div v-else-if="!groups.length" class="empty" style="padding:24px">
       {{ q ? '无匹配群组——试试清空搜索' : '暂未加入任何群组——在 VRChat 里加入群组后会出现在这里' }}
     </div>
