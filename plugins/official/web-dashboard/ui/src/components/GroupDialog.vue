@@ -30,16 +30,27 @@ async function loadGroup() {
   const rec = loadGuard.begin(gid);
   loading.value = true;
   try {
-    // 群组信息（缓存 30min）+ 本地历史公告（秒回）并行
-    const [d, a, p] = await Promise.allSettled([
-      get(`/api/dashboard/group?groupId=${encodeURIComponent(gid)}`),
-      get(`/api/dashboard/group-announcements?groupId=${encodeURIComponent(gid)}`),
-      get(`/api/dashboard/group-posts?groupId=${encodeURIComponent(gid)}&n=30`),
+    // 2026-11-17 第 53 轮：三路此前用 Promise.allSettled —— **都发出去了但都要等最慢的**。
+    // 生产实测：group 6.43s、group-announcements 0.003s、group-posts 0.37s。
+    // 公告 3ms 就好了，却要等群组信息 6.4s 才显示。
+    // 改为各自落位（第 50-52 轮同一条线）：谁先回来谁先渲染，序号校验保留在每条里。
+    const land = async (url, assign) => {
+      try {
+        const v = await get(url);
+        if (!loadGuard.isCurrent(rec)) return;   // 已切换到别的群组 ⇒ 丢弃这一路
+        // 后端失败可能以 error 字段或 message 报错表达（HTTP 仍是 200）⇒ 不写正常态
+        if (v && !v.error && !(v.message && /失败|error|timeout|超时/i.test(String(v.message)))) assign(v);
+      } catch { /* 单路失败保持旧值，不影响另外两路 */ }
+    };
+    await Promise.all([
+      land(`/api/dashboard/group?groupId=${encodeURIComponent(gid)}`,
+        (v) => { g.value = v; }),
+      land(`/api/dashboard/group-announcements?groupId=${encodeURIComponent(gid)}`,
+        (v) => { announcements.value = (v && v.announcements) || []; }),
+      land(`/api/dashboard/group-posts?groupId=${encodeURIComponent(gid)}&n=30`,
+        (v) => { posts.value = (v && v.posts) || []; }),
     ]);
-    if (!loadGuard.isCurrent(rec)) return;   // 已切换到别的群组 ⇒ 整批丢弃
-    g.value = (d.status === 'fulfilled' && d.value && !d.value.error) ? d.value : { groupId: gid };
-    announcements.value = (a.status === 'fulfilled' && a.value && a.value.announcements) || [];
-    posts.value = (p.status === 'fulfilled' && p.value && p.value.posts) || [];
+    if (!loadGuard.isCurrent(rec)) return;
   } catch {
     if (!loadGuard.isCurrent(rec)) return;
     g.value = { groupId: gid };

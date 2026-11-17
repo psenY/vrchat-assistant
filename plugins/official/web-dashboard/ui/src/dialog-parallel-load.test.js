@@ -56,4 +56,30 @@ describe('世界弹窗加载', () => {
     expect(body, '缺 error 判定').toContain('!d.error');
     expect(body, '缺 message 失败判定').toMatch(/d\.message[^\n]*失败/);
   });
+
+describe('群组弹窗加载（第 53 轮）', () => {
+  // 生产实测：group 6.43s、group-announcements 0.003s、group-posts 0.37s。
+  // 旧实现用 allSettled ⇒ 公告 3ms 就好了却要等群组信息 6.4s 才显示。
+  const gd = readFileSync(path.join(SRC, 'components/GroupDialog.vue'), 'utf8');
+  const body = (gd.match(/async function loadGroup\(\)[\s\S]*?\n\}/) || [, ''])[0];
+
+  it('三路必须各自落位（不得用 allSettled 等最慢的）', () => {
+    expect(body.length, 'loadGroup() 解析失败').toBeGreaterThan(300);
+    expect(body, '仍在用 allSettled').not.toMatch(/Promise\.allSettled\(/);
+    expect(body, '缺并发发起').toContain('await Promise.all([');
+    // 三个 land() 调用（world / group 的 helper 同名，各自文件内独立）
+    // ⚠️ 只数调用数不够（2026-11-17 变异实测）：把定义改名成 landX 后，
+    // 三个调用点仍是 `land(`，计数照样是 3 ⇒ 测试绿，但运行时会 ReferenceError。
+    // 所以必须同时断言「定义存在」。
+    expect([...body.matchAll(/\bland\(/g)].length, 'land 调用数应为 3').toBe(3);
+    expect(body, 'land 的 async 定义缺失（改名后调用点会 ReferenceError）')
+      .toContain('const land = async (url, assign)');
+  });
+
+  it('每一路都必须保留序号校验与失败判定', () => {
+    expect(body, '缺序号校验').toContain('loadGuard.isCurrent(rec)');
+    expect(body, '缺 error 判定').toContain('!v.error');
+    expect(body, '缺 message 失败判定').toMatch(/v\.message[^\n]*失败/);
+  });
+});
 });
