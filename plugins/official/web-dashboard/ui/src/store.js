@@ -100,6 +100,22 @@ export const store = reactive({
   statusDesc: '',
 });
 
+// 2026-11-17 第 106 轮：只读调试出口（默认关闭，加 ?debug=1 才挂）。
+// 起因：第 104/105 两轮改渲染层都失败，共同原因是我读不到运行时 store 状态，
+// 只能凭「看起来该这样」动手 —— 结果一个白屏、一个加载卡死。
+// store 内不含 token（token 由 api.js 从 sessionStorage 管），因此暴露只读快照无泄露风险。
+if (typeof window !== 'undefined' && (/[?&]debug=1(&|$)/.test(window.location.search) || /[#&]debug=1(&|$)/.test(window.location.hash))) {
+  window.__vrcStore = store;
+  // 便捷读取：一屏看不到的关键字段
+  window.__vrcDiag = () => ({
+    feedEvents: store.feedEvents.length, feedHasMore: store.feedHasMore,
+    feedLoading: store.feedLoading, feedLoadingMore: store.feedLoadingMore,
+    feedTotal: store.feedTotal, feedFilter: store.feedFilter.length,
+    friends: store.friends.length, view: store.view,
+  });
+}
+
+
 const viewMap = {
   feed: '动态', friends: '好友', tracked: '非好友追踪', favorites: '收藏', logs: '日志', players: '玩家',
   notifications: '通知', avatars: '模型', worlds: '足迹', xworlds: 'X推荐', recommend: '推荐', groups: '群组',

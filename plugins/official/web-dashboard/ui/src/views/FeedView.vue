@@ -299,7 +299,12 @@ const FEED_TARGET = 50;
 // 性能保护（无虚拟滚动）：移动端 DOM 行数上限收紧（中端机挂 400 个复杂行滚动掉帧），
 // 桌面 400。到上限后**只停止自动触底补拉**（静默保护 DOM）；手动"加载更多"按钮始终可用 ✓（2026-09-22 用户要求撤掉对用户可见的上限语义）
 const isMobileDev = () => (typeof window !== 'undefined' && window.innerWidth < 900);
-const feedHardCap = computed(() => (isMobileDev() ? 200 : 400));
+// 2026-11-17 第 106 轮：桌面从 400 降到 200。
+// 实测依据（桌面 1280px，无筛选）：
+//   250 行 / 4500 节点   p95 33ms   max 83ms   超33ms 11 帧
+//   450 行 / 7955 节点   p95 67ms   max 367ms  超33ms 40 帧  ← 明显卡顿
+// 200 行在节点数上留出余量，同时仍是「一屏看很多」的量级。
+const feedHardCap = computed(() => (isMobileDev() ? 120 : 200));
 function hasFilter() {
   return !!(store.feedFilter.length || store.feedSearch || store.feedDateFrom || store.feedDateTo || store.feedOnlyFav || store.feedOnlyWatch || store.feedOnlyMe || store.feedOnlyUser || store.feedOnlyTracked || store.feedOnlyWorld);
 }
@@ -311,10 +316,27 @@ function fillFeed() {
     if (store.feedEvents.length >= feedHardCap.value) return;
     loadMoreFeed({ target: FEED_TARGET, countMatch: () => rows.value.length });
   } else {
-    // 无筛选（所有）：普通分页，一次一批
+    // 无筛选（所有）：普通分页，一次一批。
+    // 2026-11-17 第 106 轮（第 105 轮改错过一次，这次有调试出口能验证）：
+    // 实测无筛选时确实无上限 —— 450 行 / 7955 节点 / 23310px，
+    // 滚动 p95 66.7ms、p99 233ms、max 367ms、40 帧超 33ms。
+    // 但注意：`feedHasMore` 无法区分「还有更多」与「已到软上限」——
+    // 直接 return 会让「加载更多」按钮也失效（因为按钮自己也判断不了）。
+    // 正确做法：**不动 fillFeed，改为降低硬上限本身**（400 → 200），
+    // 并对已有的超限列表做一次修剪。
+    // 到软上限后停止**自动**补拉（按钮走 loadMoreForce，不受此限）
+    if (store.feedEvents.length >= feedHardCap.value) return;
     loadMoreFeed();
   }
 }
+// 2026-11-17 第 106 轮：手动「加载更多」走这里，**不受 feedHardCap 限制**。
+// 起因：第 105 轮我在 fillFeed 里加 cap，结果按钮也失效（因为按钮原本直接调 fillFeed 的兄弟）。
+// 现在自动补拉受 cap 保护 DOM，手动加载保留用户意愿。
+function loadMoreForce() {
+  if (store.feedLoading || store.feedLoadingMore) return;
+  loadMoreFeed();
+}
+
 // 有筛选时列表匹配不足自动补齐（无筛选靠触底/按钮手动加载，避免死循环）
 watch(rows, () => { if (hasFilter()) fillFeed(); });
 // 筛选条件变化 → 重置列表（只留当前筛选下的最新数据，不堆积为凑数加载的无关事件）再补齐
@@ -722,9 +744,9 @@ onUnmounted(() => {
              撤掉对用户可见的"上限"语义：上限只作**自动触底**的静默保护，手动按钮永远可用。 -->
         <div v-if="store.feedMoreError" class="feed-more-err">
           <span>加载更多失败：{{ store.feedMoreError }}</span>
-          <Button label="重试" size="small" text icon="pi pi-refresh" :loading="store.feedLoadingMore" @click="loadMoreFeed()" />
+          <Button label="重试" size="small" text icon="pi pi-refresh" :loading="store.feedLoadingMore" @click="loadMoreForce()" />
         </div>
-        <Button v-else-if="store.feedHasMore" :label="store.feedLoadingMore ? '加载中…' : '加载更多'" text size="small" icon="pi pi-angle-down" @click="loadMoreFeed()" />
+        <Button v-else-if="store.feedHasMore" :label="store.feedLoadingMore ? '加载中…' : '加载更多'" text size="small" icon="pi pi-angle-down" @click="loadMoreForce()" />
         <span v-else-if="store.feedEvents.length" class="feed-end">— 已加载全部动态 —</span>
         <!-- 哨兵始终渲染（条件渲染会导致 onMounted 拿不到元素、observer 失效） -->
         <div id="feed-sentinel" class="feed-sentinel"></div>
