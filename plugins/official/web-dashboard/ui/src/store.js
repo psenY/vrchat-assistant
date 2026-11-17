@@ -149,8 +149,15 @@ export function setView(view) {
   store.navOpen = false;
   const q = new URLSearchParams();
   q.set('view', view);
-  if (store.feedFilter && store.feedFilter.length) q.set('filter', store.feedFilter.join(','));
-  if (store.feedOnlyFav) q.set('fav', '1');
+  // 2026-11-17 第 134 轮：filter / fav 只在「动态」视图下写进 URL。
+  // 原实现对任何视图都写 ⇒ 出现 `#view=worlds&filter=location,online&fav=1` 这种误导性 URL
+  // （filter 对 worlds 完全无效）。实测复现：切到 worlds 后 hash 仍带 filter。
+  // 注意：**store.feedFilter 本身仍是全局的**（用户从 worlds 回 feed 要保留上次筛选，这是期望行为），
+  // 只是不再把无关参数塞进非 feed 视图的 URL。
+  if (view === 'feed') {
+    if (store.feedFilter && store.feedFilter.length) q.set('filter', store.feedFilter.join(','));
+    if (store.feedOnlyFav) q.set('fav', '1');
+  }
   // 2026-11-17：浏览器里 history 必然存在；测试/非浏览器宿主里可能没有 ⇒
   // 用可选链兜底，避免「视图切换」这种核心路径在非浏览器环境抛错（原来被逐步兜底吃掉只留日志噪音）。
   globalThis.history?.replaceState?.(null, '', location.pathname + location.search + '#' + q.toString());
