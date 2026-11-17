@@ -108,7 +108,25 @@ const viewMap = {
   moderation: '屏蔽', tools: '工具', search: '搜索', open: '直接打开',
 };
 
+// 2026-11-17 第 70 轮：视图切换节流（**修白屏**）。
+// 复现：快速连续切换 40 次（间隔 60ms）后，`.main-viewport` 变成 0 子节点，
+// 且永久不恢复（等 10s 仍是空白，只能刷新页面）。
+// 根因：`<Transition mode="out-in">` 的过渡状态机在「leave 回调未执行就来了新的 enter」时卡住。
+// 证据：注入 `.view-fade-*-active { transition: none }` 后，同样 40 次切换**不复现**。
+// 修法：把切换节流到最小 120ms（大于 140ms 过渡的一半，人类点不了这么快；
+// 程序化快速切换也会被合并成最后一次）。保留 out-in 的视觉，不改动画。
+const VIEW_SWITCH_MIN_MS = 120;
+let lastSwitchAt = 0;
+let pendingSwitch = null;
 export function setView(view) {
+  const now = Date.now();
+  if (now - lastSwitchAt < VIEW_SWITCH_MIN_MS) {
+    // 窗口内重复切换：只保留最后一次，等窗口结束后执行（防过渡状态机被打断）
+    if (pendingSwitch) clearTimeout(pendingSwitch);
+    pendingSwitch = setTimeout(() => { pendingSwitch = null; setView(view); }, VIEW_SWITCH_MIN_MS - (now - lastSwitchAt));
+    return;
+  }
+  lastSwitchAt = now;
   store.view = view;
   store.navOpen = false;
   const q = new URLSearchParams();
