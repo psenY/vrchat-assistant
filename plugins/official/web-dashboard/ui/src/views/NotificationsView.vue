@@ -7,7 +7,10 @@ import { toast } from '../toast.js';
 
 // 通知中心（对齐 VRCX Notifications）：当前可操作（好友申请接受/拒绝、已读/隐藏）+ 历史回看
 // 数据：/api/dashboard/notifications（social.js 富版：get_notifications 当前通知 + notificationEvents 历史）
-const tab = ref('current');       // current | history
+// 2026-11-17 第 160 轮：删掉 `const tab = ref('current')` —— 死变量。
+// 它注释写着「current | history」，但全文件从未引用；
+// 通知页现在是「当前 + 历史」两段同时渲染（currentShown / historyShown 各管一段），
+// 不需要 tab 切换。留着会让人以为存在切换功能。
 const current = ref(null);
 const history = ref(null);
 const loading = ref(false);
