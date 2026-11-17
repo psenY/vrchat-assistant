@@ -457,7 +457,10 @@ onMounted(load);
 /* 2026-09-22 用户：与好友页**同一套网格**（.fg-body 同款 auto-fill minmax(240px,1fr) ⇒ 宽屏约 5 个/行 ✓）*/
 /* 2026-09-22 用户：有备注和没备注的块高度不一样 ✗ => 去掉我自加的 align-items:start，
    与好友页 .fg-body 完全一致（默认 stretch = 同一行卡片自动等高 ✓）*/
-.tk-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px; }
+/* 2026-11-17 第 85 轮：minmax 从 240px 降到 216px（与好友页 .fg-body 同修）。
+   900px 桌面时主区 484px，扣 padding 32 = **452px** 可用；minmax(240)+gap6 需 486 > 452
+   ⇒ 掉成 1 列，卡片被拉到 452px 宽。2×216+6 = 438 ≤ 452 才有 2 列。 */
+.tk-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(216px, 1fr)); gap: 6px; }
 /* 2026-10-16（审查 2）：原写法引用已消失的 .tk-row.open ⇒ 永不命中、展开详情被挤在单列；改为按 .tk-detail 命中 ✓ */
 .tk-item:has(.tk-detail) { grid-column: 1 / -1; }
 
