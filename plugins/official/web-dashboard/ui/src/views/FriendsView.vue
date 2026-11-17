@@ -99,7 +99,12 @@ function offlineSince(f) {
           <div v-for="f in grouped.same" :key="f.userId" class="friend-card" v-clickable="(e) => (openUser(f.userId))" >
             <Avatar :image="avatarOf(f)" shape="circle" :label="avatarLabel(avatarOf(f), f.displayName)" />
             <div class="fc-text">
-              <b :style="{ color: trustColor(f.trustLevel) }">{{ nameFor(f) }}</b>
+              <!-- 2026-11-17 第 221 轮：信任等级此前**只用颜色表达**（WCAG 1.4.1 要求不能只靠颜色）。
+                   约 8% 男性有色觉缺陷，无法分辨 Known User（橙）/ Trusted User（紫）/ User（绿）。
+                   加 title + aria-label 提供文字冗余，不占视觉空间。 -->
+              <b :style="{ color: trustColor(f.trustLevel) }"
+                 :title="f.trustLevel ? ('信任等级：' + f.trustLevel) : ''"
+                 :aria-label="nameFor(f) + (f.trustLevel ? '（' + f.trustLevel + '）' : '')">{{ nameFor(f) }}</b>
               <small v-if="f.memo" class="fc-memo" :title="'备注：' + f.memo">{{ f.memo }}</small>
               <small v-if="f.worldName" class="fc-loc" @click.stop="openWorld(f.worldId)" :title="'打开世界：' + f.worldName"><i class="pi pi-globe"></i> {{ f.worldName }}</small>
               <small><span class="fc-dot" :style="friendDotStyle(f)"></span><span class="fc-st">{{ statusText(f) }}</span><i v-if="platformIcon(f.platform)" class="pi fc-plat" :class="platformIcon(f.platform)" :title="platformLabel(f.platform)"></i><template v-if="onlineSince(f)"> · {{ onlineSince(f) }}</template></small>
@@ -121,7 +126,12 @@ function offlineSince(f) {
           <div v-for="f in grouped.sworld" :key="f.userId" class="friend-card" v-clickable="(e) => (openUser(f.userId))" >
             <Avatar :image="avatarOf(f)" shape="circle" :label="avatarLabel(avatarOf(f), f.displayName)" />
             <div class="fc-text">
-              <b :style="{ color: trustColor(f.trustLevel) }">{{ nameFor(f) }}</b>
+              <!-- 2026-11-17 第 221 轮：信任等级此前**只用颜色表达**（WCAG 1.4.1 要求不能只靠颜色）。
+                   约 8% 男性有色觉缺陷，无法分辨 Known User（橙）/ Trusted User（紫）/ User（绿）。
+                   加 title + aria-label 提供文字冗余，不占视觉空间。 -->
+              <b :style="{ color: trustColor(f.trustLevel) }"
+                 :title="f.trustLevel ? ('信任等级：' + f.trustLevel) : ''"
+                 :aria-label="nameFor(f) + (f.trustLevel ? '（' + f.trustLevel + '）' : '')">{{ nameFor(f) }}</b>
               <small v-if="f.memo" class="fc-memo" :title="'备注：' + f.memo">{{ f.memo }}</small>
               <small v-if="roomLabelOf(f)" class="fc-loc" @click.stop="openInstance(f.location)" :title="'查看房间信息（同一世界下的不同房间会分别标注）'"><i class="pi pi-map-marker"></i> {{ roomLabelOf(f) }}</small>
               <small><span class="fc-dot" :style="friendDotStyle(f)"></span>{{ statusText(f) }}<span v-if="locText(f)"> · {{ locText(f) }}</span><i v-if="platformIcon(f.platform)" class="pi fc-plat" :class="platformIcon(f.platform)" :title="platformLabel(f.platform)"></i><template v-if="onlineSince(f)"> · {{ onlineSince(f) }}</template></small>
@@ -144,7 +154,12 @@ function offlineSince(f) {
           <div v-for="f in g.list" :key="f.userId" class="friend-card" v-clickable="(e) => (openUser(f.userId))" >
             <Avatar :image="avatarOf(f)" shape="circle" :label="avatarLabel(avatarOf(f), f.displayName)" />
             <div class="fc-text">
-              <b :style="{ color: trustColor(f.trustLevel) }">{{ nameFor(f) }}</b>
+              <!-- 2026-11-17 第 221 轮：信任等级此前**只用颜色表达**（WCAG 1.4.1 要求不能只靠颜色）。
+                   约 8% 男性有色觉缺陷，无法分辨 Known User（橙）/ Trusted User（紫）/ User（绿）。
+                   加 title + aria-label 提供文字冗余，不占视觉空间。 -->
+              <b :style="{ color: trustColor(f.trustLevel) }"
+                 :title="f.trustLevel ? ('信任等级：' + f.trustLevel) : ''"
+                 :aria-label="nameFor(f) + (f.trustLevel ? '（' + f.trustLevel + '）' : '')">{{ nameFor(f) }}</b>
               <small v-if="f.memo" class="fc-memo" :title="'备注：' + f.memo">{{ f.memo }}</small>
               <small v-if="g.mixedRooms && roomLabelOf(f)" class="fc-loc" @click.stop="openInstance(f.location)" :title="'查看房间信息（同一世界下的不同房间会分别标注）'"><i class="pi pi-map-marker"></i> {{ roomLabelOf(f) }}</small>
               <small><span class="fc-dot" :style="friendDotStyle(f)"></span><span class="fc-st">{{ statusText(f) }}</span><i v-if="platformIcon(f.platform)" class="pi fc-plat" :class="platformIcon(f.platform)" :title="platformLabel(f.platform)"></i><template v-if="onlineSince(f)"> · {{ onlineSince(f) }}</template></small>
@@ -167,7 +182,12 @@ function offlineSince(f) {
           <div v-for="f in grouped.offline" :key="f.userId" class="friend-card" v-clickable="(e) => (openUser(f.userId))" >
             <Avatar :image="avatarOf(f)" shape="circle" :label="avatarLabel(avatarOf(f), f.displayName)" />
             <div class="fc-text">
-              <b :style="{ color: trustColor(f.trustLevel) }">{{ nameFor(f) }}</b>
+              <!-- 2026-11-17 第 221 轮：信任等级此前**只用颜色表达**（WCAG 1.4.1 要求不能只靠颜色）。
+                   约 8% 男性有色觉缺陷，无法分辨 Known User（橙）/ Trusted User（紫）/ User（绿）。
+                   加 title + aria-label 提供文字冗余，不占视觉空间。 -->
+              <b :style="{ color: trustColor(f.trustLevel) }"
+                 :title="f.trustLevel ? ('信任等级：' + f.trustLevel) : ''"
+                 :aria-label="nameFor(f) + (f.trustLevel ? '（' + f.trustLevel + '）' : '')">{{ nameFor(f) }}</b>
               <small v-if="f.memo" class="fc-memo" :title="'备注：' + f.memo">{{ f.memo }}</small>
               <small v-if="f.worldName" class="fc-loc" @click.stop="openWorld(f.worldId)" :title="'打开世界：' + f.worldName"><i class="pi pi-globe"></i> {{ f.worldName }}</small>
               <small><span class="fc-dot" :style="friendDotStyle(f)"></span>{{ statusText(f) }}<template v-if="offlineSince(f)"> · {{ offlineSince(f) }}</template></small>
