@@ -137,7 +137,7 @@
 
 ## 四、护栏体系（90 轮累计）
 
-    UI 侧   131 个测试文件 / 576 条用例
+    UI 侧   147 个测试文件 / 616 条用例
     主套件  542 条
     三时区  UTC / Asia+8 / America/New_York 全部一致
 
@@ -209,11 +209,11 @@
 
 ## 七点五、护栏抽查覆盖率（第 246 轮如实记录）
 
-全仓 **128 条**扫源码的护栏（`readFileSync` 出现在测试文件里）：
+全仓 **129 条**扫源码的护栏（`readFileSync` 出现在测试文件里）：
 
 ```
 全仓遍历（walk(SRC)）  36 条
-动态（遍历时逐个读）     26 条
+动态（遍历时逐个读）     27 条
 单文件（readFileSync 直读） 66 条
 ```
 
@@ -272,7 +272,7 @@
 
 ### 跑测试
 
-    cd plugins/official/web-dashboard/ui && npx vitest run     # 期望 579 passed（131 个测试文件）
+    cd plugins/official/web-dashboard/ui && npx vitest run     # 期望 616 passed（147 个测试文件）
     cd /workspace/vrchat-assistant && npm test                  # 期望 542 passed
 
     注：UI 侧的用例数会随护栏增加而变化。**判断「是否正常」看 fail 数是否为 0**，
@@ -304,7 +304,7 @@
     提交        175 个（全部在本地 fork main，未推送 —— 见第十一节）
     改动文件    159 个
     净变化      +8688 / -307 行
-    测试文件    131 个（UI 侧）
+    测试文件    147 个（UI 侧）
     用例        UI 576 + 主套件 542
 
 ## 十、这一晚我判断错的地方（完整列表）
