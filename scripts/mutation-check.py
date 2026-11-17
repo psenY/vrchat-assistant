@@ -23,6 +23,22 @@ import argparse, os, subprocess, sys
 
 
 def main():
+    # 2026-11-17 第 80 轮：--anchor 的值可能以 '-' 开头（如 CSS 变量 '--radius'、'--root'），
+    # argparse 会把它当成选项名而报「expected one argument」。
+    # 预处理：把 '--flag VALUE' 中 VALUE 以 '-' 开头的，改写成 '--flag=VALUE'。
+    argv = sys.argv[1:]
+    fixed = []
+    i = 0
+    takes_value = {'--file', '--anchor', '--replace', '--test-cmd', '--cwd', '--expect'}
+    while i < len(argv):
+        a = argv[i]
+        if a in takes_value and i + 1 < len(argv) and argv[i + 1].startswith('-'):
+            fixed.append(a + '=' + argv[i + 1])
+            i += 2
+        else:
+            fixed.append(a)
+            i += 1
+
     ap = argparse.ArgumentParser()
     ap.add_argument('--file', required=True, help='被测文件（相对 --cwd）')
     ap.add_argument('--anchor', required=True, help='要替换的原文（必须唯一）')
@@ -31,7 +47,7 @@ def main():
     ap.add_argument('--cwd', default='.', help='工作目录')
     ap.add_argument('--expect', choices=['fail', 'pass'], default='fail',
                     help='期望测试的结果（默认 fail：变异应该让护栏转红）')
-    args = ap.parse_args()
+    args = ap.parse_args(fixed)
 
     path = os.path.join(args.cwd, args.file)
     orig = open(path, encoding='utf-8').read()
