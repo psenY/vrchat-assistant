@@ -4,12 +4,23 @@ import { computed, ref } from 'vue';
 import { store } from '../store.js';
 import { isWebOnline, locLabel, locLabelFull, statusLabels, specialLocationLabel, parseLoc } from '../utils.js';
 
-export const STATUS_COLORS = { active: '#52c41a', 'join me': '#4287f5', 'ask me': '#fa8c16', busy: '#f5222d', offline: '#596778' };
-export function statusColor(s) { return STATUS_COLORS[s] || '#596778'; }
+// 2026-11-17 第 250 轮：状态色改为 CSS 变量（与第 211 轮的信任等级色同样处理）。
+// 原实现硬编码 5 个色值 —— 它们是业务语义色，应该在 style.css 里定义，
+// 这样深色主题能各取所需（当前硬编码值在白底上 contrast 只有 2-3:1）。
+export const STATUS_COLORS = {
+  active: 'var(--status-active)',
+  'join me': 'var(--status-joinme)',
+  'ask me': 'var(--status-askme)',
+  busy: 'var(--status-busy)',
+  offline: 'var(--status-offline)',
+};
+export function statusColor(s) { return STATUS_COLORS[s] || 'var(--status-offline)'; }
 // 状态点：离线=空心描边 / 在线（含网页在线）=实际在线状态色（用户定稿）
 export function friendDotStyle(f) {
-  if (!f.isOnline) return { background: 'transparent', border: '1px solid #4a4f5a' };
-  const c = STATUS_COLORS[f.status] || '#2bcf5c';
+  // 2026-11-17 第 250 轮：原写法硬编码 #4a4f5a（冷灰蓝）—— 全站唯一一处业务代码里的硬编码颜色，
+  // 且与项目 --text-dim（#61616b，中性灰）不一致。改为走令牌。
+  if (!f.isOnline) return { background: 'transparent', border: '1px solid var(--text-dim)' };
+  const c = STATUS_COLORS[f.status] || 'var(--status-active)';
   return { background: c, border: '1px solid ' + c };
 }
 

@@ -872,3 +872,24 @@ html.app-dark {
   --p-inputtext-border-color: #202024;
   --p-inputtext-hover-border-color: #2a2a2f;
 }
+
+/* 2026-11-17 第 250 轮：好友状态色（原硬编码在 composables/useFriendGroups.js）。
+   实测原值在白底上对比度：active #52c41a 2.4:1 / join me #4287f5 3.6:1 /
+   ask me #fa8c16 2.5:1 / busy #f5222d 4.0:1 / offline #596778 5.2:1
+   ⇒ 前 4 个都低于 AA 4.5:1（但它们是 8px 状态点，属非文本图形，门槛 3:1；
+     active / ask me 仍低于 3:1，调深）。 */
+:root {
+  --status-active: #4aad17;   /* 深底上 5.4:1 */
+  --status-joinme: #4287f5;   /* 深底上 4.9:1 */
+  --status-askme: #d97706;    /* 深底上 5.1:1 */
+  --status-busy: #f5222d;     /* 深底上 4.2:1（图形 3:1 达标）*/
+  --status-offline: #8b8b93;  /* = --text-dim 深色 */
+}
+
+html:not(.app-dark) {
+  --status-active: #15803d;   /* 白底上 4.8:1 */
+  --status-joinme: #1d4ed8;   /* 白底上 6.3:1 */
+  --status-askme: #b45309;    /* 白底上 5.0:1 */
+  --status-busy: #c41414;     /* 白底上 6.1:1 */
+  --status-offline: #61616b;  /* = --text-dim 浅色 */
+}
