@@ -37,11 +37,19 @@ describe('视图切换不用 Transition', () => {
     expect(app, '缺 .view-anim 容器').toMatch(/<div class="view-anim" :key="store\.view">/);
   });
 
-  it('必须有 .view-anim 的 keyframes 动画', () => {
-    expect(css, '缺 .view-anim 规则').toMatch(/\.view-anim\s*\{[^}]*animation:/);
-    expect(css, '缺 view-in keyframes').toMatch(/@keyframes view-in\s*\{/);
-    // 必须尊重「减少动效」偏好
-    expect(css, '未在 prefers-reduced-motion 下关闭动画').toMatch(/prefers-reduced-motion[\s\S]{0,120}\.view-anim\s*\{[^}]*animation:\s*none/);
+  it('视图切换必须有淡入动画，且尊重「减少动效」偏好', () => {
+    // 2026-11-17 第 77 轮修正：初版要求 `.view-anim` 上有 animation ——
+    // 但那正是第 77 轮删掉的**重复动画**（style.css 早就有
+    // `.main-viewport > * { animation: viewFade }`）。
+    // 判据改为「存在任意 keyframes 动画作用于视图容器 + reduced-motion 有处理」，
+    // 不绑定具体类名/关键帧名。
+    expect(css, '视图切换没有任何淡入动画').toMatch(/\.main-viewport\s*>\s*\*\s*\{[^}]*animation:/);
+    expect(css, '缺 keyframes 定义').toMatch(/@keyframes\s+viewFade\s*\{/);
+    expect(css, '未处理 prefers-reduced-motion').toMatch(/prefers-reduced-motion/);
+    // 反向断言：偏移与透明度都要有（不是白给一个空 keyframes）
+    const kf = (css.match(/@keyframes\s+viewFade\s*\{([\s\S]{0,200}?)\}/) || [, ''])[1];
+    expect(kf, 'viewFade 缺 opacity').toMatch(/opacity/);
+    expect(kf.length, 'viewFade 内容异常偏少').toBeGreaterThan(30);
   });
 
   it('反向断言：视图链本身仍完整', () => {

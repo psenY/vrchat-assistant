@@ -195,23 +195,12 @@ body {
 
 .main-viewport { flex: 1; min-width: 0; overflow-y: auto; padding: 14px 16px 40px; }
 
-/* 视图切换动画（2026-11-17 第 75 轮：从 Vue Transition 改为纯 CSS animation）
-   为什么换：`<Transition mode="out-in">` 实测死锁 ——
-     连续切换 3 次后 .main-viewport 变成 0 节点、永久不恢复；
-     打点显示 transitionstart 4 次但 transitionend 只到 2 轮，
-     第 3 次 leave 的事件永不触发 ⇒ 状态机停在 leaving，新组件挂不上。
-     卡住后即使禁用 CSS 过渡也不恢复（死锁不可自愈）。
-   为什么 animation 不会：animation 不需要「等事件」，keyframes 一触发就跑完；
-   组件卸载/挂载由 Vue 的 v-if 直接控制，不经过过渡状态机。
-   视觉上保留淡入（140ms），放弃淡出 —— 少了 140ms 的旧图残影，换来不会白屏。 */
-.view-anim { animation: view-in 0.16s ease both; }
-@keyframes view-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: none; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .view-anim { animation: none; }
-}
+/* 2026-11-17 第 77 轮：删除第 75 轮加的 .view-anim / view-in 这套动画。
+   原因：style.css 第 571 行**早就有** `.main-viewport > * { animation: viewFade 0.16s ease; }`，
+   已覆盖视图切换的淡入（且 prefers-reduced-motion 已有全局处理）。
+   第 75 轮我在 .main-viewport 里又包了一层 .view-anim ⇒ 两层动画叠加：
+   外层跑 view-in、内层视图组件跑 viewFade，视觉上重复、性能上多一次合成。
+   `.view-anim` 这个容器本身保留（它承载 :key 强制重建），只是不再挂动画。 */
 
 /* 右侧好友栏（桌面） */
 .rightbar {
