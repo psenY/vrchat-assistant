@@ -32,6 +32,9 @@ const SRC = path.dirname(fileURLToPath(import.meta.url));
 // 已知的「区段标题」容器 -> 该容器里必须出现 h2/h3/h4
 const SECTION_HEADS = [
   ['views/WorldsView.vue', 'fws-head', '好友常去的世界'],
+  // 第 179 轮补：设置页两个分组标题
+  ['views/SettingsView.vue', 'set-title', '外观主题'],
+  ['views/SettingsView.vue', 'set-title', '动态状态'],
 ];
 
 describe('区段标题语义化', () => {

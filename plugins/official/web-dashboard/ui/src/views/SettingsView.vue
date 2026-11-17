@@ -96,7 +96,7 @@ onMounted(load);
     <div class="set-card">
       <div class="set-title">
         <i class="pi pi-palette"></i>
-        <b>外观主题</b>
+        <h3>外观主题</h3>
         <span class="set-sub">选择界面配色；改动立即生效并记住，下次打开保持一致</span>
       </div>
       <div class="set-row">
@@ -112,7 +112,7 @@ onMounted(load);
     <div class="set-card">
       <div class="set-title">
         <i class="pi pi-sync"></i>
-        <b>动态状态</b>
+        <h3>动态状态</h3>
         <span class="set-sub">根据在线好友数量自动更新自己的自定义状态（statusDescription）</span>
       </div>
       <div v-if="loading" class="set-loading">加载中…</div>
@@ -171,6 +171,8 @@ onMounted(load);
 .set-card { background: var(--surface); border: 1px solid var(--border-soft); border-radius: 10px; padding: 16px; }
 .set-radios { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .set-radios label { display: flex; align-items: center; gap: 6px; }
+/* 2026-11-17 第 179 轮：h3 默认 margin/font-size 重置，与原 <b> 视觉一致 */
+.set-title h3 { margin: 0; font-size: inherit; font-weight: 700; }
 .set-title { display: flex; align-items: baseline; gap: 8px; margin-bottom: 14px; }
 .set-title i { color: var(--text-dim); }
 .set-sub { color: var(--text-dim); font-size: 12px; }
