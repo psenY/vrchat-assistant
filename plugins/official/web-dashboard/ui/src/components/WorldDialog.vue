@@ -15,6 +15,7 @@ const world = ref(null);
 const history = ref(null);
 const liveInst = ref(null);   // 实时实例（world-instances 端点；在线实例是实时数据不缓存）
 const loading = ref(false);
+const loadErr = ref('');   // 2026-11-17 第 174 轮：持久错误态（主数据未落位时用）
 const activeTab = ref('info');
 const noteText = ref('');
 const noteSaving = ref(false);
@@ -35,6 +36,7 @@ async function load() {
   const modal = store.worldModal;
   if (!modal || !modal.worldId) return;
   loading.value = true;
+  loadErr.value = '';
   world.value = null;
   history.value = null;
   liveInst.value = null;
@@ -48,13 +50,19 @@ async function load() {
   // 每个请求自己落位（不用 allSettled —— 它要等全部 settle，等于没并行；第 50/51 轮踩过）。
   const wq = `/api/dashboard/world?worldId=${encodeURIComponent(modal.worldId)}`;
   const wqId = encodeURIComponent(modal.worldId);
+  // 2026-11-17 第 174 轮：记录每路失败原因。
+  // 此前 land 的 catch 完全静默 ⇒ 三路全失败时 world=null，界面显示
+  // 「世界信息不可用——VRChat 接口未返回该世界（可能已下架）」——
+  // 把网络失败说成「这个世界可能下架了」（比空态更误导：用户会以为世界没了）。
+  const fails = [];
   const land = async (url, assign) => {
     try {
       const d = await get(url);
       if (!worldGuard.isCurrent(rec)) return;
       // 后端失败也返回 HTTP 200（error 字段或 message 报错）⇒ 不写正常态，避免把「加载失败」说成「确实没有」
       if (d && !d.error && !(d.message && /失败|error|timeout|超时/i.test(String(d.message)))) assign(d);
-    } catch { /* 单项失败保持空，不影响其它两项 */ }
+      else if (d && (d.error || d.message)) fails.push(String(d.error || d.message));
+    } catch (e) { fails.push(String((e && e.message) || e)); }
   };
   await Promise.all([
     land(wq, (d) => { world.value = d; }),
@@ -62,7 +70,13 @@ async function load() {
     // 实时实例（在线实例变化频繁，走独立实时端点）
     land(`/api/dashboard/world-instances?worldId=${wqId}`, (d) => { liveInst.value = d; }),
   ]);
-  if (worldGuard.isCurrent(rec)) loading.value = false;
+  if (worldGuard.isCurrent(rec)) {
+    // 只有主数据（world）真的没落位时才报错 —— history/instances 失败不影响主体可读
+    if (!world.value || !world.value.worldId) {
+      loadErr.value = fails.length ? fails[0] : '主数据未返回';
+    }
+    loading.value = false;
+  }
 }
 const worldGuard = createSeqGuard();
 const printsGuard = createSeqGuard();
@@ -332,6 +346,13 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
     </template>
 
     <div v-if="loading" class="loading-mini"><ProgressSpinner style="width:32px;height:32px" strokeWidth="4" /></div>
+    <!-- 2026-11-17 第 174 轮：错误态排在「不可用」空态之前。
+         此前三路失败只显示「可能已下架」—— 把网络失败说成「世界没了」。 -->
+    <div v-else-if="loadErr" class="empty" style="padding:20px">
+      <i class="pi pi-exclamation-triangle"></i>
+      世界信息加载失败：{{ loadErr }}
+      <div style="margin-top:6px;font-size:12px;opacity:0.8">这不代表世界已下架 —— 是请求失败了。可关闭后重开重试。</div>
+    </div>
     <div v-else-if="!w.worldId" class="empty" style="padding:20px">世界信息不可用——VRChat 接口未返回该世界（可能已下架）</div>
     <div v-else>
       <div v-if="w.description" class="wd-desc">{{ w.description }}</div>

@@ -22,9 +22,7 @@
 //   三版判据都在这三点上误报（把 20 个文件全判失败，包括刚修好的）。
 //   宁可判据窄但可靠，也不要宽但全是噪音。
 //
-// 已修但未纳入的视图（第 172 轮扫描发现，同样形态、尚未处理）：
-//   BoothView / ChartsView / RecommendView / WeeklyReportView
-//   GroupDialog / WorldDialog（弹窗，错误可能由父级处理）
+// 第 172 轮修了 WorldsView / NotificationsView / AvatarsView；
 
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -43,6 +41,9 @@ const FIXED = [
   ['views/WeeklyReportView.vue', 'v-else-if="loadErr"'],
   ['views/BoothView.vue', 'v-else-if="loadErr"'],
   ['views/ChartsView.vue', 'v-if="loadErr"'],
+  // 第 174 轮：两个弹窗（此前失败只写最小占位 / 静默）
+  ['components/GroupDialog.vue', 'v-else-if="loadErr"'],
+  ['components/WorldDialog.vue', 'v-else-if="loadErr"'],
 ];
 
 describe('加载失败不得伪装成空态', () => {

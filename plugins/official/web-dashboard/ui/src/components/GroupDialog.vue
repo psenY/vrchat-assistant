@@ -15,6 +15,7 @@ const announcements = ref([]);
 const posts = ref([]);
 const hasPosts = computed(() => posts.value.length > 0);
 const loading = ref(false);
+const loadErr = ref('');   // 2026-11-17 第 174 轮：持久错误态
 const tab = ref('ann');
 
 watch(visible, (v) => {
@@ -30,6 +31,7 @@ async function loadGroup() {
   const rec = loadGuard.begin(gid);
   loading.value = true;
   try {
+    loadErr.value = '';
     // 2026-11-17 第 53 轮：三路此前用 Promise.allSettled —— **都发出去了但都要等最慢的**。
     // 生产实测：group 6.43s、group-announcements 0.003s、group-posts 0.37s。
     // 公告 3ms 就好了，却要等群组信息 6.4s 才显示。
@@ -51,9 +53,13 @@ async function loadGroup() {
         (v) => { posts.value = (v && v.posts) || []; }),
     ]);
     if (!loadGuard.isCurrent(rec)) return;
-  } catch {
+  } catch (e) {
+    // 2026-11-17 第 174 轮：失败要有持久提示。
+    // 此前只写最小占位 g={groupId}，界面显示原始 grp_xxx + 空公告/空帖子 ——
+    // 用户以为「这个群就是空的」，实际是加载失败。
     if (!loadGuard.isCurrent(rec)) return;
     g.value = { groupId: gid };
+    loadErr.value = String((e && e.message) || e || '加载失败');
   } finally {
     if (loadGuard.isCurrent(rec)) loading.value = false;
   }
@@ -94,6 +100,14 @@ function instInfo(inst) {
 <template>
   <Dialog v-model:visible="visible" :header="g.name || '群组'" :style="{ width: 'min(600px, 92vw)' }" :dismissable-mask="true" :modal="true" :maximizable="!store.isMobile" :closeOnEscape="true">
     <div v-if="loading" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
+    <!-- 2026-11-17 第 174 轮：错误态排在「不可用」空态之前。
+         此前失败只写最小占位 g={groupId} ⇒ 界面显示原始 grp_xxx + 空公告/空帖子，
+         用户以为「这个群就是空的」，实际是加载失败。 -->
+    <div v-else-if="loadErr" class="empty" style="padding:20px">
+      <i class="pi pi-exclamation-triangle"></i>
+      群组信息加载失败：{{ loadErr }}
+      <div style="margin-top:6px;font-size:12px;opacity:0.8">这不代表该群组不存在 —— 是请求失败了。可关闭后重开重试。</div>
+    </div>
     <div v-else-if="!g.groupId" class="empty" style="padding:20px">群组信息不可用——VRChat 接口未返回该群组（可能已解散或无权访问）</div>
     <div v-else class="gd">
       <div v-if="bannerUrl" class="gd-banner"><img :src="imgUrl(bannerUrl)" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" /></div>
