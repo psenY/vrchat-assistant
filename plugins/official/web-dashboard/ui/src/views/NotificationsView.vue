@@ -113,12 +113,30 @@ async function act(x, action) {
   const prev = current.value;
   if (action !== 'see') current.value = (current.value || []).filter(i => i.id !== x.id);
   try {
-    const r = await post('/api/dashboard/notification-action', { action, notificationId: x.id });
+    // 2026-11-17 第 157 轮：邀请类通知必须走专用端点。
+    // 原实现一律打 /notification-action（后端固定映射 accept_friend_request / decline_friend_request），
+    // 对「邀请」通知无效 —— 而模板此前只对 friendRequest 显示接受/拒绝按钮，
+    // 所以这个问题被「隐藏」了：用户看到邀请通知，只能标已读或隐藏。
+    // 后端早就有 /notifications/invite-response（PUT /invite/{id}/response），前端从未调用。
+    const kind = kindOf(x);
+    const isInvite = kind === 'invite' || kind === 'requestInvite';
+    const url = isInvite ? '/api/dashboard/notifications/invite-response' : '/api/dashboard/notification-action';
+    const payload = isInvite
+      ? { notificationId: x.id, accept: action === 'accept' }
+      : { action, notificationId: x.id };
+    const r = await post(url, payload);
     if (r && r.error) throw new Error(r.error);
-    toast(action === 'accept' ? '已接受好友申请' : action === 'decline' ? '已拒绝' : action === 'see' ? '已标为已读' : '已隐藏', 'success');
+    const okText = {
+      accept: isInvite ? '已接受邀请' : '已接受好友申请',
+      decline: isInvite ? '已拒绝邀请' : '已拒绝',
+      see: '已标为已读',
+      hide: '已隐藏',
+    };
+    toast(okText[action] || '已完成', 'success');
   } catch (e) {
     current.value = prev;
-    toast(({accept:'接受好友申请失败', decline:'拒绝失败', see:'标记已读失败', hide:'隐藏失败'}[action] || '操作失败') + '：' + (e.message || e), 'error');
+    const failText = { accept: '接受失败', decline: '拒绝失败', see: '标记已读失败', hide: '隐藏失败' };
+    toast((failText[action] || '操作失败') + '：' + (e.message || e), 'error');
   } finally {
     acting.value.delete(key);
   }
@@ -203,9 +221,19 @@ onUnmounted(() => clearInterval(timer));
             <img v-if="x.imageUrl && !isGroupNotif(x)" class="nt-img" :src="x.imageUrl" alt="" loading="lazy" title="查看原图" v-clickable="(e) => (openImage(x.imageUrl))" @error="(e) => { e.target.style.display = 'none'; }" />
           </div>
           <div class="nt-acts">
-            <template v-if="kindOf(x) === 'friendRequest'">
-              <Button size="small" icon="pi pi-check" rounded :loading="acting.has(x.id + ':accept')" aria-label="接受好友申请" title="接受" @click.stop="act(x, 'accept')" />
-              <Button size="small" icon="pi pi-times" rounded text severity="secondary" :loading="acting.has(x.id + ':decline')" aria-label="拒绝好友申请" title="拒绝" @click.stop="act(x, 'decline')" />
+            <!-- 2026-11-17 第 157 轮：邀请类也必须有接受/拒绝。
+                 原实现只有 friendRequest 分支给接受/拒绝，其余（含 invite / requestInvite）
+                 只剩「标为已读 / 隐藏」⇒ 用户收到邀请无法响应。
+                 后端 /notifications/invite-response（PUT /invite/{id}/response）早已存在，前端从未调用。 -->
+            <template v-if="kindOf(x) === 'friendRequest' || kindOf(x) === 'invite' || kindOf(x) === 'requestInvite'">
+              <Button size="small" icon="pi pi-check" rounded :loading="acting.has(x.id + ':accept')"
+                :aria-label="kindOf(x) === 'friendRequest' ? '接受好友申请' : '接受邀请'"
+                :title="kindOf(x) === 'friendRequest' ? '接受' : '接受邀请'"
+                @click.stop="act(x, 'accept')" />
+              <Button size="small" icon="pi pi-times" rounded text severity="secondary" :loading="acting.has(x.id + ':decline')"
+                :aria-label="kindOf(x) === 'friendRequest' ? '拒绝好友申请' : '拒绝邀请'"
+                :title="kindOf(x) === 'friendRequest' ? '拒绝' : '拒绝邀请'"
+                @click.stop="act(x, 'decline')" />
             </template>
             <template v-else>
               <Button size="small" icon="pi pi-envelope" rounded text severity="secondary" :loading="acting.has(x.id + ':see')" aria-label="标为已读" title="标为已读" @click.stop="act(x, 'see')" />
