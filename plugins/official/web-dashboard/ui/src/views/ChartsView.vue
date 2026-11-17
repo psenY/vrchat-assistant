@@ -98,7 +98,11 @@ onMounted(load);
 
       <div class="chart-sec">
         <h3 class="sec-title">在线热图（UTC 小时 · 近 {{ heatRows.length }} 天）</h3>
-        <div v-if="heatRows.length" class="heatmap">
+        <!-- 2026-11-17 第 154 轮：判据从 heatRows.length 改为 heatTotal。
+             heatRows 是**固定的 N 个 day 对象**（后端总会返回近 N 天，hours 全 0 也算），
+             所以「有行」不等于「有数据」⇒ 原判据永远走 v-if 分支，
+             用户看到一片全空网格，而 v-else 的「暂无在线时段数据」提示永远不出现。 -->
+        <div v-if="heatTotal" class="heatmap">
           <div v-for="row in heatRows" :key="row.date" class="hm-row" :title="row.date">
             <span class="hm-date">{{ String(row.date).slice(5).replace('-', '/') }}</span>
             <div class="hm-cells">
