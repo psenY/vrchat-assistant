@@ -30,6 +30,17 @@
 | `/api/dashboard/watchlist` / `tracked` | 添加后移除即可 |
 | `/api/dashboard/favorites/group` / `move` | 分组名/归属改回 |
 
+### 可逆性实测状态（2026-11-17 第 140-141 轮）
+
+| 路由 | 实测结果 | 备注 |
+|---|---|---|
+| `nickname` | **原本不可逆，已修** | 空串被 `if (!nickname) throw` 拒绝（500）。第 140 轮改为空串 = DELETE |
+| `world-note` | 可逆 ✓ | 空串清除正常；副作用：会在 `world_cache` 插入一行 name 为空的记录 |
+| `tracked/memo` | 可逆 ✓ | 写 → 清 都返回 `updated: true`，数据库残留 0 |
+| `dynamic-status` | 可逆 ✓ | 第 138 轮实测：清空后写回原值成功 |
+
+**已验 4 个，其中 1 个原本不可逆。** 说明「归类为可逆」不等于「真的可逆」——必须实测。
+
 **测试规则：操作前必须先 GET 读原值并存下来。**
 
 ## 三、有外部副作用（会改 VRChat 账号状态）
