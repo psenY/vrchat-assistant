@@ -13,6 +13,7 @@ const stats = ref({});
 const gameStats = ref({});
 const heatmap = ref(null);
 const loading = ref(false);
+const loadErr = ref('');   // 2026-11-17 第 173 轮：持久错误态（toast 只存在 3 秒）
 
 // seq 防竞态：加载中切换天数立即发新请求，过期响应丢弃（修复审查#5）
 let seq = 0;
@@ -20,6 +21,7 @@ async function load() {
   const mySeq = ++seq;
   loading.value = true;
   try {
+    loadErr.value = '';
     const settled = await Promise.allSettled([
       get(`/api/dashboard/stats?days=${days.value}`),
       get(`/api/dashboard/game-sessions?days=${days.value}`),
@@ -37,6 +39,10 @@ async function load() {
       // 拼上首个失败原因：用户要知道是「网络不可达」还是「HTTP 500」还是「解析失败」
       const first = settled.find((x) => x.status === 'rejected');
       const why = (first && first.reason && (first.reason.message || String(first.reason))) || '原因未知';
+      // 2026-11-17 第 173 轮：除 toast 外还要持久错误态。
+      // 全失败时三个图表都保留旧值/空 → 各段显示「暂无…数据（需要几天的记录）」
+      // ⇒ 把加载失败说成了「你还没有足够的历史数据」。
+      loadErr.value = why;
       toast('图表数据加载失败：' + why, 'error');
     } else if (okCount < settled.length) {
       // 部分失败：不打断阅读，但留痕（用户能判断图表是否完整）
@@ -94,6 +100,15 @@ onMounted(load);
         <div class="stat-box"><span class="sb-label">动态事件总数</span><b class="sb-val">{{ stats.totalEvents || 0 }}</b></div>
         <div class="stat-box"><span class="sb-label">游玩总时长</span><b class="sb-val">{{ fmtMin(gameStats.totalMinutes) || '0 分钟' }}</b></div>
         <div class="stat-box"><span class="sb-label">游戏会话数</span><b class="sb-val">{{ gameStats.count || 0 }}</b></div>
+      </div>
+
+      <!-- 2026-11-17 第 173 轮：全失败时给出持久横幅。
+           否则三个图表各显示「暂无…数据（需要几天的记录）」——
+           把加载失败说成了「你还没有足够的历史数据」。 -->
+      <div v-if="loadErr" class="empty" style="padding:14px;margin-bottom:12px">
+        <i class="pi pi-exclamation-triangle"></i>
+        图表数据加载失败：{{ loadErr }}
+        <div style="margin-top:6px;font-size:12px;opacity:0.8">下面各段的「暂无数据」可能是失败的假象，不代表真的没有记录 —— 可切换天数或稍后刷新重试。</div>
       </div>
 
       <div class="chart-sec">

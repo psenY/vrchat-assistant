@@ -39,6 +39,10 @@ const FIXED = [
   ['views/WorldsView.vue', 'v-else-if="loadErr"'],
   ['views/NotificationsView.vue', 'v-if="loadErr"'],
   ['views/AvatarsView.vue', 'v-else-if="loadErr"'],
+  // 第 173 轮补齐的 4 个
+  ['views/WeeklyReportView.vue', 'v-else-if="loadErr"'],
+  ['views/BoothView.vue', 'v-else-if="loadErr"'],
+  ['views/ChartsView.vue', 'v-if="loadErr"'],
 ];
 
 describe('加载失败不得伪装成空态', () => {

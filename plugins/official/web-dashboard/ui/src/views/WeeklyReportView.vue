@@ -9,6 +9,7 @@ import { toast } from '../toast.js';
 const days = ref(7);
 const report = ref(null);
 const loading = ref(false);
+const loadErr = ref('');   // 2026-11-17 第 173 轮：持久错误态（toast 只存在 3 秒）
 
 // seq 防竞态：加载中切换天数立即发新请求，过期响应丢弃（修复审查#5）
 let seq = 0;
@@ -16,12 +17,20 @@ async function load() {
   const mySeq = ++seq;
   loading.value = true;
   try {
+    loadErr.value = '';
     const r = await get(`/api/dashboard/weekly-report?days=${days.value}`);
     if (mySeq !== seq) return;
     if (r && r.error) throw new Error(r.error);
     report.value = r;
   } catch (e) {
-    if (mySeq === seq) { report.value = null; toast('加载周报失败：' + (e.message || e), 'error'); }
+    // 2026-11-17 第 173 轮：除 toast 外还要持久错误态。
+    // report=null 会让界面落到「暂无报告数据（事件库为空或未认证）」——
+    // 把加载失败说成了「你没有数据」。
+    if (mySeq === seq) {
+      report.value = null;
+      loadErr.value = String(e.message || e);
+      toast('加载周报失败：' + (e.message || e), 'error');
+    }
   } finally {
     if (mySeq === seq) loading.value = false;
   }
@@ -57,6 +66,12 @@ onMounted(load);
     </div>
 
     <div v-if="loading && !report" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
+    <!-- 2026-11-17 第 173 轮：错误态排在空态之前（断网时不能显示「暂无报告数据」） -->
+    <div v-else-if="loadErr" class="empty" style="padding:28px">
+      <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
+      加载周报失败：{{ loadErr }}
+      <div style="margin-top:8px;font-size:12px;opacity:0.8">这不代表没有报告数据 —— 是请求本身失败了。可切换时间范围重试。</div>
+    </div>
     <div v-else-if="!report" class="empty" style="padding:28px">暂无报告数据（事件库为空或未认证）</div>
 
     <div v-else class="wr-body">
