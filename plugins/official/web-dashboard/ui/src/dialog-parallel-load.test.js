@@ -48,7 +48,11 @@ describe('世界弹窗加载', () => {
     // land() 内部有自己的 try/catch
     expect(body, '缺单项 try/catch').toMatch(/const land = async \(url, assign\) => \{\s*try \{/);
     // 每次落位前必须校验序号（防旧响应覆盖新世界）
-    expect(body, '缺序号校验').toContain('worldGuard.isCurrent(rec)');
+    // ⚠️ 不能只查字符串存在（2026-11-17 第 56 轮变异实测）：
+    // 把 `if (!worldGuard.isCurrent(rec)) return;` 改成 `if (false) return;` 后，
+    // isCurrent(rec) 那串仍在源码里 ⇒ 测试绿，但守卫已失效。
+    // 必须断言「if 真的在用它」这一完整语句。
+    expect(body, '缺序号校验（if 未真正使用 isCurrent）').toMatch(/if \(!worldGuard\.isCurrent\(rec\)\) return;/);
   });
 
   it('后端 error / message 失败不得写进正常态', () => {
@@ -77,7 +81,12 @@ describe('群组弹窗加载（第 53 轮）', () => {
   });
 
   it('每一路都必须保留序号校验与失败判定', () => {
-    expect(body, '缺序号校验').toContain('loadGuard.isCurrent(rec)');
+    // 同 L51：只查字符串存在会被 if(false) 绕过，断言完整语句。
+    // ⚠️ 还要数**数量**（2026-11-17 第 56 轮第二次变异实测）：GroupDialog 里有 3 处
+    // isCurrent 守卫（land() 里 1 处 + 主流程 2 处），把 land 里那处改成 if(false) 后
+    // 另外两处仍在 ⇒ match 照样命中，测试绿。必须断言「每一路都有守卫」。
+    const guardCount = [...body.matchAll(/if \(!loadGuard\.isCurrent\(rec\)\) return;/g)].length;
+    expect(guardCount, 'loadGroup 里的序号守卫数量应为 3（land 1 + 主流程 2），实际 ' + guardCount).toBe(3);
     expect(body, '缺 error 判定').toContain('!v.error');
     expect(body, '缺 message 失败判定').toMatch(/v\.message[^\n]*失败/);
   });
