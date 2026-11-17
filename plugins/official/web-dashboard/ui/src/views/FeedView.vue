@@ -929,7 +929,10 @@ onUnmounted(() => {
 .world-link:hover { background: color-mix(in srgb, var(--accent-2) 22%, transparent); }
 /* 2026-10-16 恢复（用户 2026-09-24 定案）：目的地/来源各绑成一组 ⇒ 房间信息不再被世界名挤到第二行 */
 .dest-group, .src-group { display: inline-flex; align-items: center; gap: 6px; min-width: 0; flex: 0 1 auto; }
-.inst { color: var(--text-dim); font-size: 10.5px; background: var(--surface-3); padding: 1px 6px; border-radius: 5px; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+/* 2026-11-17 第 204 轮：flex: none 让它在 flex 容器里**不收缩** ⇒ 长内容撑破父容器
+   （实测 360px 下「好友+ · JP · 40637」溢出 34px、「公开 · JP · 78068」溢出 37px）。
+   改为 flex: 0 1 auto + min-width: 0，允许收缩并让 ellipsis 生效。 */
+.inst { color: var(--text-dim); font-size: 10.5px; background: var(--surface-3); padding: 1px 6px; border-radius: 5px; flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
 /* 状态灯 */
 .slamp {
