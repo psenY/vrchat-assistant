@@ -426,7 +426,10 @@ async function refresh() {
 .header-bell-dot { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--danger); color: var(--on-overlay); font-size: 9px; font-weight: 700; line-height: 16px; text-align: center; box-sizing: border-box; }
 .to-top { position: fixed; right: 18px; bottom: 76px; z-index: 50; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface-3); color: var(--text); cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px var(--shadow-soft); transition: transform 0.12s, border-color 0.12s; }
 .to-top:hover { border-color: var(--accent); transform: translateY(-1px); }
-@media (max-width: 899px) { .to-top { bottom: 70px; right: 12px; width: 34px; height: 34px; } }
+/* 2026-11-17 第 93 轮：小屏把 .to-top 从 38px **缩小到 34px** —— 方向反了。
+   移动端手指更粗、目标应更大（Apple HIG 建议 44×44，WCAG 2.2 AA 底线 24×24）。
+   实测 360px 下 34×34 是全文最小的可点元素（其余均 ≥36）。改为 44×44。 */
+@media (max-width: 899px) { .to-top { bottom: 70px; right: 12px; width: 44px; height: 44px; } }
 .nav-badge { background: var(--danger); color: var(--on-accent); font-size: 9px; border-radius: 8px; padding: 0 4px; margin-left: 4px; line-height: 14px; display: inline-block; vertical-align: 1px; }
 .drawer-nav { display: flex; flex-direction: column; gap: 2px; }
 .drawer-group { font-size: 10px; color: var(--text-dim); margin: 10px 8px 3px; text-transform: uppercase; letter-spacing: 0.06em; }
