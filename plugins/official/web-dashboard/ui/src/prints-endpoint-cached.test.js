@@ -33,19 +33,25 @@ const PLUG = path.resolve(SRC, '../..');
 const state = readFileSync(path.join(PLUG, 'server/state.js'), 'utf8');
 const idx = readFileSync(path.join(PLUG, 'index.js'), 'utf8');
 
-describe('prints 接口缓存', () => {
-  it('state.js 必须有 prints 的 TTL 与初始槽位', () => {
-    expect(state, '缺 prints 的 TTL').toMatch(/prints:\s*\d+\s*\*\s*60_000/);
-    expect(state, '缺 prints 的初始槽位').toMatch(/prints:\s*\{\s*at:\s*0,\s*data:\s*null\s*\}/);
-  });
+describe('prints / gallery 接口缓存', () => {
+  // 第 200 轮扩展：gallery 与 prints 完全同型（同样无缓存，实测 8.1s / 10.4s）
+  for (const key of ['prints', 'gallery']) {
+    it('state.js 必须有 ' + key + ' 的 TTL 与初始槽位', () => {
+      expect(state, '缺 ' + key + ' 的 TTL').toMatch(new RegExp(key + ':\\s*\\d+\\s*\\*\\s*60_000'));
+      expect(state, '缺 ' + key + ' 的初始槽位').toMatch(new RegExp(key + ':\\s*\\{\\s*at:\\s*0,\\s*data:\\s*null\\s*\\}'));
+    });
+  }
 
-  it('index.js 的 prints 路由必须命中缓存并回写', () => {
-    const i = idx.indexOf("path: '/api/dashboard/prints'");
-    expect(i, '找不到 prints 路由').toBeGreaterThan(-1);
-    const seg = idx.slice(i, i + 1600);
-    expect(seg, '没查缓存 ⇒ 每次都走 VRChat API').toMatch(/getCached\(dashboardState,\s*'prints'\)/);
-    expect(seg, '没回写缓存 ⇒ 永不命中').toMatch(/setCached\(dashboardState,\s*'prints'/);
-  });
+  for (const [route, toolName] of [['prints', 'get_prints'], ['gallery', 'get_gallery_images']]) {
+    it('index.js 的 ' + route + ' 路由必须命中缓存并回写', () => {
+      const i = idx.indexOf("path: '/api/dashboard/" + route + "'");
+      expect(i, '找不到 ' + route + ' 路由').toBeGreaterThan(-1);
+      const seg = idx.slice(i, i + 1600);
+      expect(seg, '没查缓存 ⇒ 每次都走 VRChat API').toMatch(new RegExp('getCached\\(dashboardState,\\s*\'' + route + '\'\\)'));
+      expect(seg, '没回写缓存 ⇒ 永不命中').toMatch(new RegExp('setCached\\(dashboardState,\\s*\'' + route + '\''));
+      expect(seg, '工具名不对').toContain(toolName);
+    });
+  }
 
   it('反向断言：缓存检查必须在调用 API 之前', () => {
     const i = idx.indexOf("path: '/api/dashboard/prints'");

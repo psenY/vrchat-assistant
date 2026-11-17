@@ -720,7 +720,15 @@ export default function register(api) {
       try {
         const url = new URL(req.url, 'http://localhost');
         const limit = parseLimit(url.searchParams.get('limit') || 100, 100, 100);
+        // 2026-11-17 第 200 轮：加缓存。此前与 prints 同型（无缓存），
+        // 直接测两次 8.14s / 10.37s —— 每次都走 VRChat API。
+        const hit = getCached(dashboardState, 'gallery');
+        if (hit) {
+          api.tools.call('get_gallery_images', { limit }).then((r) => setCached(dashboardState, 'gallery', r)).catch(() => {});
+          return sendJson(res, hit);
+        }
         const r = await api.tools.call('get_gallery_images', { limit });
+        setCached(dashboardState, 'gallery', r);
         sendJson(res, r);
       } catch (e) {
         sendJson(res, { images: [], error: String(e.message || e) });

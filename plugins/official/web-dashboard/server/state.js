@@ -9,6 +9,8 @@ export const CACHE_TTLS = Object.freeze({
   // 前端 prints 视图因此是 23 个视图里最慢的（3155ms，98% 花在这个接口）。
   // 照片列表变化不频繁（只有用户在游戏里拍照才变）⇒ 30 分钟足够。
   prints: 30 * 60_000,
+  // 2026-11-17 第 200 轮：gallery 与 prints 同型（同样无缓存，实测两次 8.1s / 10.4s）。
+  gallery: 30 * 60_000,
 });
 
 export function createDashboardState() {
@@ -20,6 +22,7 @@ export function createDashboardState() {
     favoriteFriends: { at: 0, data: null },
     coPlay: { at: 0, data: null },
     prints: { at: 0, data: null },
+    gallery: { at: 0, data: null },
     worldRefillRunning: false,
   };
 }
