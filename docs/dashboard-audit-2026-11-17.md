@@ -198,13 +198,29 @@
     http://<你的地址>:8799/dashboard
     右上角切「浅色 / 深色 / 跟随系统」——三态都应立即生效并记住
     窗口宽度从 1280 拖到 360——侧栏在 <900px 变成底部导航，内容不该溢出
-    滚到底部——右下角出现「回到顶部」圆按钮（44×44）
-    打开任意好友资料——9 个 tab 可以横向滑动，右缘有渐隐提示
+    滚到底部——右下角出现「回到顶部」圆按钮
+              桌面 38×38 / 移动端（<900px）44×44（第 93 轮修正：原小屏是 34px，方向反了）
+    打开任意好友资料——9 个 tab（信息 / 共同好友 / 共同群组 / 群组 / 创建的世界 /
+              收藏的世界 / 创建的模型 / 活动记录 / 原始 JSON）
+              桌面 1280px 全部放得下（668=668，不需要滚）
+              小屏（<900px）内容宽 895px > 容器 279px ⇒ **可横向滑动**
+              （滚动容器是 .p-tablist-content，不是外层 .p-tablist）
 
 ### 跑测试
 
-    cd plugins/official/web-dashboard/ui && npx vitest run     # 期望 390 passed
+    cd plugins/official/web-dashboard/ui && npx vitest run     # 期望 579 passed（131 个测试文件）
     cd /workspace/vrchat-assistant && npm test                  # 期望 542 passed
+
+    注：UI 侧的用例数会随护栏增加而变化。**判断「是否正常」看 fail 数是否为 0**，
+    而不是看 passed 数是否等于某个具体值 —— 后者每加一条护栏就变。
+
+### 如果跑测试看到这些，属正常
+
+    · UI 侧 passed 数变了（护栏会增加）—— 只看 fail 是否 0
+    · 三个时区的结果必须一致（TZ=UTC / Asia/Shanghai / America/New_York 各跑一遍）
+    · 偶发 1 个失败再跑一次通过 ⇒ 时序敏感，重跑确认；连跑两次都失败才是真问题
+    · npm test 里的 frontend-catch-guard 会报「基线里有僵尸条目」⇒ 说明有人修好了缺陷
+      但没删基线，删掉那条即可（这是护栏的设计意图，不是测试坏了）
 
 ### 抽查一条修复的真实性
 
