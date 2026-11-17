@@ -13,6 +13,11 @@ const blocked = ref([]);
 const muted = ref([]);
 const loading = ref(false);
 const acting = ref('');
+// 2026-11-17 第 55 轮：后端在 VRChat 端点失败时返回 { blocked: null, muted: null }（不是 []）。
+// 实测 /auth/user/blocked 与 /auth/user/muted 稳定 404（VRChat 已改端点），
+// 而前端 (r && r.blocked) || [] 把 null 变成 [] ⇒ 界面显示「暂无屏蔽记录」，
+// 把「接口不可用」说成「你没有屏蔽任何人」。
+const loadErr = ref('');
 
 const list = computed(() => (tab.value === 'blocked' ? blocked.value : muted.value));
 const kindLabel = computed(() => (tab.value === 'blocked' ? '屏蔽' : '静音'));
@@ -20,12 +25,22 @@ const kindLabel = computed(() => (tab.value === 'blocked' ? '屏蔽' : '静音')
 async function load() {
   if (loading.value) return;
   loading.value = true;
+  loadErr.value = '';
   try {
     const r = await get('/api/dashboard/moderation');
-    blocked.value = (r && r.blocked) || [];
-    muted.value = (r && r.muted) || [];
+    if (r && r.error) throw new Error(String(r.error));
+    // null = 上游端点失败（≠ [] 表示确实没有）⇒ 不写正常态，走错误态
+    const bNull = !r || r.blocked === null || r.blocked === undefined;
+    const mNull = !r || r.muted === null || r.muted === undefined;
+    if (bNull && mNull) {
+      loadErr.value = 'VRChat 屏蔽/静音接口暂不可用（后端返回空）';
+      return;
+    }
+    if (!bNull) blocked.value = Array.isArray(r.blocked) ? r.blocked : [];
+    if (!mNull) muted.value = Array.isArray(r.muted) ? r.muted : [];
   } catch (e) {
-    toast('加载屏蔽列表失败：' + (e.message || e), 'error');
+    loadErr.value = String((e && e.message) || e);
+    toast('加载屏蔽列表失败：' + ((e && e.message) || e), 'error');
   } finally {
     loading.value = false;
   }
@@ -75,6 +90,13 @@ onMounted(load);
     </div>
 
     <div v-if="loading && !list.length" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
+    <!-- 2026-11-17 第 55 轮：错误态插在空态之前。后端返回 null（上游 404）时，
+         旧代码把 null 变成 [] ⇒ 显示「暂无屏蔽记录」，把「接口不可用」说成「你没屏蔽人」。 -->
+    <div v-else-if="loadErr" class="empty" style="padding:24px">
+      <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
+      屏蔽列表加载失败：{{ loadErr }}
+      <div style="margin-top:12px"><Button size="small" icon="pi pi-refresh" label="重试" :loading="loading" @click="load" /></div>
+    </div>
     <div v-else-if="!list.length" class="empty" style="padding:24px">暂无{{ kindLabel }}记录</div>
     <div v-else class="md-list">
       <div v-for="x in list" :key="x.userId" class="md-row">
