@@ -45,6 +45,15 @@ describe('.inst 不得撑破容器', () => {
     expect(m[0], '缺 min-width: 0 ⇒ ellipsis 在 flex 里不生效').toMatch(/min-width:\s*0/);
   });
 
+  it('反向断言：.inst 规则本身仍在（防整段被删导致前两条判据空转）', () => {
+    // 第 89 轮的护栏规范要求：扫源码的护栏必须有反向断言，
+    // 否则被扫的那段被删掉时，正断言会静默通过（第一条判据会失败，
+    // 但若有人把 m 的判据也改了，就没兜底了）。这条锁住「规则存在」这个前提。
+    const m = feed.match(/\.inst \{[^}]*\}/);
+    expect(m, '.inst 规则被删了整个判据失去意义').toBeTruthy();
+    expect(m[0].length, '.inst 规则异常短（内容被删空？）').toBeGreaterThan(60);
+  });
+
   it('反向断言：ellipsis 三件套仍在', () => {
     const m = feed.match(/\.inst \{[^}]*\}/);
     expect(m[0], '缺 overflow: hidden').toMatch(/overflow:\s*hidden/);
