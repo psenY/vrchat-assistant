@@ -12,6 +12,9 @@ const friends = ref(null);
 const loading = ref(false);
 // 还有几项在飞（并行加载后，三项各自完成；0 表示全部落位）
 const pending = ref(0);
+// 各列表的加载错误（2026-11-17 第 54 轮）：此前失败只在 toast 里闪一下，
+// 关掉后界面回到「暂无收藏世界」—— 把「加载失败」说成「你确实没有收藏」。
+const errs = ref({ worlds: '', avatars: '', friends: '' });
 const removing = ref(new Set());
 
 // 收藏夹 tag → 友好名（worlds0=收藏夹1, worlds1=收藏夹2 ...）
@@ -42,6 +45,7 @@ function tagNum(tag) {
 
 async function load() {
   loading.value = true;
+  errs.value = { worlds: '', avatars: '', friends: '' };
   try {
     // 2026-11-17 第 51 轮：**groups 请求此前是三个任务之前的一个 await** ——
     // 实测它是**最慢的那个**（单独 20.2s、并发时 26.1s），而 worlds/friends 只要 5ms。
@@ -78,6 +82,8 @@ async function load() {
       } catch (e) {
         // 单项失败只报自己，不影响其它两项（旧的单个 try/catch 会一起拖掉）；
         // 且**不清空**已有数据 —— 保持旧值，用户不会看到「原本 21 个世界突然变成 0 个」。
+        const key = name === '世界' ? 'worlds' : name === '模型' ? 'avatars' : name === '好友' ? 'friends' : '';
+        if (key) errs.value = { ...errs.value, [key]: String((e && e.message) || e) };
         toast('加载收藏' + name + '失败：' + ((e && e.message) || e), 'error');
       } finally {
         pending.value = Math.max(0, pending.value - 1);
@@ -252,6 +258,14 @@ const statusText = (f) => {
         <!-- 世界收藏 -->
         <TabPanel value="worlds">
           <div v-if="loading && !worlds" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
+          <!-- 2026-11-17 第 54 轮：错误态插在空态**之前**。此前失败只在 toast 里闪一下，
+               关掉后界面回到「暂无收藏世界」—— 把「加载失败」说成「你确实没有收藏」。
+               现在有可重试的内联错误态，与 AvatarDialog 同一形态。 -->
+          <div v-else-if="errs.worlds && !worlds" class="empty" style="padding:24px">
+            <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
+            收藏世界加载失败：{{ errs.worlds }}
+            <div style="margin-top:12px"><Button size="small" icon="pi pi-refresh" label="重试" :loading="loading" @click="reload" /></div>
+          </div>
           <div v-else-if="worlds && !worlds.length" class="empty" style="padding:24px">暂无收藏世界——在 Worlds 页点 ☆ 收藏，或从动态里打开世界后收藏</div>
           <div v-else>
             <div v-if="worldChips.length > 2" class="fv-chips" role="group" aria-label="收藏夹筛选">
@@ -304,6 +318,11 @@ const statusText = (f) => {
         <!-- 模型收藏 -->
         <TabPanel value="avatars">
           <div v-if="loading && !avatars" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
+          <div v-else-if="errs.avatars && !avatars" class="empty" style="padding:24px">
+            <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
+            收藏模型加载失败：{{ errs.avatars }}
+            <div style="margin-top:12px"><Button size="small" icon="pi pi-refresh" label="重试" :loading="loading" @click="reload" /></div>
+          </div>
           <div v-else-if="avatars && !avatars.length" class="empty" style="padding:24px">暂无收藏的模型——在 Avatars 页点 ☆ 收藏</div>
           <div v-else>
             <div v-if="avatarChips.length > 2" class="fv-chips" role="group" aria-label="收藏夹筛选">
@@ -329,6 +348,11 @@ const statusText = (f) => {
         <!-- 好友收藏 -->
         <TabPanel value="friends">
           <div v-if="loading && !friends" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
+          <div v-else-if="errs.friends && !friends" class="empty" style="padding:24px">
+            <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
+            收藏好友加载失败：{{ errs.friends }}
+            <div style="margin-top:12px"><Button size="small" icon="pi pi-refresh" label="重试" :loading="loading" @click="reload" /></div>
+          </div>
           <div v-else-if="friends && !friends.length" class="empty" style="padding:24px">暂无收藏的好友——在好友卡片或资料弹窗点 ☆ 收藏</div>
           <div v-else>
             <div v-if="friendChips.length > 2" class="fv-chips" role="group" aria-label="收藏夹筛选">
