@@ -44,6 +44,8 @@ const FIXED = [
   // 第 174 轮：两个弹窗（此前失败只写最小占位 / 静默）
   ['components/GroupDialog.vue', 'v-else-if="loadErr"'],
   ['components/WorldDialog.vue', 'v-else-if="loadErr"'],
+  // 第 181 轮：RecommendView（原来靠 data.error，catch 路径仍会伪装）
+  ['views/RecommendView.vue', 'loadErr'],
 ];
 
 describe('加载失败不得伪装成空态', () => {

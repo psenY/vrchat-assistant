@@ -8,6 +8,7 @@ import { toast } from '../toast.js';
 const theme = ref('default');
 const data = ref(null);
 const loading = ref(false);
+const loadErr = ref('');   // 2026-11-17 第 181 轮：持久错误态（toast 只存在 3 秒）
 
 const THEMES = [
   { v: 'default', l: '综合' },
@@ -23,12 +24,20 @@ async function load() {
   const mySeq = ++seq;
   loading.value = true;
   try {
+    loadErr.value = '';
     const r = await get(`/api/dashboard/recommend-worlds?theme=${theme.value}`, 40000);
     if (mySeq !== seq) return;
     if (r && r.error) throw new Error(r.error);
     data.value = r;
   } catch (e) {
-    if (mySeq === seq) { data.value = null; toast('加载推荐失败：' + (e.message || e), 'error'); }
+    // 2026-11-17 第 181 轮：除 toast 外还要持久错误态。
+    // data=null 会让界面落到「暂无推荐（可先 rate_world / mark_world_visited 积累反馈）」——
+    // 把加载失败说成了「你还没积累足够反馈」，用户会去攒反馈而不是重试。
+    if (mySeq === seq) {
+      data.value = null;
+      loadErr.value = String(e.message || e);
+      toast('加载推荐失败：' + (e.message || e), 'error');
+    }
   } finally {
     if (mySeq === seq) loading.value = false;
   }
@@ -99,7 +108,12 @@ onMounted(load);
 
     <div v-if="loading && !data" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
     <div v-else-if="!recs.length" class="empty" style="padding:24px">
-      {{ data && data.error ? '推荐失败：' + data.error : '暂无推荐（可先 rate_world / mark_world_visited 积累反馈，或稍后重试）' }}
+      <template v-if="loadErr">
+        加载推荐失败：{{ loadErr }}
+        <div style="margin-top:8px;font-size:12px;opacity:0.8">这不代表没有推荐 —— 是请求本身失败了。可切换主题或稍后重试。</div>
+      </template>
+      <template v-else-if="data && data.error">推荐失败：{{ data.error }}（可稍后重试）</template>
+      <template v-else>暂无推荐（可先 rate_world / mark_world_visited 积累反馈，或稍后重试）</template>
     </div>
     <div v-else class="rc-list">
       <button v-for="w in recs" :key="w.worldId || w.name" class="rc-card" :disabled="!w.canOpen" @click="w.canOpen && openWorld(w.worldId)">
