@@ -891,7 +891,10 @@ function initKeyboard() {
       store.quickSearchOpen = !store.quickSearchOpen;
       return;
     }
-    // Alt/Ctrl + 数字 切换视图（输入框中不响应）
+    // Alt + 数字 切换视图（输入框中不响应）
+    // 2026-11-17 第 188 轮：此前注释声称两种修饰键都可用，但下行只判 e.altKey —— 注释错了。
+    // 实测 Ctrl+1 / Cmd+1 在本应用里**不切换视图**（浏览器会拿去切标签页，这是对的，别抢）。
+    // 若将来要支持 Ctrl+数字，需同时改实现与注释。
     if (e.altKey && /^[1-9]$/.test(e.key) && !isTyping(e.target)) {
       e.preventDefault();
       const v = VIEW_HOTKEYS[Number(e.key) - 1];
