@@ -1,6 +1,14 @@
 #!/usr/bin/env python3
 '''guard-targets.py —— 查一条护栏读的是哪些文件，并给出可变异锚点建议。
 
+⚠️ 局限（第 233 轮实测）：候选锚点只是「该文件里看起来像类名/属性绑定的字符串」，
+   **不理解护栏断言的是哪一段**。用它自动生成变异时，约 1/3 的候选会「改完不红」，
+   而那通常不是假护栏，而是：
+     · 锚点在另一个文件（护栏扫多文件，脚本只报第一个）
+     · 改法破坏语法但文本断言仍成立（如 not.toMatch 类判据）
+     · 锚点不在被断言的那个分支里
+   ⇒ 候选锚点是**起点**，不是答案。改完不红时先判断「变异是否真的碰到了被断言的路径」。
+
 背景（2026-11-17 第 230 轮）：抽查护栏咬合力时两次误判「假护栏」，
 根因是变异改在了护栏根本没读的文件上。这个脚本先回答「它读什么」。
 
@@ -60,9 +68,14 @@ def main():
                 if not f.endswith('.test.js'): continue
                 p = os.path.join(dp, f)
                 if 'readFileSync' not in open(p, encoding='utf-8').read(): continue
+                txt = open(p, encoding='utf-8').read()
                 single, walkall, dyn = parse_targets(p)
                 scope = '全仓遍历' if walkall else (', '.join(single) or '动态')
-                print('%-52s  %s' % (os.path.relpath(p, root), scope))
+                # ⚠️ 用 \.to\w+ 而不是 \.(toMatch|toBe)\( —— 后者会漏掉 toBeGreaterThan /
+                #    toBeGreaterThanOrEqual / toBeTruthy（toBe 后面还有字符，不紧跟括号）。
+                #    第 233 轮实测：accent2-contrast 被数成 1 条，实际 5 条。
+                n_assert = len(re.findall(r'\.to\w+\(', txt))
+                print('%-48s  %-30s  %d 断言' % (os.path.relpath(p, root), scope[:30], n_assert))
         return 0
 
     if not a.guard:
