@@ -137,7 +137,7 @@
 
 ## 四、护栏体系（90 轮累计）
 
-    UI 侧   150 个测试文件 / 625 条用例
+    UI 侧   150 个测试文件 / 628 条用例
     主套件  542 条
     三时区  UTC / Asia+8 / America/New_York 全部一致
 
@@ -272,8 +272,8 @@
 
 ### 跑测试
 
-    cd plugins/official/web-dashboard/ui && npx vitest run     # 期望 625 passed（150 个测试文件）
-    cd /workspace/vrchat-assistant && npm test                  # 期望 625 passed
+    cd plugins/official/web-dashboard/ui && npx vitest run     # 期望 628 passed（150 个测试文件）
+    cd /workspace/vrchat-assistant && npm test                  # 期望 628 passed
 
     注：UI 侧的用例数会随护栏增加而变化。**判断「是否正常」看 fail 数是否为 0**，
     而不是看 passed 数是否等于某个具体值 —— 后者每加一条护栏就变。

@@ -293,7 +293,8 @@ const rawJson = computed(() => {
             <span v-if="onlineFriends" class="ud-online" :title="'在线好友数'"><i class="pi pi-users"></i>{{ onlineFriends }}</span>
           </div>
           <div class="ud-status">
-            <span class="ud-dot" :style="{ background: STATUS_COLORS[statusValue] || '#596778' }"></span>
+            <!-- 2026-11-17 第 251 轮：兜底色原为硬编码 #596778（蓝调），改为令牌 -->
+            <span class="ud-dot" :style="{ background: STATUS_COLORS[statusValue] || 'var(--status-offline)' }"></span>
             <span>{{ statusText }}</span>
             <span v-if="instanceName" class="text-dim"> · {{ instanceName }}</span>
             <span v-else-if="!isOnline" class="text-dim"> · 离线</span>
