@@ -5,6 +5,10 @@ export const CACHE_TTLS = Object.freeze({
   favoriteWorlds: 30 * 60_000,   // 收藏世界（逐个查详情 ~7s）：30 分钟
   favoriteFriends: 10 * 60_000,  // 收藏好友：10 分钟
   coPlay: 10 * 60_000,           // 最近一起玩（DB 聚合 7 天同屏）：10 分钟
+  // 2026-11-17 第 199 轮：prints 此前**完全没有缓存**，每次走 VRChat API 实测 3.1-6.4s。
+  // 前端 prints 视图因此是 23 个视图里最慢的（3155ms，98% 花在这个接口）。
+  // 照片列表变化不频繁（只有用户在游戏里拍照才变）⇒ 30 分钟足够。
+  prints: 30 * 60_000,
 });
 
 export function createDashboardState() {
@@ -15,6 +19,7 @@ export function createDashboardState() {
     favoriteWorlds: { at: 0, data: null },
     favoriteFriends: { at: 0, data: null },
     coPlay: { at: 0, data: null },
+    prints: { at: 0, data: null },
     worldRefillRunning: false,
   };
 }

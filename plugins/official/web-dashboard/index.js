@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseLimit, readJsonBody, sendHtml, sendJson } from './server/http.js';
-import { CACHE_TTLS, createDashboardState, setCached } from './server/state.js';
+import { CACHE_TTLS, createDashboardState, getCached, setCached } from './server/state.js';
 import { safeModeBlockIrreversible } from './server/safe-mode.js';
 import { registerSearchRoutes, userSearchSub } from './server/routes/search.js';
 import { readLoggerEntries, loggerFileInfo } from './server/logger-file.js';
@@ -902,7 +902,16 @@ export default function register(api) {
       try {
         const url = new URL(req.url, 'http://localhost');
         const limit = parseLimit(url.searchParams.get('limit') || 100, 100, 100);
+        // 2026-11-17 第 199 轮：加缓存。此前**每次**都走 VRChat API（实测 3.1-6.4s），
+        // 前端 prints 视图因此是 23 个视图里最慢的（3155ms，98% 花在这个接口）。
+        // 与 favorites 同款 stale-while-revalidate：有旧缓存先秒回，后台刷新。
+        const hit = getCached(dashboardState, 'prints');
+        if (hit) {
+          api.tools.call('get_prints', { limit }).then((r) => setCached(dashboardState, 'prints', r)).catch(() => {});
+          return sendJson(res, hit);
+        }
         const r = await api.tools.call('get_prints', { limit });
+        setCached(dashboardState, 'prints', r);
         sendJson(res, r);
       } catch (e) {
         sendJson(res, { prints: [], error: String(e.message || e) });
