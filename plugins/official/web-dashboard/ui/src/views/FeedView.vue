@@ -342,10 +342,25 @@ onMounted(() => {
   }
   // 滚动监听兜底：双保险确保触底一定触发（observer 在某些滚动容器下可能失效）
   if (rootEl) {
+    // 2026-11-17 第 104 轮：滚动触发必须节流。
+    // 实测（feed 视图，1758 节点 / 5532px）：不节流时连续滚动会产生
+    //   longtask 5-11 个，单个 123-354ms，p95 帧耗时 66.8ms，max 450ms（明显卡顿）。
+    // 原因：fillFeed 的守卫（store.feedLoadingMore）只能挡住「请求进行中」的重复调用，
+    // 请求返回后守卫复位，下一帧 scroll 又发一次 ⇒ 滚动期间反复触发完整重渲染。
+    // 修法：rAF + 200ms 时间窗，一屏最多触发 5 次。
+    let scrollRaf = 0;
+    let lastFill = 0;
     onScroll = () => {
-      if (rootEl.scrollTop + rootEl.clientHeight >= rootEl.scrollHeight - 240) {
-        fillFeed();
-      }
+      if (scrollRaf) return;
+      scrollRaf = requestAnimationFrame(() => {
+        scrollRaf = 0;
+        const now = Date.now();
+        if (now - lastFill < 200) return;
+        if (rootEl.scrollTop + rootEl.clientHeight >= rootEl.scrollHeight - 240) {
+          lastFill = now;
+          fillFeed();
+        }
+      });
     };
     rootEl.addEventListener('scroll', onScroll, { passive: true });
   }
