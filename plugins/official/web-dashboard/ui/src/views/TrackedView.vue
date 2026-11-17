@@ -222,7 +222,7 @@ onMounted(load);
   <div class="tk">
     <div class="tk-head">
       <div class="tk-title">
-        <h2><i class="pi pi-eye"></i> 非好友追踪</h2>
+        <h2><i class="pi pi-user-plus"></i> 非好友追踪</h2>
         <span class="tk-count">{{ trackedCount }} 人 · 每小时自动刷新资料，记录 bio/状态/头像变化</span>
       </div>
       <div class="tk-tools">
@@ -265,7 +265,7 @@ onMounted(load);
 
     <div v-if="items === null" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
     <div v-else-if="!filtered.length" class="empty" style="padding:24px">
-        <i class="pi pi-eye empty-icon" aria-hidden="true"></i>
+        <i class="pi pi-user-plus empty-icon" aria-hidden="true"></i>
       {{ q ? '无匹配的追踪用户' : '暂无追踪用户——好友动态中出现过的非好友会自动加入，也可点「添加追踪」手动指定' }}
     </div>
     <div v-else class="tk-list">
