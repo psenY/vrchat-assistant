@@ -44,7 +44,10 @@ describe('焦点可见性', () => {
         totalFocus += 1;
         const cls = m[1];
         // 同一文件里必须有该类的 :focus-visible
-        if (!new RegExp('\\.' + cls + ':focus-visible').test(s)) {
+        // 2026-11-17 第 242 轮：原判据 `new RegExp('\\.' + cls + ':focus-visible')` 是**子串匹配**，
+        // `.lv-q:focus-visible` 也能匹配 `.lv-q:focus-visibleX` ⇒ 把伪类改成不存在的名字仍通过（变异实测）。
+        // 加尾部边界：后面不能再跟字母/横线（允许空白、逗号、花括号、冒号）。
+        if (!new RegExp('\\.' + cls + ':focus-visible(?![\\w-])').test(s)) {
           const line = s.slice(0, m.index).split('\n').length;
           missing.push(path.relative(SRC, p) + ':' + line + '  .' + cls);
         }
