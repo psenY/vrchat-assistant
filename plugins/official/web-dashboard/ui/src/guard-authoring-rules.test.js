@@ -40,8 +40,36 @@ describe('护栏写法规范', () => {
     for (const { rel, src } of guards) {
       if (!isSourceScanning(src)) continue;
       if (/guard-authoring-rules/.test(rel)) continue;
-      const hasReverse = /toBeGreaterThan|toBeLessThan|matchAll\(/.test(src);
-      if (!hasReverse) bad.push(rel);
+      // 2026-11-17 第 229 轮：原判据含 matchAll( —— 但 matchAll 只是**遍历源码**，
+      // 任何扫源码的护栏都必然用它 ⇒ 这条判据恒真，等于没检查。
+      // 实测：9 个扫源码的护栏缺反向断言却全部通过（App-auth-timeout /
+      // dialog-parallel-load / dialog-profile-defaults / error-state-before-empty /
+      // event-badge-severity-guard / favorites-parallel-load / keyboard-viewport /
+      // null-vs-empty / seq-guard）。
+      // 只保留真正的数量断言（toBeGreaterThan / toBeLessThan / toBeGreaterThanOrEqual…）。
+      // 也接受显式的「反向断言」注释块（有些护栏用 toEqual([]) + 下界表达）。
+      // ⚠️ 第一版修正时我还留了 hasReverseComment（注释里出现「反向断言」就算过）——
+      //    变异实测：删掉真实的数量断言、只在同一块里留一行注释，判据仍然通过。
+      //    ⇒ 注释不是断言。
+      //
+      // ⚠️ 但也不能只认 toBeGreaterThan/toBeLessThan：group-chip-same-source 用的是
+      //    expect(defined, ...).toBe(1) —— 数字 toBe 同样是计数断言（真实计数比对），
+      //    被误报。放宽到「数字形式的 toBe」。
+      // 判据：反向断言必须是对**扫到的数量**做比较，两种合法形式：
+      //   ① 上下界：toBeGreaterThan / toBeLessThan
+      //   ② 精确计数：expect(<含 matchAll 或 .length 的表达式>).toBe(<数字>)
+      // ⚠️ 不能笼统接受 `toBe(数字)` —— 功能测试里 expect(x).toBe(0) 遍地都是，
+      //    变异实测：删掉 seq-guard 的反向断言后仍被判为「有」（因为它有 toBe(0)）。
+      const hasBound = /toBeGreaterThan|toBeLessThan/.test(src);
+      // 精确计数形式：先把 matchAll 结果转成数组长度（].length），再 toBe(数字)。
+      // group-chip-same-source 就是这种：
+      //   const defined = [...comp.matchAll(...)].length;
+      //   expect(defined, 'locFrom 定义处应为 1').toBe(1);
+      // ⚠️ 判据必须要求 `].length`（数组化后的计数），不能只看 toBe(数字)：
+      //    seq-guard 有 expect(g.current()).toBe(0) 这类普通功能断言，
+      //    笼统接受会让它被误判为「已有反向断言」。
+      const hasCountedMatch = /\]\s*\.length/.test(src) && /toBe\(\s*\d+\s*\)/.test(src);
+      if (!hasBound && !hasCountedMatch) bad.push(rel);
     }
     expect(bad, '这些扫源码的护栏缺反向断言（解析失败会静默通过）:\n' + bad.join('\n')).toEqual([]);
   });

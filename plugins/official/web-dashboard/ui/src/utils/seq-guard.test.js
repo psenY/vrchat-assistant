@@ -70,6 +70,16 @@ describe('UserDialog 接线（防「逻辑写了但没接上」）', () => {
   it('loading 只由最新一次请求收尾', () => {
     expect(dialogSrc).toMatch(/if \(profileGuard\.isCurrent\(rec\)\) loading\.value = false/);
   });
+
+  it('反向断言：dialogSrc 读到了实质内容（防路径写错导致上面三条空转）', () => {
+    // 2026-11-17 第 229 轮补：本文件此前只有 toMatch，被 guard-authoring-rules 报「缺反向断言」。
+    // 若 readFileSync 的路径错了（比如 UserDialog.vue 改名/移动），上面三条会因
+    // 空字符串而全部失败 —— 那是好事；但若有人把 expect 改成 not.toMatch，
+    // 空字符串会让它们全部通过。这条锁住「读到的确实是一份 Vue 组件」。
+    expect(dialogSrc.length, 'UserDialog.vue 内容异常短 ⇒ 路径可能写错了').toBeGreaterThan(10000);
+    expect(dialogSrc, '读到的不是 Vue 单文件组件').toMatch(/<template>/);
+    expect(dialogSrc, '读到的不是 UserDialog（缺 profileGuard 定义）').toMatch(/createSeqGuard/);
+  });
 });
 
 
