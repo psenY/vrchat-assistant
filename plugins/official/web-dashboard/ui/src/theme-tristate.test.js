@@ -82,6 +82,30 @@ describe('主题三态', () => {
     expect(onChange, 'pref=system 时应响应').toHaveBeenCalledTimes(1);
   });
 
+
+  it('apply 同步 meta[name=theme-color]（移动端地址栏配色）', async () => {
+    // apply() 里有 3 行专门处理 meta theme-color，此前 0 条测试覆盖。
+    // 若这段被删，移动端地址栏会一直是默认色，桌面端完全看不出来。
+    let meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.setAttribute('name', 'theme-color');
+      document.head.appendChild(meta);
+    }
+
+    const dark = await loadTheme(true);
+    dark.mod.apply('dark');
+    expect(meta.getAttribute('content'), '深色时 meta 应为深底').toBe('#070708');
+
+    const light = await loadTheme(false);
+    light.mod.apply('light');
+    expect(meta.getAttribute('content'), '浅色时 meta 应为浅底').toBe('#f7f7f8');
+
+    // 反向：跟随系统且系统是深色 ⇒ 用深色值（而不是固定浅色）
+    const sysDark = await loadTheme(true);
+    sysDark.mod.apply('system');
+    expect(meta.getAttribute('content'), 'system+系统深色时 meta 应跟随').toBe('#070708');
+  });
   it('setPref 持久化并返回生效值', async () => {
     const { mod } = await loadTheme(false);
     expect(mod.setPref('dark')).toBe('dark');
