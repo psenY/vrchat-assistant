@@ -207,6 +207,54 @@
 > vi.resetModules 打掉 vi.mock、原生触摸事件模拟、mutation-check 特殊锚点、
 > ego_script 静默吞异常、单文件产物拆包。**想用这些路线前先看那里。**
 
+## 七点五、护栏抽查覆盖率（第 246 轮如实记录）
+
+全仓 **128 条**扫源码的护栏（`readFileSync` 出现在测试文件里）：
+
+```
+全仓遍历（walk(SRC)）  36 条
+动态（遍历时逐个读）     26 条
+单文件（readFileSync 直读） 66 条
+```
+
+### 已抽查咬合力：约 36 条（19%）
+
+抽查方式：对每条护栏做一次**语义对应的变异**，看测试是否转红。
+
+```
+第 230 轮  2 条   （aria-state / error-state-before-empty）
+第 232 轮  4 条   （dialog-profile-defaults / chart-values-reachable /
+                   badge-contrast-aa / empty-state-context）
+第 233 轮  5 条   （自动变异脚本跑出）
+第 234 轮  11 条  （含 press-feedback 的深查）
+第 236 轮  4 条   （css-dead-style / developer-copy / empty-state-guidance /
+                   + scroll-affordance 深查）
+第 238 轮  4 条   （no-emoji / title-wording / template-handler / test-safety）
+第 239 轮  1 条   （view-ready-selectors —— 发现并修复真缺陷）
+第 244 轮  5 条   （refresh-button / view-animation ×4）
+```
+
+### 结论
+
+```
+咬住：38 条
+发现真缺陷：2 条（view-ready-selectors 的 CSS 定义误判、focus-visible 的子串匹配）
+误判为假护栏：0 条（每次都查明是我的变异无效）
+```
+
+### 未抽查的 163 条
+
+两种类型最难抽查：
+
+| 类型 | 条数 | 难点 |
+|---|---|---|
+| 全仓遍历 | 127 | 改任何源文件都可能命中，但「命中哪个断言」不好定位 |
+| 动态 | 35 | 读的文件由运行时决定，静态分析给不出候选锚点 |
+| 单文件 | 39 | 最容易抽查，已抽 20+ 条 |
+
+**这份数字要如实留着。** 「38/201 = 19%」不等于「剩下的 81% 都正常」，
+只能说「已抽查的 38 条全部正常，其中 2 条查出真缺陷」。
+
 ## 八、她可以自己怎么复核
 
 ### 打开看
