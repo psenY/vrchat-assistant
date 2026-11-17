@@ -356,7 +356,13 @@ async function refresh() {
       <span class="footer-item"><i class="f-dot" :class="sseDot"></i>SSE <b>{{ sseText }}</b></span>
       <span class="footer-item"><i class="f-dot ok"></i>DB <b>{{ store.dbStatus }}</b></span>
       <span class="footer-item" title="服务运行时长"><i class="pi pi-clock f-dot-ico"></i>运行 <b>{{ uptimeText }}</b></span>
-      <span v-if="store.safeMode" class="footer-item safe-badge" title="安全模式已启用：破坏性操作（删除/移除/退出等）被拦截"><i class="pi pi-lock"></i>安全模式</span>
+      <!-- 2026-11-17 第 190 轮：移动端无 hover，title 看不到 ⇒ 加点击/回车展开说明。
+           桌面仍保留 title（hover 更快），移动端点一下也能知道拦了什么。 -->
+      <span v-if="store.safeMode" class="footer-item safe-badge"
+        title="安全模式已启用：破坏性操作（删除/移除/退出等）被拦截"
+        role="button" tabindex="0" aria-label="安全模式说明"
+        v-clickable="() => toast('安全模式：删除 / 移除 / 退出等破坏性操作已被拦截。要执行请先关闭 VRC_MONITOR_SAFE_MODE 并重启服务。', 'info')">
+        <i class="pi pi-lock"></i>安全模式</span>
       <span class="footer-brand" style="margin-left:auto">24H REMOTE SERVICE</span>
     </footer>
 
