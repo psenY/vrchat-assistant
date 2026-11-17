@@ -147,7 +147,8 @@ onMounted(load);
 .ch { padding: 4px; }
 .ch-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .ch-count { font-size: 11px; color: var(--text-dim); flex: 1; }
-.ch-chips { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
+.ch-chips { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; overflow-x: auto; scrollbar-width: none; }
+.ch-chips::-webkit-scrollbar { display: none; }
 
 
 

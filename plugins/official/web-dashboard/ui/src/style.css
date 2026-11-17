@@ -700,7 +700,12 @@ button { font-family: inherit; }
   .lv-chips,
   .fv-chips,
   .lv-filebar,
-  .sv-types {
+  .sv-types,
+  /* 2026-11-17 第 76 轮：这 4 个容器本轮补了 overflow-x，必须同步给可滚提示 */
+  .av-chips,
+  .ch-chips,
+  .ev-chips,
+  .md-chips {
     scroll-snap-type: x proximity;
     /* 右缘渐隐：滑到底时遮罩自然消失（scroll-driven 支持度不足，用固定遮罩 + 内容 padding 兜底） */
     padding-right: 18px;
@@ -717,7 +722,11 @@ button { font-family: inherit; }
 .lv-chips,
 .fv-chips,
 .sv-types,
-.lv-filebar {
+.lv-filebar,
+.av-chips,
+.ch-chips,
+.ev-chips,
+.md-chips {
   touch-action: pan-x;
   overscroll-behavior-x: contain;
 }

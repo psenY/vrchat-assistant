@@ -179,7 +179,8 @@ onMounted(() => { loadCal(true); load(); });
 .ev { padding: 4px; }
 .ev-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .ev-count { font-size: 11px; color: var(--text-dim); flex: 1; min-width: 120px; }
-.ev-chips { display: flex; gap: 6px; margin-bottom: 12px; }
+.ev-chips { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; scrollbar-width: none; }
+.ev-chips::-webkit-scrollbar { display: none; }
 
 
 

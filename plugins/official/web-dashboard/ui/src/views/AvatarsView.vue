@@ -129,7 +129,11 @@ onMounted(load);
 .av-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .av-count { font-size: 11px; color: var(--text-dim); flex: 1; min-width: 120px; }
 .av-search { width: 180px; }
-.av-chips { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
+/* 2026-11-17 第 76 轮：补 overflow-x。此前只有 flex + nowrap，标签一多就会溢出到视口外
+   （实测当前只有 3 个标签、sw === cw 328，尚未溢出 —— 属潜在缺陷）。
+   与 .ft-chips / .nt-chips 等保持一致：横向滚动而非溢出。 */
+.av-chips { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; overflow-x: auto; scrollbar-width: none; }
+.av-chips::-webkit-scrollbar { display: none; }
 
 
 

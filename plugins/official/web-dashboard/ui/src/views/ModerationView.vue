@@ -119,7 +119,8 @@ onMounted(load);
 .md { padding: 4px; }
 .md-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .md-count { font-size: 11px; color: var(--text-dim); flex: 1; }
-.md-chips { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
+.md-chips { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; overflow-x: auto; scrollbar-width: none; }
+.md-chips::-webkit-scrollbar { display: none; }
 
 
 
