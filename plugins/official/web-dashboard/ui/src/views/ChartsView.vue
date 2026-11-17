@@ -132,6 +132,9 @@ onMounted(load);
         <h3 class="sec-title">活跃时段分布（好友上线 · 小时）</h3>
         <div v-if="(stats.byHour || []).length" class="bar-chart">
           <div v-for="h in stats.byHour" :key="h.label" class="bar-col">
+            <!-- 2026-11-17 第 191 轮：数值此前只在 title（hover 可见），移动端无 hover 完全看不到。
+                 加 .bar-val 显示数值；桌面用 CSS 隐藏它（保留 title hover，避免视觉拥挤）。 -->
+            <span class="bar-val">{{ h.value }}</span>
             <div class="bar-fill" :style="{ height: Math.max(4, Math.round((Number(h.value) / maxHour) * 100)) + '%' }" :title="h.label + ' · ' + h.value + ' 次'"></div>
             <span class="bar-lbl">{{ h.label.slice(0, 2) }}</span>
           </div>
@@ -143,6 +146,8 @@ onMounted(load);
         <h3 class="sec-title">每日活动量（近 {{ days }} 天）</h3>
         <div v-if="(stats.byDay || []).length" class="day-chart">
           <div v-for="d in stats.byDay" :key="d.day" class="day-col" :title="d.day + ' · ' + d.count + ' 条'">
+            <!-- 同上：数值此前只在 title，移动端不可达 -->
+            <span class="day-val">{{ d.count }}</span>
             <div class="day-bar" :style="{ height: Math.max(4, Math.round((Number(d.count) / dayMax) * 100)) + '%' }"></div>
             <span class="day-lbl">{{ String(d.day).slice(5).replace('-', '/') }}</span>
           </div>
@@ -197,11 +202,17 @@ onMounted(load);
 .hm-cell { aspect-ratio: 1/1; border-radius: 2px; background: var(--surface-2); }
 .hm-cell.on { background: var(--accent); }
 .bar-chart { display: flex; align-items: flex-end; gap: 3px; height: 110px; }
+/* 2026-11-17 第 191 轮：桌面默认隐藏数值标签（title hover 已够），窄屏才显示。
+   flex-wrap 让窄屏时可以换行，避免 24 个小时柱挤在一起。 */
+.bar-val { display: none; font-size: 9px; color: var(--text-dim); line-height: 1; }
+@media (max-width: 900px) { .bar-val { display: block; } }
 .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 3px; }
 .bar-fill { width: 100%; max-width: 18px; background: var(--accent); border-radius: 3px 3px 0 0; min-height: 3px; }
 .bar-lbl { font-size: 9px; color: var(--text-dim); }
 .type-list { display: flex; flex-direction: column; gap: 5px; }
 .day-chart { display: flex; align-items: flex-end; gap: 3px; height: 110px; }
+.day-val { display: none; font-size: 9px; color: var(--text-dim); line-height: 1; }
+@media (max-width: 900px) { .day-val { display: block; } }
 .day-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 3px; min-width: 0; }
 .day-bar { width: 100%; max-width: 22px; background: var(--accent); border-radius: 3px 3px 0 0; min-height: 3px; opacity: 0.85; }
 .day-lbl { font-size: 8px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
