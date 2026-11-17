@@ -100,7 +100,7 @@ onMounted(async () => {
 
     <div v-if="loading && !data" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
     <div v-else-if="!groups.length" class="empty" style="padding:24px">
-      {{ q ? '无匹配群组' : '暂未加入任何群组' }}
+      {{ q ? '无匹配群组——试试清空搜索' : '暂未加入任何群组——在 VRChat 里加入群组后会出现在这里' }}
     </div>
     <div v-else class="mg-list">
       <!-- 收到的群组邀请（self-only 端点；点击打开群组详情） -->

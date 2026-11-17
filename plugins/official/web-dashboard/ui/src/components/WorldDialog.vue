@@ -332,7 +332,7 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
     </template>
 
     <div v-if="loading" class="loading-mini"><ProgressSpinner style="width:32px;height:32px" strokeWidth="4" /></div>
-    <div v-else-if="!w.worldId" class="empty" style="padding:20px">世界信息不可用</div>
+    <div v-else-if="!w.worldId" class="empty" style="padding:20px">世界信息不可用——VRChat 接口未返回该世界（可能已下架）</div>
     <div v-else>
       <div v-if="w.description" class="wd-desc">{{ w.description }}</div>
 

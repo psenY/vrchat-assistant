@@ -97,7 +97,7 @@ onMounted(load);
       屏蔽列表加载失败：{{ loadErr }}
       <div style="margin-top:12px"><Button size="small" icon="pi pi-refresh" label="重试" :loading="loading" @click="load" /></div>
     </div>
-    <div v-else-if="!list.length" class="empty" style="padding:24px">暂无{{ kindLabel }}记录</div>
+    <div v-else-if="!list.length" class="empty" style="padding:24px">暂无{{ kindLabel }}记录——在 VRChat 里{{ kindLabel === '屏蔽' ? '屏蔽' : '静音' }}玩家后会显示在这里</div>
     <div v-else class="md-list">
       <div v-for="x in list" :key="x.userId" class="md-row">
         <span class="md-dot" v-bind="dot(x.trustLevel)" :title="x.trustLevel || ''"></span>

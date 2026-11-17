@@ -77,7 +77,7 @@ function pick(u) {
           <span class="qs-sub">{{ u.sub || u.status || '' }}</span>
         </div>
       </div>
-      <div v-if="!local.length && !remote.length && !searching" class="empty" style="padding:16px">未找到匹配用户</div>
+      <div v-if="!local.length && !remote.length && !searching" class="empty" style="padding:16px">未找到匹配用户——试试完整昵称，或确认对方昵称拼写</div>
     </div>
   </Dialog>
 </template>

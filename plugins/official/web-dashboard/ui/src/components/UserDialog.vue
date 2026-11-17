@@ -27,7 +27,7 @@ const activeTab = ref('info');
 // 模板里有 31 处 profile.xxx 的裸访问（mutualFriends / groups / worlds / avatars …），
 // profile 为 null 时任何一次访问都会抛 TypeError —— 靠 App.vue 的 onErrorCaptured 兜住
 // 会整块替换成「渲染出错」面板，用户看到的不是「加载中」而是错误。
-// 给每个字段一个空值，就能走各 tab 自己的空态文案（「暂无共同好友」等），语义更准确。
+// 给每个字段一个空值，就能走各 tab 自己的空态文案，语义更准确。
 const EMPTY_PROFILE = {
   representedGroup: '',
   mutualFriendCount: 0,
@@ -378,7 +378,7 @@ const rawJson = computed(() => {
 
         <!-- 共同好友 -->
         <TabPanel value="mutual">
-          <div v-if="!profile.mutualFriends.length" class="empty" style="padding:16px">暂无共同好友</div>
+          <div v-if="!profile.mutualFriends.length" class="empty" style="padding:16px">暂无共同好友——VRChat 只返回你们共有的好友（对方需开启共享好友列表）</div>
           <div v-else class="mini-list">
             <div v-for="f in profile.mutualFriends" :key="f.id" class="mini-row" v-clickable="(e) => (store.userModal = { userId: f.id, displayName: f.displayName, avatarUrl: f.avatarUrl })" >
               <Avatar :image="f.avatarUrl" shape="circle" size="small" :label="avatarLabel(f.avatarUrl, f.displayName)" />
@@ -389,7 +389,7 @@ const rawJson = computed(() => {
 
         <!-- 共同群组：端点按账号对计算，好友/非好友均可用（tracked 非好友亦可看共同群组） -->
         <TabPanel value="mutualgrp">
-          <div v-if="!profile.mutualGroups || !profile.mutualGroups.length" class="empty" style="padding:16px">暂无共同群组</div>
+          <div v-if="!profile.mutualGroups || !profile.mutualGroups.length" class="empty" style="padding:16px">暂无共同群组——你们没有同时加入的群组</div>
           <div v-else class="mini-list">
             <div v-for="g in profile.mutualGroups" :key="g.id" class="mini-row" v-clickable="(e) => (openGroup(g.id))" >
               <span>{{ g.name }}</span>
@@ -400,7 +400,7 @@ const rawJson = computed(() => {
 
         <!-- 群组 -->
         <TabPanel value="groups">
-          <div v-if="!profile.groups.length" class="empty" style="padding:16px">暂未加入群组</div>
+          <div v-if="!profile.groups.length" class="empty" style="padding:16px">暂未加入群组——对方没有公开的群组成员身份</div>
           <div v-else class="mini-list">
             <div v-for="g in profile.groups" :key="g.id" class="mini-row" v-clickable="(e) => (openGroup(g.id))" >
               <img v-if="g.iconUrl" :src="g.iconUrl" class="mini-thumb" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
@@ -413,7 +413,7 @@ const rawJson = computed(() => {
 
         <!-- 创建的世界 -->
         <TabPanel value="worlds" v-if="isFriend">
-          <div v-if="!profile.worlds.length" class="empty" style="padding:16px">暂无创建的世界</div>
+          <div v-if="!profile.worlds.length" class="empty" style="padding:16px">暂无创建的世界——对方未公开创建的世界</div>
           <div v-else class="world-grid">
             <div v-for="w in profile.worlds" :key="w.id" class="world-card" v-clickable="(e) => (openWorld(w.id))" >
               <img v-if="w.imageUrl" :src="w.imageUrl" class="world-img" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
@@ -459,7 +459,7 @@ const rawJson = computed(() => {
 
         <!-- 创建的模型 -->
         <TabPanel value="avatars" v-if="isFriend">
-          <div v-if="!profile.avatars.length" class="empty" style="padding:16px">暂无创建的模型（VRChat 对他人的模型列表有限制）</div>
+          <div v-if="!profile.avatars.length" class="empty" style="padding:16px">暂无创建的模型——VRChat 只允许查询自己的模型列表，无法看到他人的</div>
           <div v-else class="world-grid">
             <div v-for="a in profile.avatars" :key="a.id" class="world-card" v-clickable="(e) => (openAvatarImage(a))" >
               <img v-if="a.thumbnailImageUrl" :src="a.thumbnailImageUrl" class="world-img" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
@@ -475,7 +475,7 @@ const rawJson = computed(() => {
         <!-- 活动记录 -->
         <TabPanel value="activity">
           <div v-if="!events" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
-          <div v-else-if="!events.length" class="empty" style="padding:16px">暂无活动记录</div>
+          <div v-else-if="!events.length" class="empty" style="padding:16px">暂无活动记录——对方与你互动、或上线后会自动累积</div>
           <div v-else class="ev-list">
             <div v-for="e in events" :key="e.eventId" class="ev-item">
               <span class="mono ev-time">{{ date(e.createdAt) }} {{ time(e.createdAt) }}</span>

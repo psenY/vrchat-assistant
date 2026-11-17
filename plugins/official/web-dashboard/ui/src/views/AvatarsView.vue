@@ -95,7 +95,7 @@ onMounted(load);
     </div>
 
     <div v-if="loading && !myAvatars.length" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
-    <div v-else-if="!filteredList.length" class="empty" style="padding:24px">{{ q ? '无匹配模型' : '暂无模型数据' }}</div>
+    <div v-else-if="!filteredList.length" class="empty" style="padding:24px">{{ q ? '无匹配模型——试试清空搜索' : '暂无模型数据——VRChat 只返回你自己创建的模型；在游戏里上传后会出现在这里' }}</div>
     <div v-else class="av-grid">
       <button v-for="a in filteredList" :key="idOf(a)" class="av-card" @click="openAvatar(idOf(a))">
         <img v-if="a.imageUrl" class="av-cover" :src="a.imageUrl" :alt="a.name" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
