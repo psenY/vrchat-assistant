@@ -67,4 +67,15 @@ describe('收藏页加载', () => {
     expect(body, '缺 message 失败判定').toMatch(/v\.message[^\n]*失败/);
     expect(body, 'message 失败时未抛错（会 assign 空数组）').toMatch(/throw new Error\(String\(v\.message\)\)/);
   });
+
+  it('groups 请求不得在三个列表之前的 await 里（它是最慢的那个）', () => {
+    // 生产实测（2026-11-17 第 51 轮）：groups 单独 20.2s、并发时 26.1s，
+    // 而 worlds / friends 只要 5ms。groups 作为前置 await 会让三个「已并行」的请求
+    // 一个都没发起 —— 实测 worlds 与 friends 同时落在 23.6s（正是 groups 回来的时刻）。
+    const body = loadBody();
+    // 反向：不得出现独立的前置 groups await
+    expect(body, 'groups 仍是前置 await（会挡住三个列表）').not.toMatch(/^\s*const g = await get\('\/api\/dashboard\/favorites\?type=groups/m);
+    // 正向：groups 必须在 tasks 里
+    expect(body, 'groups 未并入并发 tasks').toMatch(/\['分组', '\/api\/dashboard\/favorites\?type=groups'/);
+  });
 });

@@ -43,14 +43,12 @@ function tagNum(tag) {
 async function load() {
   loading.value = true;
   try {
-    // 收藏分组列表（实际分组顺序），用于收藏夹编号（兼容有/无 worlds0 账号）
-    try {
-      const g = await get('/api/dashboard/favorites?type=groups');
-      groupsList = (g && Array.isArray(g.groups)) ? g.groups : [];
-    } catch (err) {
-      // 2026-09-22 彻查：失败不写正常态（[]=「确实没有」✗）⇒ 保持旧值 + 如实报错 ✓
-      toast('收藏分组加载失败：' + ((err && err.message) || err), 'error');
-    }
+    // 2026-11-17 第 51 轮：**groups 请求此前是三个任务之前的一个 await** ——
+    // 实测它是**最慢的那个**（单独 20.2s、并发时 26.1s），而 worlds/friends 只要 5ms。
+    // 也就是说：三个「已并行」的请求其实一个都没发起，全在等 groups。
+    // 实测证据：worlds 与 friends 同时落在 23.6s（那正是 groups 回来的时刻）。
+    // 改为把 groups 也作为独立任务一起发起 —— 它只用于收藏夹编号，不是渲染前提。
+    //
     // 2026-11-17 第 50 轮：三个请求从**串行**改为**并行且各自独立落位**。
     // 生产实测冷加载：worlds 3ms、friends 2ms、avatars **13.1s**（逐个查 avatar 详情 + 限流）。
     // 串行时用户要等 13.1s 才看到「世界」标签页 —— 而它其实 3ms 就好了。
@@ -59,6 +57,8 @@ async function load() {
     //    等于把「并行发起」又变回「等最慢的那个」—— 实测世界标签仍要 11.2s 才出现。
     //    正确做法是每个请求自己 then 落位，谁先回来谁先渲染。
     const tasks = [
+      // groups 只用于「收藏夹编号」文案，缺了不影响列表渲染 ⇒ 与三个列表同级并发
+      ['分组', '/api/dashboard/favorites?type=groups', (v) => (v && Array.isArray(v.groups)) ? v.groups : null, (x) => { if (x) groupsList = x; }],
       worlds.value ? null : ['世界', '/api/dashboard/favorites?type=worlds&limit=200', (v) => (v && v.worlds) || [], (x) => { worlds.value = x; }],
       avatars.value ? null : ['模型', '/api/dashboard/favorites?type=avatars&limit=120', (v) => (v && v.avatars) || [], (x) => { avatars.value = x; }],
       friends.value ? null : ['好友', '/api/dashboard/favorites?type=friends&limit=120', (v) => (v && v.favorites) || [], (x) => { friends.value = x; }],
