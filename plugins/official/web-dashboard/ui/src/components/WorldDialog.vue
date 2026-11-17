@@ -42,18 +42,26 @@ async function load() {
   // 复审 💡3：切换世界时旧响应可能晚到并覆盖新世界的数据（UserDialog 已修，这里同步）。
   // rec 同时校验序号与业务键 worldId：过期响应直接丢弃，loading 只由最新一次收尾。
   const rec = worldGuard.begin(modal.worldId);
-  try {
-    const d = await get(`/api/dashboard/world?worldId=${encodeURIComponent(modal.worldId)}`);
-    if (!worldGuard.isCurrent(rec)) return;
-    if (!d.error) world.value = d;
-    const h = await get(`/api/dashboard/world-history?worldId=${encodeURIComponent(modal.worldId)}`);
-    if (!worldGuard.isCurrent(rec)) return;
-    if (!h.error) history.value = h;
+  // 2026-11-17 第 52 轮：三个请求此前是**串行**，实测 world 10.0s → history 0.12s → instances 9.1s，
+  // 合计 ~19.2s 才关闭 loading。三者都只依赖 worldId、互不依赖 ⇒ 可并发，
+  // 理论上限从 19.2s 降到 max(10.0, 0.12, 9.1) ≈ 10.0s。
+  // 每个请求自己落位（不用 allSettled —— 它要等全部 settle，等于没并行；第 50/51 轮踩过）。
+  const wq = `/api/dashboard/world?worldId=${encodeURIComponent(modal.worldId)}`;
+  const wqId = encodeURIComponent(modal.worldId);
+  const land = async (url, assign) => {
+    try {
+      const d = await get(url);
+      if (!worldGuard.isCurrent(rec)) return;
+      // 后端失败也返回 HTTP 200（error 字段或 message 报错）⇒ 不写正常态，避免把「加载失败」说成「确实没有」
+      if (d && !d.error && !(d.message && /失败|error|timeout|超时/i.test(String(d.message)))) assign(d);
+    } catch { /* 单项失败保持空，不影响其它两项 */ }
+  };
+  await Promise.all([
+    land(wq, (d) => { world.value = d; }),
+    land(`/api/dashboard/world-history?worldId=${wqId}`, (d) => { history.value = d; }),
     // 实时实例（在线实例变化频繁，走独立实时端点）
-    const li = await get(`/api/dashboard/world-instances?worldId=${encodeURIComponent(modal.worldId)}`);
-    if (!worldGuard.isCurrent(rec)) return;
-    if (!li.error) liveInst.value = li;
-  } catch { /* 保持空 */ }
+    land(`/api/dashboard/world-instances?worldId=${wqId}`, (d) => { liveInst.value = d; }),
+  ]);
   if (worldGuard.isCurrent(rec)) loading.value = false;
 }
 const worldGuard = createSeqGuard();
