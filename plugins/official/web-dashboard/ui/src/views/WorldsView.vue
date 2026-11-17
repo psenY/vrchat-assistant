@@ -91,7 +91,11 @@ onMounted(load);
     <div class="fws-card">
       <div class="fws-head">
         <i class="pi pi-users"></i>
-        <b>好友常去的世界</b>
+        <!-- 2026-11-17 第 178 轮：由 <b> 改为 <h3>。
+             <b> 只是视觉加粗，屏幕阅读器不会把它当成分组标题，
+             而这是本区段的唯一标题（下面 12 个世界卡片都属于它）。
+             样式由 .fws-head b 改为 .fws-head h3（字号/字重保持一致）。 -->
+        <h3>好友常去的世界</h3>
         <span class="fws-sub">最近 {{ fwsDays }} 天 · 按去过的好友数排序</span>
         <span class="fws-spacer"></span>
         <button class="chip" :class="{ active: fwsDays === 7 }" :aria-pressed="(fwsDays === 7).toString()" @click="fwsDays = 7; loadFws()">7天</button>
@@ -203,6 +207,8 @@ onMounted(load);
 /* ── 好友常去的世界（好友地图统计卡片）── */
 .fws-card { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 18px; }
 .fws-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+/* 2026-11-17 第 178 轮：h3 有默认 margin/font-size，重置为与原 <b> 一致 */
+.fws-head h3 { margin: 0; font-size: inherit; font-weight: 700; }
 .fws-head i { color: var(--accent); }
 .fws-sub { color: var(--text-dim); font-size: 12px; }
 .fws-spacer { flex: 1; }
