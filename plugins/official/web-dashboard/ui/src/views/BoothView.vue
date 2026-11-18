@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { get } from '../api.js';
 import { toast } from '../toast.js';
 import { copyText } from '../store.js';
+import { usePersistedRef } from '../composables/usePersistedRef.js';
 
 // BOOTH 素材搜索（booth.pm，VRChat 模型/衣装/3D 素材市场）：快速列表 + 点击看详情
 const q = ref('');
@@ -14,7 +15,8 @@ const detailOpen = ref(false);
 const detailLoading = ref(false);
 const recent = ref([]);          // 最近搜索（get_booth_searches）
 const favs = ref(new Map());      // 本地收藏（localStorage：id -> {name, price, imageUrl, url}）
-const favFilter = ref(false);     // 只看收藏
+/* 2026-11-17 第 259 轮："只看收藏"筛选持久化（boolean 用 json 存，避免读回字符串 "true"）。 */
+const favFilter = usePersistedRef('bh_onlyfav', false, { json: true });     // 只看收藏
 let seq = 0;
 let timer = null;
 

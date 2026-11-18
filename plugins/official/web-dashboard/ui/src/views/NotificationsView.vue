@@ -4,6 +4,7 @@ import { get, post } from '../api.js';
 import { time, date, trustColor, avatarLabel, notificationTypeLabels } from '../utils.js';
 import { store, openUser, openGroup, loadNotifCount } from '../store.js';
 import { toast } from '../toast.js';
+import { usePersistedRef } from '../composables/usePersistedRef.js';
 
 // 通知中心（对齐 VRCX Notifications）：当前可操作（好友申请接受/拒绝、已读/隐藏）+ 历史回看
 // 数据：/api/dashboard/notifications（social.js 富版：get_notifications 当前通知 + notificationEvents 历史）
@@ -16,7 +17,8 @@ const history = ref(null);
 const loading = ref(false);
 const loadErr = ref('');   // 2026-11-17 第 172 轮：持久错误态（toast 只存在 3 秒）
 const acting = ref(new Set());
-const kindSel = ref('all');
+/* 2026-11-17 第 259 轮：通知类型筛选持久化（常驻某个类型时不用每次重选）。 */
+const kindSel = usePersistedRef('nt_kind', 'all');
 const onlyUnseen = ref(false);   // 只看未读
 // 消息折叠：默认截断 2 行，点击展开/收起（通知消息可能很长，全部展开占屏）
 const msgExpanded = ref(new Set());

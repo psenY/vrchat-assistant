@@ -4,6 +4,7 @@ import { store, openWorld, openUser, openPreview } from '../store.js';
 import { get, post } from '../api.js';
 import { toast } from '../toast.js';
 import { confirm } from '../confirm.js';
+import { usePersistedRef } from '../composables/usePersistedRef.js';
 
 const tab = ref('worlds');
 const worlds = ref(null);
@@ -135,7 +136,8 @@ const friendGroups = computed(() => {
 });
 
 // 收藏夹切换：'all' 全部堆叠 / 具体 tag 只看该夹；刷新后夹消失自动回退全部
-const folderSel = ref({ worlds: 'all', avatars: 'all', friends: 'all' });
+/* 2026-11-17 第 259 轮：收藏夹选择持久化（三个 tab 各自的当前文件夹）。对象形式用 json。 */
+const folderSel = usePersistedRef('fv_folder', { worlds: 'all', avatars: 'all', friends: 'all' }, { json: true });
 const chipsOf = (groups, total) => [
   { key: 'all', label: '全部', count: total },
   ...groups.map(([g, list]) => ({ key: g, label: favName(g), count: list.length })),
