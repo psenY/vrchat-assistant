@@ -49,8 +49,9 @@ async function load() {
 }
 function reload() { worlds.value = null; load(); }
 
-const sortBy = ref(localStorage.getItem('ws_sort') || 'recent');   // recent | visits | minutes（localStorage 持久）
-function setSort(v) { sortBy.value = v; try { localStorage.setItem('ws_sort', v); } catch { /* 忽略 */ } }
+/* 2026-11-17 第 260 轮：改用 usePersistedRef 统一（原为手写 localStorage）。 */
+const sortBy = usePersistedRef('ws_sort', 'recent');   // recent | visits | minutes
+function setSort(v) { sortBy.value = v; }   // 持久化由 usePersistedRef 的 watch 负责
 const SORTS = [
   { v: 'recent', l: '最近' },
   { v: 'visits', l: '次数' },

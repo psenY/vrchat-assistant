@@ -48,6 +48,11 @@ describe('筛选持久化覆盖', () => {
     const logs = read('LogsView.vue');
     expect(logs, 'qSel 被持久化了 —— 关键词是临时查询').toMatch(/const qSel = ref\(/);
     expect(logs, 'nameSel 被持久化了').toMatch(/const nameSel = ref\(/);
+    // 2026-11-17 第 260 轮：WorldsView 的排序也收口到工具（原为手写 localStorage）
+    const worlds = read('WorldsView.vue');
+    expect(worlds, 'ws_sort 未用 usePersistedRef').toMatch(/const sortBy = usePersistedRef\(\'ws_sort\'/);
+    expect(worlds, 'setSort 里不应再有手写 setItem').not.toMatch(/setSort[^}]*localStorage\.setItem/);
+
     const prints = read('PrintsView.vue');
     expect(prints, 'worldFilter 被持久化了 —— 每次看不同世界').toMatch(/const worldFilter = ref\(/);
   });
