@@ -10,6 +10,25 @@ import { store, setView, load, startDashboard, enableNotifications, disableNotif
 // 正确做法：捕获后**用替代面板顶掉坏视图**，其余骨架（侧栏/右栏）继续可用，并给「重试/刷新」两条出路 ✓。
 const renderErr = ref('');
 const reloadPage = () => { try { location.reload(); } catch { /* 忽略 */ } };
+
+// 2026-11-17 第 262 轮：真正能让用户恢复的出路 —— 根因是本地数据损坏时，
+// 「重试」和「刷新」都会再崩（前者重渲染同一棵坏子树，后者读到同一个坏值）。
+// 只清本应用的键（vrc. / lv_ / nt_ / fv_ / ws_ / bh_ / sv_ / ga_），不动别的站点数据。
+const clearLocalAndReload = () => {
+  try {
+    // 2026-11-17 第 262 轮实测：localStorage 里有 2 个遗留脏键（theme / vrc-theme），
+    // 无任何代码引用（早期版本或测试残留）。用前缀白名单会漏掉它们，
+    // 所以改成「白名单 + 已知脏键」。仍然不用 clear() —— 会清掉同域其他应用的数据。
+    const PREFIXES = ['vrc.', 'vrc-', 'lv_', 'nt_', 'fv_', 'ws_', 'bh_', 'sv_', 'ga_', 'theme'];
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && PREFIXES.some((p) => k.startsWith(p))) keys.push(k);
+    }
+    keys.forEach((k) => localStorage.removeItem(k));
+  } catch { /* 隐私模式忽略 */ }
+  reloadPage();
+};
 onErrorCaptured((err) => {
   const msg = (err && err.message) ? err.message : String(err);
   console.error('[dashboard] 渲染错误：', err);
@@ -299,6 +318,18 @@ async function refresh() {
           <div class="render-err-actions">
             <Button label="重试" size="small" icon="pi pi-refresh" @click="renderErr = ''" />
             <Button label="刷新页面" size="small" severity="secondary" icon="pi pi-sync" @click="reloadPage()" />
+            <!-- 2026-11-17 第 262 轮：前两个按钮在「根因是本地数据损坏」时都无效
+                 （重试重新渲染同一棵坏子树、刷新读到同一个坏值）。
+                 实测案例：SearchView 的 sv_recent 存了损坏 JSON ⇒ 两个按钮点了都没用。
+                 这个按钮清掉本应用的 localStorage 再重载。 -->
+            <Button
+              label="清除本地缓存"
+              size="small"
+              severity="secondary"
+              icon="pi pi-trash"
+              title="清掉筛选/历史等本地数据后重新加载（不影响服务器数据）"
+              @click="clearLocalAndReload()"
+            />
           </div>
         </div>
         <template v-else>
