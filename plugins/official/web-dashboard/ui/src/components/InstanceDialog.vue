@@ -84,7 +84,7 @@ watch(() => store.instanceModal, async (m) => {
         <div v-for="u in detail.users" :key="u.id" class="inst-member" v-clickable="(e) => (openUser(u.id))" >
           <Avatar :image="u.avatarUrl" shape="circle" size="small" :label="(u.displayName || '?')[0]" />
           <div class="im-text">
-            <b :style="{ color: trustColor(u.trustLevel) }">{{ store.nicknameMap[u.id] || u.displayName || '?' }}</b>
+            <b :style="{ color: trustColor(u.trustLevel) }" :title="store.nicknameMap[u.id] || u.displayName || '?'">{{ store.nicknameMap[u.id] || u.displayName || '?' }}</b>
           </div>
         </div>
       </div>
@@ -92,7 +92,7 @@ watch(() => store.instanceModal, async (m) => {
         <div v-for="f in inst.members" :key="f.userId" class="inst-member" v-clickable="(e) => (openUser(f.userId))" >
           <Avatar :image="f.userIcon || f.avatarUrl" shape="circle" size="small" :label="avatarLabel(f.userIcon || f.avatarUrl, f.displayName)" />
           <div class="im-text">
-            <b :style="{ color: trustColor(f.trustLevel) }">{{ store.nicknameMap[f.userId] || f.displayName || '?' }}</b>
+            <b :style="{ color: trustColor(f.trustLevel) }" :title="store.nicknameMap[f.userId] || f.displayName || '?'">{{ store.nicknameMap[f.userId] || f.displayName || '?' }}</b>
             <small>{{ f.statusDescription || statusLabels[f.status] || '在线' }}</small>
           </div>
         </div>

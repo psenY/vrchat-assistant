@@ -224,10 +224,12 @@ onUnmounted(() => clearInterval(timer));
           <div class="nt-body">
             <div class="nt-top">
               <!-- 2026-11-17: group notifications must open the group; previously always openUser -->
+              <!-- 2026-11-17 第 267 轮：.nt-name 有 ellipsis（超长名字被截断）⇒ 必须有 title 显示全名。 -->
               <b
                 class="nt-name"
                 :class="{ 'nt-link': x.senderUserId?.startsWith('usr_') || x.notiGroupId || x.groupId }"
                 :style="{ color: trustColor((store.friends || []).find(fr => fr.userId === x.senderUserId)?.trustLevel) }"
+                :title="x.groupName || nameOf(x)"
                 v-clickable="(e) => openNotificationTarget(x)"
               >{{ x.groupName || nameOf(x) }}</b>
               <span class="nt-type"><i class="pi nt-ico" :class="typeIcon(x)"></i>{{ typeLabel(x) }}</span>
@@ -275,6 +277,7 @@ onUnmounted(() => clearInterval(timer));
                 class="nt-name"
                 :class="{ 'nt-link': x.senderUserId?.startsWith('usr_') || x.notiGroupId || x.groupId }"
                 :style="{ color: trustColor((store.friends || []).find(fr => fr.userId === x.senderUserId)?.trustLevel) }"
+                :title="x.groupName || x.senderUsername || '系统'"
                 v-clickable="(e) => openNotificationTarget(x)"
               >{{ x.groupName || x.senderUsername || '系统' }}</b>
               <span class="nt-type"><i class="pi nt-ico" :class="typeIcon(x)"></i>{{ typeLabel(x) }}</span>
