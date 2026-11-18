@@ -26,6 +26,10 @@ const NORMAL_WRITE = /(=\s*|return\s+)(false|true|\[\]|null|0|'')\s*[;)]/;
 
 // 基线：文件 + 该行文本（去首尾空白）作为稳定键（不用行号，插入代码不会误报）✓
 const BASELINE = [
+  // 2026-11-17 第 261 轮：SearchView 的 readRecent 容错。localStorage 里存的是损坏 JSON 时，
+  // 「最近搜索」本来就没有可用内容 —— return [] 是**对损坏数据的正确答案**，
+  // 不是把失败写成业务结论（该视图的搜索失败另有 loading/空态处理）。
+  ['src/views/SearchView.vue', 'return [];', '解析损坏的搜索历史 ⇒ 空历史（不是掩盖搜索失败）'],
   ['src/api.js', 'return null;', 'API 包装层：把失败返回给调用方由上层决定（调用方已分别处理）'],
   // 2026-09-23 维护方合并 #239 时按自检二修正两处漂移（原条目为 #228 写的基线，已被后续合并改动）：
   // ① 原 ['src/App.vue','loginView.value = true;'] 已不存在 —— #230 重写鉴权门后该赋值移入 onAuth401()，不再位于 catch 内 ⇒ 删除；

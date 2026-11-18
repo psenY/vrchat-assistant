@@ -14,7 +14,23 @@ let debounceTimer = null;
 let seq = 0;
 
 // 搜索历史（localStorage 记忆最近 8 条，按类型）
-const recent = ref(JSON.parse(localStorage.getItem('sv_recent') || '[]'));
+// 2026-11-17 第 261 轮：原写法直接 JSON.parse，无 try/catch ——
+// 损坏的 localStorage 值会让整个视图模块加载失败（实测：注入 '{broken json' 后
+// search 视图只显示「这个页面渲染出错了 / 重试 / 刷新页面」，而重试和刷新都不会好，
+// 因为损坏值还在 localStorage ⇒ 用户无法自行恢复）。
+const recent = ref(readRecent());
+function readRecent() {
+  try {
+    const raw = localStorage.getItem('sv_recent');
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    // 损坏 ⇒ 丢弃（下次 rememberRecent 会写入干净的数组）
+    try { localStorage.removeItem('sv_recent'); } catch { /* 隐私模式 */ }
+    return [];
+  }
+}
 function rememberRecent(t, query) {
   const q = String(query || '').trim();
   if (!q) return;
