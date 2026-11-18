@@ -127,7 +127,7 @@ async function submitStatus() {
       <div class="me-top" v-clickable="(e) => (openUser(store.me.userId))" >
         <Avatar :image="store.me.userIcon || store.me.avatarUrl" shape="circle" :label="avatarLabel(store.me.userIcon || store.me.avatarUrl, store.me.displayName)" />
         <div class="me-text">
-          <b :style="{ color: trustColor(store.me.trustLevel) }" :title="store.me.trustLevel ? ('信任等级：' + store.me.trustLevel) : ''" :aria-label="(store.me.displayName || store.me.userId) + (store.me.trustLevel ? '（' + store.me.trustLevel + '）' : '')">{{ store.me.displayName || store.me.userId }}</b>
+          <b :style="{ color: trustColor(store.me.trustLevel) }" :title="(store.me.displayName || store.me.userId) + (store.me.trustLevel ? '（信任等级：' + store.me.trustLevel + '）' : '')" :aria-label="(store.me.displayName || store.me.userId) + (store.me.trustLevel ? '（' + store.me.trustLevel + '）' : '')">{{ store.me.displayName || store.me.userId }}</b>
           <small><span class="me-dot" :style="{ background: statusColor(store.me.status) }"></span><span class="me-st">{{ meStatusText() }}</span><span v-if="meLocText()"> · {{ meLocText() }}</span></small>
         </div>
       </div>
