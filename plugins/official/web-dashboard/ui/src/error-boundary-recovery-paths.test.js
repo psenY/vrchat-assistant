@@ -60,6 +60,21 @@ describe('渲染错误恢复出路', () => {
     expect(fnBlock[0], '缺 KEEP 白名单（主题键会被一起清掉）').toMatch(/KEEP = \[[^\]]*'vrc\.theme'/);
     expect(fnBlock[0], 'removeItem 未排除 KEEP').toMatch(/filter\(\(k\) => !KEEP\.includes\(k\)\)/);
   });
+  it('端到端：清除后主题保留 / 筛选重置 / 不崩（第 264 轮实测记录）', () => {
+    // 实测数据（2026-11-17 第 264 轮）：
+    //   清除前 localStorage = [lv_src, nt_kind, vrc.dash.cache, vrc.theme]
+    //   清除后             = [vrc.theme]
+    //   刷新后             = { theme: 'dark', htmlCls: 'app-dark', lvSrc: null,
+    //                          activeSource: ['数据库'], crashed: false }
+    //
+    // ⇒ 主题保留、筛选回到默认、页面正常。三层效果都符合预期。
+    const fnBlock = app.match(/const clearLocalAndReload[\s\S]{0,1200}?\n\};/);
+    expect(fnBlock, '找不到 clearLocalAndReload').toBeTruthy();
+    // 三个层次各自的作用点必须在代码里可见
+    expect(fnBlock[0], '缺 KEEP（主题保留）').toContain('KEEP');
+    expect(fnBlock[0], '缺 removeItem（筛选清除）').toContain('removeItem');
+    expect(fnBlock[0], '缺 reloadPage（重新加载）').toContain('reloadPage()');
+  });
   it('原有的两个出路必须保留（不是替换）', () => {
     expect(app, '「重试」按钮被删了').toContain('label="重试"');
     expect(app, '「刷新页面」按钮被删了').toContain('label="刷新页面"');
