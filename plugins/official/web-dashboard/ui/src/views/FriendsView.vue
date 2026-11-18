@@ -103,7 +103,7 @@ function offlineSince(f) {
                    约 8% 男性有色觉缺陷，无法分辨 Known User（橙）/ Trusted User（紫）/ User（绿）。
                    加 title + aria-label 提供文字冗余，不占视觉空间。 -->
               <b :style="{ color: trustColor(f.trustLevel) }"
-                 :title="f.trustLevel ? ('信任等级：' + f.trustLevel) : ''"
+                 :title="nameFor(f) + (f.trustLevel ? '（信任等级：' + f.trustLevel + '）' : '')"
                  :aria-label="nameFor(f) + (f.trustLevel ? '（' + f.trustLevel + '）' : '')">{{ nameFor(f) }}</b>
               <small v-if="f.memo" class="fc-memo" :title="'备注：' + f.memo">{{ f.memo }}</small>
               <small v-if="f.worldName" class="fc-loc" @click.stop="openWorld(f.worldId)" :title="'打开世界：' + f.worldName"><i class="pi pi-globe"></i> {{ f.worldName }}</small>
@@ -130,7 +130,7 @@ function offlineSince(f) {
                    约 8% 男性有色觉缺陷，无法分辨 Known User（橙）/ Trusted User（紫）/ User（绿）。
                    加 title + aria-label 提供文字冗余，不占视觉空间。 -->
               <b :style="{ color: trustColor(f.trustLevel) }"
-                 :title="f.trustLevel ? ('信任等级：' + f.trustLevel) : ''"
+                 :title="nameFor(f) + (f.trustLevel ? '（信任等级：' + f.trustLevel + '）' : '')"
                  :aria-label="nameFor(f) + (f.trustLevel ? '（' + f.trustLevel + '）' : '')">{{ nameFor(f) }}</b>
               <small v-if="f.memo" class="fc-memo" :title="'备注：' + f.memo">{{ f.memo }}</small>
               <small v-if="roomLabelOf(f)" class="fc-loc" @click.stop="openInstance(f.location)" :title="'查看房间信息（同一世界下的不同房间会分别标注）'"><i class="pi pi-map-marker"></i> {{ roomLabelOf(f) }}</small>
@@ -158,7 +158,7 @@ function offlineSince(f) {
                    约 8% 男性有色觉缺陷，无法分辨 Known User（橙）/ Trusted User（紫）/ User（绿）。
                    加 title + aria-label 提供文字冗余，不占视觉空间。 -->
               <b :style="{ color: trustColor(f.trustLevel) }"
-                 :title="f.trustLevel ? ('信任等级：' + f.trustLevel) : ''"
+                 :title="nameFor(f) + (f.trustLevel ? '（信任等级：' + f.trustLevel + '）' : '')"
                  :aria-label="nameFor(f) + (f.trustLevel ? '（' + f.trustLevel + '）' : '')">{{ nameFor(f) }}</b>
               <small v-if="f.memo" class="fc-memo" :title="'备注：' + f.memo">{{ f.memo }}</small>
               <small v-if="g.mixedRooms && roomLabelOf(f)" class="fc-loc" @click.stop="openInstance(f.location)" :title="'查看房间信息（同一世界下的不同房间会分别标注）'"><i class="pi pi-map-marker"></i> {{ roomLabelOf(f) }}</small>
@@ -186,7 +186,7 @@ function offlineSince(f) {
                    约 8% 男性有色觉缺陷，无法分辨 Known User（橙）/ Trusted User（紫）/ User（绿）。
                    加 title + aria-label 提供文字冗余，不占视觉空间。 -->
               <b :style="{ color: trustColor(f.trustLevel) }"
-                 :title="f.trustLevel ? ('信任等级：' + f.trustLevel) : ''"
+                 :title="nameFor(f) + (f.trustLevel ? '（信任等级：' + f.trustLevel + '）' : '')"
                  :aria-label="nameFor(f) + (f.trustLevel ? '（' + f.trustLevel + '）' : '')">{{ nameFor(f) }}</b>
               <small v-if="f.memo" class="fc-memo" :title="'备注：' + f.memo">{{ f.memo }}</small>
               <small v-if="f.worldName" class="fc-loc" @click.stop="openWorld(f.worldId)" :title="'打开世界：' + f.worldName"><i class="pi pi-globe"></i> {{ f.worldName }}</small>

@@ -174,7 +174,7 @@ async function submitStatus() {
             <div v-for="f in sameInstance" :key="f.userId" class="rb-friend" @click="openUser(f.userId)">
               <Avatar :image="avatarOf(f)" shape="circle" size="small" :label="avatarLabel(avatarOf(f), f.displayName)" />
               <div class="rf-text">
-                <b :style="{ color: trustColor(f.trustLevel) }" :title="f.trustLevel ? ('信任等级：' + f.trustLevel) : ''" :aria-label="nameFor(f) + (f.trustLevel ? '（' + f.trustLevel + '）' : '')">{{ nameFor(f) }}</b><i v-if="store.watchlistIds.has(f.userId)" class="pi pi-eye rb-watch" title="关注名单"></i>
+                <b :style="{ color: trustColor(f.trustLevel) }" :title="nameFor(f) + (f.trustLevel ? '（信任等级：' + f.trustLevel + '）' : '')" :aria-label="nameFor(f) + (f.trustLevel ? '（' + f.trustLevel + '）' : '')">{{ nameFor(f) }}</b><i v-if="store.watchlistIds.has(f.userId)" class="pi pi-eye rb-watch" title="关注名单"></i>
                 <small><span class="rf-dot" :style="friendDotStyle(f)"></span><span class="rf-st">{{ statusText(f) }}</span><i v-if="platformIcon(f.platform)" class="pi rf-plat" :class="platformIcon(f.platform)" :title="platformLabel(f.platform)"></i></small>
               </div>
             </div>
@@ -192,7 +192,7 @@ async function submitStatus() {
             <div v-for="f in sameWorld" :key="f.userId" class="rb-friend" @click="openUser(f.userId)">
               <Avatar :image="avatarOf(f)" shape="circle" size="small" :label="avatarLabel(avatarOf(f), f.displayName)" />
               <div class="rf-text">
-                <b :style="{ color: trustColor(f.trustLevel) }" :title="f.trustLevel ? ('信任等级：' + f.trustLevel) : ''" :aria-label="nameFor(f) + (f.trustLevel ? '（' + f.trustLevel + '）' : '')">{{ nameFor(f) }}</b><i v-if="store.watchlistIds.has(f.userId)" class="pi pi-eye rb-watch" title="关注名单"></i>
+                <b :style="{ color: trustColor(f.trustLevel) }" :title="nameFor(f) + (f.trustLevel ? '（信任等级：' + f.trustLevel + '）' : '')" :aria-label="nameFor(f) + (f.trustLevel ? '（' + f.trustLevel + '）' : '')">{{ nameFor(f) }}</b><i v-if="store.watchlistIds.has(f.userId)" class="pi pi-eye rb-watch" title="关注名单"></i>
                 <small><span class="rf-dot" :style="friendDotStyle(f)"></span><span class="rf-st">{{ statusText(f) }}</span><i v-if="platformIcon(f.platform)" class="pi rf-plat" :class="platformIcon(f.platform)" :title="platformLabel(f.platform)"></i></small>
               </div>
             </div>
@@ -214,7 +214,7 @@ async function submitStatus() {
             <div v-for="f in g.list" :key="f.userId" class="rb-friend" @click="openUser(f.userId)">
               <Avatar :image="avatarOf(f)" shape="circle" size="small" :label="avatarLabel(avatarOf(f), f.displayName)" />
               <div class="rf-text">
-                <b :style="{ color: trustColor(f.trustLevel) }" :title="f.trustLevel ? ('信任等级：' + f.trustLevel) : ''" :aria-label="nameFor(f) + (f.trustLevel ? '（' + f.trustLevel + '）' : '')">{{ nameFor(f) }}</b><i v-if="store.watchlistIds.has(f.userId)" class="pi pi-eye rb-watch" title="关注名单"></i>
+                <b :style="{ color: trustColor(f.trustLevel) }" :title="nameFor(f) + (f.trustLevel ? '（信任等级：' + f.trustLevel + '）' : '')" :aria-label="nameFor(f) + (f.trustLevel ? '（' + f.trustLevel + '）' : '')">{{ nameFor(f) }}</b><i v-if="store.watchlistIds.has(f.userId)" class="pi pi-eye rb-watch" title="关注名单"></i>
                 <small v-if="g.mixedRooms && roomLabelOf(f)" @click.stop="openInstance(f.location)" :title="'查看房间信息'"><i class="pi pi-map-marker"></i> {{ roomLabelOf(f) }}</small>
                 <small><span class="rf-dot" :style="friendDotStyle(f)"></span><span class="rf-st">{{ statusText(f) }}</span><i v-if="platformIcon(f.platform)" class="pi rf-plat" :class="platformIcon(f.platform)" :title="platformLabel(f.platform)"></i></small>
               </div>
@@ -231,7 +231,7 @@ async function submitStatus() {
         <div v-for="f in favorites" :key="f.userId" class="rb-friend" @click="openUser(f.userId)">
           <Avatar :image="avatarOf(f)" shape="circle" size="small" :label="avatarLabel(avatarOf(f), f.displayName)" />
           <div class="rf-text">
-            <b :style="{ color: trustColor(f.trustLevel) }" :title="f.trustLevel ? ('信任等级：' + f.trustLevel) : ''" :aria-label="nameFor(f) + (f.trustLevel ? '（' + f.trustLevel + '）' : '')">{{ nameFor(f) }}</b><i v-if="store.watchlistIds.has(f.userId)" class="pi pi-eye rb-watch" title="关注名单"></i>
+            <b :style="{ color: trustColor(f.trustLevel) }" :title="nameFor(f) + (f.trustLevel ? '（信任等级：' + f.trustLevel + '）' : '')" :aria-label="nameFor(f) + (f.trustLevel ? '（' + f.trustLevel + '）' : '')">{{ nameFor(f) }}</b><i v-if="store.watchlistIds.has(f.userId)" class="pi pi-eye rb-watch" title="关注名单"></i>
             <small><span class="rf-dot" :style="friendDotStyle(f)"></span><span class="rf-st">{{ statusText(f) }}</span><i v-if="platformIcon(f.platform)" class="pi rf-plat" :class="platformIcon(f.platform)" :title="platformLabel(f.platform)"></i></small>
           </div>
         </div>
@@ -271,7 +271,7 @@ async function submitStatus() {
         <div v-for="f in offline" :key="f.userId" class="rb-friend" @click="openUser(f.userId)">
           <Avatar :image="avatarOf(f)" shape="circle" size="small" :label="avatarLabel(avatarOf(f), f.displayName)" />
           <div class="rf-text">
-            <b :style="{ color: trustColor(f.trustLevel) }" :title="f.trustLevel ? ('信任等级：' + f.trustLevel) : ''" :aria-label="nameFor(f) + (f.trustLevel ? '（' + f.trustLevel + '）' : '')">{{ nameFor(f) }}</b><i v-if="store.watchlistIds.has(f.userId)" class="pi pi-eye rb-watch" title="关注名单"></i>
+            <b :style="{ color: trustColor(f.trustLevel) }" :title="nameFor(f) + (f.trustLevel ? '（信任等级：' + f.trustLevel + '）' : '')" :aria-label="nameFor(f) + (f.trustLevel ? '（' + f.trustLevel + '）' : '')">{{ nameFor(f) }}</b><i v-if="store.watchlistIds.has(f.userId)" class="pi pi-eye rb-watch" title="关注名单"></i>
             <!-- 2026-11-17：离线好友补最后所在世界（生产实测 41 个离线好友里 14 个仍有 worldName）。
                  好友页的离线卡片早就有这一行，右栏没有 —— 同型卡片的分叉，用户换个地方看就丢了信息。 -->
             <small v-if="f.worldName" class="rb-loc" :title="'最后所在世界：' + f.worldName">{{ f.worldName }}</small>
