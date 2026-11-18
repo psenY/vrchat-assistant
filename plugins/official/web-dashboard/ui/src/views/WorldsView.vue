@@ -4,6 +4,7 @@ import { get } from '../api.js';
 import { time, date, fmtMin, reltime } from '../utils.js';
 import { store, openWorld } from '../store.js';
 import { toast } from '../toast.js';
+import { usePersistedRef } from '../composables/usePersistedRef.js';
 
 // 足迹：自己去过的世界（dashboard.recentWorlds 服务）
 const worlds = ref(null);
