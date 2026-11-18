@@ -25,7 +25,10 @@ const clearLocalAndReload = () => {
       const k = localStorage.key(i);
       if (k && PREFIXES.some((p) => k.startsWith(p))) keys.push(k);
     }
-    keys.forEach((k) => localStorage.removeItem(k));
+    // 2026-11-17 第 263 轮：主题键单独保留 —— 用户点「清除本地缓存」是为了修崩溃，
+    // 不是重置外观偏好。实测清掉 vrc.theme 后刷新会回落到 system（用户以为设置丢了）。
+    const KEEP = ['vrc.theme', 'vrc.dash.theme'];
+    keys.filter((k) => !KEEP.includes(k)).forEach((k) => localStorage.removeItem(k));
   } catch { /* 隐私模式忽略 */ }
   reloadPage();
 };

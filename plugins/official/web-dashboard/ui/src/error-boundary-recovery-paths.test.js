@@ -52,6 +52,14 @@ describe('渲染错误恢复出路', () => {
       expect(prefixes, '前缀列表缺 ' + p + '（会漏清该键）').toContain(p);
     }
   });
+  it('清除本地缓存必须保留主题键（用户点它是修崩溃，不是重置外观）', () => {
+    // 2026-11-17 第 263 轮实测：清掉 vrc.theme 后刷新会回落到 system，
+    // 用户以为「我的深色设置丢了」。
+    const fnBlock = app.match(/const clearLocalAndReload[\s\S]{0,1200}?\n\};/);
+    expect(fnBlock, '找不到 clearLocalAndReload').toBeTruthy();
+    expect(fnBlock[0], '缺 KEEP 白名单（主题键会被一起清掉）').toMatch(/KEEP = \[[^\]]*'vrc\.theme'/);
+    expect(fnBlock[0], 'removeItem 未排除 KEEP').toMatch(/filter\(\(k\) => !KEEP\.includes\(k\)\)/);
+  });
   it('原有的两个出路必须保留（不是替换）', () => {
     expect(app, '「重试」按钮被删了').toContain('label="重试"');
     expect(app, '「刷新页面」按钮被删了').toContain('label="刷新页面"');
