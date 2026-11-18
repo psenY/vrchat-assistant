@@ -35,6 +35,9 @@ const allVue = files.filter((f) => f.rel.endsWith('.vue')).map((f) => f.src).joi
 describe('横向滚动容器可滚提示', () => {
   it('style.css 里的 -chips 类名必须在模板中真实存在（防拼错导致规则空转）', () => {
     const inCss = new Set([...css.matchAll(/\.([\w-]*chips[w-]*)/g)].map((m) => m[1]));
+    // 2026-11-17 第 268 轮：加判别力下限 —— 原断言「不在模板里就报错」在**零匹配时也通过**
+    // （CSS 里的 -chips 类名被重命名/删除后 inCss 空 ⇒ typo 空 ⇒ 绿，规则空转无从发现）。
+    expect(inCss.size, 'style.css 里扫到的 -chips 类名为 0 ⇒ 判据失效（规则可能已重命名）').toBeGreaterThan(0);
     const typo = [...inCss].filter((cls) => !allVue.includes(cls));
     expect(typo, '这些类名在模板里不存在，对应的 CSS 规则是死代码: ' + typo.join(', ')).toEqual([]);
   });

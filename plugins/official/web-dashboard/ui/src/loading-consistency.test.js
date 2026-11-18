@@ -46,6 +46,10 @@ describe('加载态一致性', () => {
         sizes.add(Number(m[1]));
       }
     }
+    // 2026-11-17 第 268 轮：加判别力下限 —— 原断言「不在允许集合内就报错」在
+    // **正则零匹配时也通过**（sizes 空 ⇒ extra 空）。而零匹配可能来自源码改写或
+    // 正则被属性值里的箭头函数截断（本项目已因此误报过一次，见 trimmed-name 那条）。
+    expect(sizes.size, '扫到的 ProgressSpinner 尺寸种类为 0 ⇒ 判据失效（正则没匹配到任何尺寸）').toBeGreaterThan(0);
     const allowed = [28, 32];
     const extra = [...sizes].filter((x) => !allowed.includes(x));
     expect(extra, '这些尺寸不在收敛集合内：' + extra.map((x) => x + 'px').join(', ')).toEqual([]);
