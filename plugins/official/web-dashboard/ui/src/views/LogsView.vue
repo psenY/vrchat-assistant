@@ -2,6 +2,7 @@
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { get } from '../api.js';
 import { LOG_KINDS, LOG_KIND_LABEL } from '../constants/log-kinds.js';
+import { usePersistedRef } from '../composables/usePersistedRef.js';
 import { time, date } from '../utils.js';
 import { toast } from '../toast.js';
 
@@ -9,9 +10,11 @@ import { toast } from '../toast.js';
 //  - 数据库（ops_log）：认证/连接生命周期打点（cookie 过期重登录、TOTP、WS 错误帧/断连、通知发送）
 //  - 文件（monitor.log）：structured logger 落盘的完整文件日志（app/ws 命名 logger 的 info/warn/error）
 const items = ref(null);
-const src = ref('db');          // 'db' 数据库 | 'file' 文件
-const kindSel = ref('all');     // 数据库来源：kind 类别
-const lvlSel = ref('all');      // 文件来源：最低级别
+/* 2026-11-17 第 258 轮：这三个筛选改为持久化 —— 排障时常驻某个组合（如只看 error），
+   切走再回来被重置很打断。nameSel / qSel 不持久化（关键词是临时查询，记住反而干扰）。 */
+const src = usePersistedRef('lv_src', 'db');          // 'db' 数据库 | 'file' 文件
+const kindSel = usePersistedRef('lv_kind', 'all');    // 数据库来源：kind 类别
+const lvlSel = usePersistedRef('lv_lvl', 'all');      // 文件来源：最低级别
 const nameSel = ref('all');     // 文件来源：logger 标签
 const qSel = ref('');           // 文件来源：关键词
 const loading = ref(false);
