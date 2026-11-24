@@ -129,7 +129,7 @@ onUnmounted(() => clearTimeout(debounceTimer));
 
     <div v-if="loading" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
     <div v-else-if="!q.trim()" class="empty" style="padding:24px">输入关键词开始搜索（{{ TYPE_LABEL[type] }}）</div>
-    <div v-else-if="loadErr" class="empty" style="padding:24px">
+    <div v-else-if="loadErr" role="status" class="empty" style="padding:24px">
       <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
       搜索失败：{{ loadErr }}
       <div style="margin-top:8px;font-size:12px;opacity:0.8">这不代表没有匹配结果 —— 是请求本身失败了。可改关键词重试。</div>

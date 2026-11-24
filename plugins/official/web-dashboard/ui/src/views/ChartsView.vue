@@ -105,7 +105,7 @@ onMounted(load);
       <!-- 2026-11-17 第 173 轮：全失败时给出持久横幅。
            否则三个图表各显示「暂无…数据（需要几天的记录）」——
            把加载失败说成了「你还没有足够的历史数据」。 -->
-      <div v-if="loadErr" class="empty" style="padding:14px;margin-bottom:12px">
+      <div v-if="loadErr" role="status" class="empty" style="padding:14px;margin-bottom:12px">
         <i class="pi pi-exclamation-triangle"></i>
         图表数据加载失败：{{ loadErr }}
         <div style="margin-top:6px;font-size:12px;opacity:0.8">下面各段的「暂无数据」可能是失败的假象，不代表真的没有记录 —— 可切换天数或稍后刷新重试。</div>

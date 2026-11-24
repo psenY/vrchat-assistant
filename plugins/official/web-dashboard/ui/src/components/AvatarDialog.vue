@@ -53,7 +53,7 @@ function copyId() {
   <Dialog v-model:visible="visible" :header="data && data.name ? '模型 · ' + data.name : '模型详情'" :style="{ width: 'min(520px, 92vw)' }"
     :dismissable-mask="true" :modal="true" :closeOnEscape="true" @show="load">
     <div v-if="loading" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
-    <div v-else-if="loadError" class="empty" style="padding:20px">
+    <div v-else-if="loadError" role="status" class="empty" style="padding:20px">
       <i class="pi pi-id-card empty-icon" aria-hidden="true"></i>
       模型加载失败：{{ loadError }}
       <div style="margin-top:12px"><Button size="small" icon="pi pi-refresh" label="重试" :loading="loading" @click="load" /></div>

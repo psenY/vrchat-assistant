@@ -58,7 +58,7 @@ onUnmounted(() => { if (timer) clearInterval(timer); });
       <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="load" aria-label="刷新" />
     </div>
 
-    <div v-if="loadErr" class="empty" style="padding:28px">
+    <div v-if="loadErr" role="status" class="empty" style="padding:28px">
       <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
       加载房间玩家失败：{{ loadErr }}
       <div style="margin-top:8px;font-size:12px;opacity:0.8">这不代表你不在实例中 —— 是请求本身失败了。可点「刷新」重试。</div>

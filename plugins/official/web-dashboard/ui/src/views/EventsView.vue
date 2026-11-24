@@ -139,7 +139,7 @@ onMounted(() => { loadCal(true); load(); });
     <template v-else>
 
     <div v-if="loading && !data" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
-    <div v-else-if="loadErr && !events.length" class="empty" style="padding:24px">
+    <div v-else-if="loadErr && !events.length" role="status" class="empty" style="padding:24px">
         <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
         社区活动加载失败：{{ loadErr }}
         <div style="margin-top:12px"><Button size="small" icon="pi pi-refresh" label="重试" :loading="loading" @click="load" /></div>

@@ -172,7 +172,7 @@ onUnmounted(() => {
          实测断网时 toast 出现 3 秒后消失，界面接着显示
          「暂无日志记录（服务运行平稳时此处安静是正常的）」—— 把加载失败说成了正常结论。
          用户没看到那 3 秒就会以为真的没有日志。 -->
-    <div v-else-if="loadErr" class="empty" style="padding:24px">
+    <div v-else-if="loadErr" role="status" class="empty" style="padding:24px">
       <i class="pi pi-exclamation-triangle"></i>
       加载服务日志失败：{{ loadErr }}
       <div class="lvhint" style="margin-top:8px">这不代表没有日志 —— 是请求本身失败了。可稍后刷新重试。</div>

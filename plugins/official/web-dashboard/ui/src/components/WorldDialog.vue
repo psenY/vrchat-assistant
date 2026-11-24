@@ -348,7 +348,7 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
     <div v-if="loading" class="loading-mini"><ProgressSpinner style="width:32px;height:32px" strokeWidth="4" /></div>
     <!-- 2026-11-17 第 174 轮：错误态排在「不可用」空态之前。
          此前三路失败只显示「可能已下架」—— 把网络失败说成「世界没了」。 -->
-    <div v-else-if="loadErr" class="empty" style="padding:20px">
+    <div v-else-if="loadErr" role="status" class="empty" style="padding:20px">
       <i class="pi pi-exclamation-triangle"></i>
       世界信息加载失败：{{ loadErr }}
       <div style="margin-top:6px;font-size:12px;opacity:0.8">这不代表世界已下架 —— 是请求失败了。可关闭后重开重试。</div>

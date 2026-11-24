@@ -102,7 +102,7 @@ onMounted(load);
 
     <div v-if="loading && !myAvatars.length" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
     <!-- 2026-11-17 第 172 轮：错误态排在空态之前（断网时不能显示「暂无模型数据」） -->
-    <div v-else-if="loadErr" class="empty" style="padding:24px">
+    <div v-else-if="loadErr" role="status" class="empty" style="padding:24px">
       <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
       加载模型失败：{{ loadErr }}
       <div style="margin-top:8px;font-size:12px;opacity:0.8">这不代表你没有模型 —— 是请求本身失败了。可点刷新重试。</div>

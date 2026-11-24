@@ -193,7 +193,7 @@ async function openDetail(item) {
       </div>
     </div>
     <!-- 2026-11-17 第 173 轮：错误态排在「无匹配素材」之前（搜索失败 ≠ 关键词不对） -->
-    <div v-else-if="loadErr" class="empty" style="padding:24px">
+    <div v-else-if="loadErr" role="status" class="empty" style="padding:24px">
       <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
       搜索失败：{{ loadErr }}
       <div style="margin-top:8px;font-size:12px;opacity:0.8">这不代表没有匹配素材 —— 是请求本身失败了。可重试同一关键词。</div>

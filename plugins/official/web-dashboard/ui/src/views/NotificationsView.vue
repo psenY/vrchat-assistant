@@ -209,7 +209,7 @@ onUnmounted(() => clearInterval(timer));
       <!-- 当前通知（可操作） -->
       <div class="nt-sec"><i class="pi pi-bell"></i> 当前通知</div>
       <!-- 2026-11-17 第 172 轮：错误态排在空态之前（断网时不能显示「暂无待处理通知」） -->
-      <div v-if="loadErr" class="empty" style="padding:14px">
+      <div v-if="loadErr" role="status" class="empty" style="padding:14px">
         <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
         加载通知失败：{{ loadErr }}
         <div style="margin-top:6px;font-size:12px;opacity:0.8">这不代表没有通知 —— 是请求本身失败了。可点右上刷新重试。</div>

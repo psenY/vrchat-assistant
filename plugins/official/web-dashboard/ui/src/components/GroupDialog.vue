@@ -103,7 +103,7 @@ function instInfo(inst) {
     <!-- 2026-11-17 第 174 轮：错误态排在「不可用」空态之前。
          此前失败只写最小占位 g={groupId} ⇒ 界面显示原始 grp_xxx + 空公告/空帖子，
          用户以为「这个群就是空的」，实际是加载失败。 -->
-    <div v-else-if="loadErr" class="empty" style="padding:20px">
+    <div v-else-if="loadErr" role="status" class="empty" style="padding:20px">
       <i class="pi pi-exclamation-triangle"></i>
       群组信息加载失败：{{ loadErr }}
       <div style="margin-top:6px;font-size:12px;opacity:0.8">这不代表该群组不存在 —— 是请求失败了。可关闭后重开重试。</div>

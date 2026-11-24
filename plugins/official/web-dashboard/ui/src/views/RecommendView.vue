@@ -107,7 +107,7 @@ onMounted(load);
     </div>
 
     <div v-if="loading && !data" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
-    <div v-else-if="!recs.length" class="empty" style="padding:24px">
+    <div v-else-if="!recs.length" role="status" class="empty" style="padding:24px">
       <template v-if="loadErr">
         加载推荐失败：{{ loadErr }}
         <div style="margin-top:8px;font-size:12px;opacity:0.8">这不代表没有推荐 —— 是请求本身失败了。可切换主题或稍后重试。</div>

@@ -284,7 +284,7 @@ onMounted(load);
     <!-- 2026-11-17 第 171 轮：错误态排在「暂无追踪用户」之前。
          实测断网时 toast 3 秒后消失，界面显示「暂无追踪用户」，
          而那时库里其实有 15 条 —— 把加载失败说成了「你没追踪任何人」。 -->
-    <div v-else-if="loadErr" class="empty" style="padding:24px">
+    <div v-else-if="loadErr" role="status" class="empty" style="padding:24px">
       <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
       加载追踪列表失败：{{ loadErr }}
       <div style="margin-top:8px;font-size:12px;opacity:0.8">这不代表没有追踪用户 —— 是请求本身失败了。可点「立即刷新」重试。</div>

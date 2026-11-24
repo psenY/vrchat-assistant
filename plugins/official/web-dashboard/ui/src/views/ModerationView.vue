@@ -95,7 +95,7 @@ onMounted(load);
     <div v-if="loading && !list.length" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
     <!-- 2026-11-17 第 55 轮：错误态插在空态之前。后端返回 null（上游 404）时，
          旧代码把 null 变成 [] ⇒ 显示「暂无屏蔽记录」，把「接口不可用」说成「你没屏蔽人」。 -->
-    <div v-else-if="loadErr" class="empty" style="padding:24px">
+    <div v-else-if="loadErr" role="status" class="empty" style="padding:24px">
       <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
       屏蔽列表加载失败：{{ loadErr }}
       <div style="margin-top:12px"><Button size="small" icon="pi pi-refresh" label="重试" :loading="loading" @click="load" /></div>

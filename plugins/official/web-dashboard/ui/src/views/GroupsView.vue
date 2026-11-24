@@ -111,7 +111,7 @@ onMounted(async () => {
       <!-- 冷加载实测 51s（54 个群组逐个走限流队列）—— 明确告知，避免用户以为卡死 -->
       <div style="margin-top:8px;font-size:11.5px;color:var(--text-dim)">群组较多时需要几十秒（逐个查询限流），请稍候</div>
     </div>
-    <div v-else-if="loadErr && !groups.length" class="empty" style="padding:24px">
+    <div v-else-if="loadErr && !groups.length" role="status" class="empty" style="padding:24px">
       <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
       群组加载失败：{{ loadErr }}
       <div style="margin-top:12px"><Button size="small" icon="pi pi-refresh" label="重试" :loading="loading" @click="load" /></div>
