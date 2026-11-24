@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { get } from '../api.js';
 import { toast } from '../toast.js';
-import { copyText } from '../store.js';
+import { copyText, rememberFocusForModal, restoreFocusAfterModal } from '../store.js';
 import { usePersistedRef } from '../composables/usePersistedRef.js';
 
 // BOOTH 素材搜索（booth.pm，VRChat 模型/衣装/3D 素材市场）：快速列表 + 点击看详情
@@ -124,8 +124,16 @@ function searchShop() {
   search();
 }
 
+// PrimeVue 在 after-hide 之后还会再摆一次焦点（实测落回弹窗的 Close 按钮），
+// 因此把归还排到下一帧，确保最终焦点在打开它的元素上。
+function returnFocus() {
+  setTimeout(() => restoreFocusAfterModal(), 0);
+}
+
 async function openDetail(item) {
   if (detailLoading.value) return;
+  // 记住打开前的焦点，关闭详情后归还（@hide 里调用），键盘用户不会掉到 body。
+  rememberFocusForModal();
   detailLoading.value = true;
   detail.value = null;
   try {
@@ -211,7 +219,7 @@ async function openDetail(item) {
     </div>
 
     <!-- 详情 -->
-    <Dialog v-model:visible="detailOpen" :header="(detail && (detail.name || '素材详情'))" :modal="true" :style="{ width: 'min(92vw, 560px)' }" dismissable-mask @hide="detail = null">
+    <Dialog v-model:visible="detailOpen" :header="(detail && (detail.name || '素材详情'))" :modal="true" :style="{ width: 'min(92vw, 560px)' }" dismissable-mask @hide="detail = null" @after-hide="returnFocus()">
       <div v-if="detailLoading" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
       <div v-else-if="detail" class="bh-detail">
         <div class="bh-dfav">

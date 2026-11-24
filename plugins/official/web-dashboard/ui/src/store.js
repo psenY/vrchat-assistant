@@ -180,7 +180,7 @@ function closeMobileDrawers() {
 // → 关 WorldDialog 还原并清空 → 关 UserDialog 时槽已空 ⇒ 焦点掉到 body，正是本功能想修的现象。
 const __focusStack = [];
 export function activeFocusStackDepth() { return __focusStack.length; }
-function rememberFocusForModal() {
+export function rememberFocusForModal() {
   // catch 里不压栈：frontend-catch-guard 的规则是「失败不得被写成正常值」，
   // 而「读不到 activeElement」本身就是拿不到来源 ⇒ 不压栈，让 restore 自然早退。
   try { __focusStack.push(document.activeElement || null); } catch { /* 无来源可还原 */ }
