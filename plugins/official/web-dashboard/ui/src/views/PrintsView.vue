@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, onUnmounted, computed } from 'vue';
-import { get } from '../api.js';
+import { get, post } from '../api.js';
 import { imgUrl } from '../api.js';
 import { time, date } from '../utils.js';
 import { openWorld } from '../store.js';
@@ -226,7 +226,10 @@ onMounted(load);
 .pr-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .pr-tabs { display: flex; gap: 5px; }
 .hidden-file { display: none; }
+/* 2026-11-24：长世界名（无空格）会把 chip 撑出容器 —— flex 子项默认 min-width:auto，
+   wrap 也拦不住单条超长内容。给 chip 允许收缩 + 长词折行，320px 下不再越界。 */
 .ws-chips { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; }
+.ws-chips .chip { max-width: 100%; min-width: 0; overflow-wrap: anywhere; white-space: normal; text-align: left; }
 
 .pr-count { font-size: 11px; color: var(--text-dim); flex: 1; }
 .pr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }

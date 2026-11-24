@@ -169,8 +169,8 @@
 
 ## 四、护栏体系（90 轮累计）
 
-    UI 侧   167 个测试文件 / 690 条用例
-    主套件  542 条
+    UI 侧   173 个测试文件 / 716 条用例
+    主套件  547 条
     三时区  UTC / Asia+8 / America/New_York 全部一致
 
 覆盖：契约（DTO/路由/事件类型）、样式（令牌/类覆盖/死样式/字号/网格列数）、
@@ -264,7 +264,7 @@
 ```
 全仓遍历（walk(SRC)）  44 条
 动态（遍历时逐个读）     28 条
-单文件（readFileSync 直读） 76 条
+单文件（readFileSync 直读） 77 条
 ```
 
 ### 已抽查咬合力：约 36 条（19%）
@@ -322,8 +322,8 @@
 
 ### 跑测试
 
-    cd plugins/official/web-dashboard/ui && npx vitest run     # 期望 690 passed（167 个测试文件）
-    cd /workspace/vrchat-assistant && npm test                  # 期望 690 passed
+    cd plugins/official/web-dashboard/ui && npx vitest run     # 期望 716 passed（173 个测试文件）
+    cd /workspace/vrchat-assistant && npm test                  # 期望 716 passed
 
     注：UI 侧的用例数会随护栏增加而变化。**判断「是否正常」看 fail 数是否为 0**，
     而不是看 passed 数是否等于某个具体值 —— 后者每加一条护栏就变。
@@ -466,7 +466,7 @@ dashboard     200 / 1,056,463 B / 7.6ms
 
 | 项 | 前 | 后 |
 |---|---|---|
-| 首屏第一个 API | 7116ms | **406ms** |
+| 首屏第一个 API | 7136ms | **406ms** |
 | `notifications/count` | 4.22s（冷）| **2ms**（缓存命中）|
 | `me` 与右栏解耦 | 右栏空白 5.85s | 首屏 432ms 即渲染 |
 
@@ -537,7 +537,7 @@ dashboard     200 / 1,056,463 B / 7.6ms
 ### 性能改善（3 项，都有前后数据）
 
 ```
-首屏第一个 API       7116ms  →  406ms
+首屏第一个 API       7136ms  →  406ms
 notifications/count  4.22s   →  2ms（缓存命中）
 右栏渲染              空白 5.85s → 首屏 432ms 即渲染
 ```

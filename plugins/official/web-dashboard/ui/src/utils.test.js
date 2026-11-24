@@ -178,8 +178,8 @@ describe('生产数据形态回归（2026-11-17）', () => {
 
   it('真实的多修饰段 location 能正确解析（好友+ / region / 房间号）', () => {
     const real = [
-      'wrld_9b03ec17-39db-46c5-a466-974cd97725e6:80732~hidden(usr_4783ca54-61cf-4d42-85f7-acf343dcef45)~region(jp)',
-      'wrld_ba727d7e-221e-4f55-bb4e-04b31db093ea:83961~hidden(usr_f4e62b06-cf22-4860-9c2d-e9e454f4a909)~region(jp)',
+      'wrld_9b03ec17-39db-46c5-a466-974cd97725e6:80732~hidden(usr_01234567-0123-4123-8123-0123456789ab)~region(jp)',
+      'wrld_ba727d7e-221e-4f55-bb4e-04b31db093ea:83961~hidden(usr_01234567-0123-4123-8123-0123456789ab)~region(jp)',
     ];
     for (const loc of real) {
       const p = parseLoc(loc);

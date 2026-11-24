@@ -32,13 +32,15 @@ import { fileURLToPath } from 'node:url';
 const SRC = path.dirname(fileURLToPath(import.meta.url));
 
 const FIXED = [
+  ['views/PlayersView.vue', 'v-if="loadErr"'],
+  ['views/SearchView.vue', 'v-else-if="loadErr"'],
   ['views/LogsView.vue', 'v-else-if="loadErr"'],
   ['views/TrackedView.vue', 'v-else-if="loadErr"'],
   ['views/WorldsView.vue', 'v-else-if="loadErr"'],
   ['views/NotificationsView.vue', 'v-if="loadErr"'],
   ['views/AvatarsView.vue', 'v-else-if="loadErr"'],
   // 第 173 轮补齐的 4 个
-  ['views/WeeklyReportView.vue', 'v-else-if="loadErr"'],
+  ['views/WeeklyReportView.vue', 'v-if="loadErr"'],
   ['views/BoothView.vue', 'v-else-if="loadErr"'],
   ['views/ChartsView.vue', 'v-if="loadErr"'],
   // 第 174 轮：两个弹窗（此前失败只写最小占位 / 静默）

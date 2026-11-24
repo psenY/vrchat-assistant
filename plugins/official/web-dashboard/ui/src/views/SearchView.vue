@@ -10,6 +10,7 @@ const q = ref('');
 const type = ref('users');
 const results = ref(null);
 const loading = ref(false);
+const loadErr = ref('');   // 搜索失败与「没有匹配结果」必须区分
 let debounceTimer = null;
 let seq = 0;
 
@@ -60,6 +61,7 @@ async function run() {
   const query = q.value.trim();
   seq++;
   const mySeq = seq;
+  loadErr.value = '';
   if (!query) { results.value = []; loading.value = false; return; }
   loading.value = true;
   try {
@@ -68,7 +70,11 @@ async function run() {
     results.value = (r && r.results) || [];
     if ((r && r.results) || true) rememberRecent(type.value, query);
   } catch (e) {
-    if (mySeq === seq) { results.value = []; toast('搜索失败：' + (e.message || e), 'error'); }
+    if (mySeq === seq) {
+      // 保持旧结果，单独记录失败原因：清空 results 会让界面落到「没有找到匹配」。
+      loadErr.value = String((e && e.message) || e);
+      toast('搜索失败：' + loadErr.value, 'error');
+    }
   } finally {
     if (mySeq === seq) loading.value = false;
   }
@@ -123,6 +129,11 @@ onUnmounted(() => clearTimeout(debounceTimer));
 
     <div v-if="loading" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
     <div v-else-if="!q.trim()" class="empty" style="padding:24px">输入关键词开始搜索（{{ TYPE_LABEL[type] }}）</div>
+    <div v-else-if="loadErr" class="empty" style="padding:24px">
+      <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
+      搜索失败：{{ loadErr }}
+      <div style="margin-top:8px;font-size:12px;opacity:0.8">这不代表没有匹配结果 —— 是请求本身失败了。可改关键词重试。</div>
+    </div>
     <div v-else-if="!shown.length" class="empty" style="padding:24px">没有找到匹配的{{ TYPE_LABEL[type] }}——换个关键词，或确认拼写（VRChat 搜索区分完整单词）</div>
     <div v-else class="sv-list">
       <div v-for="x in shown" :key="x.kind + x.id" class="sv-row" v-clickable="(e) => (openResult(x))" >

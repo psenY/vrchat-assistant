@@ -43,14 +43,10 @@ const BASELINE = [
   // BoothView 已于第 173 轮修好（加 loadErr 持久错误态）⇒ 原基线条目删除；
   // 但清空 results 那一行单独成了新形态，仍登记（上方已设 loadErr.value = 失败原因）：
   ['src/views/BoothView.vue', 'results.value = [];', '上方已设 loadErr.value = 失败原因（第 173 轮）'],
-  ['src/views/SearchView.vue', "if (mySeq === seq) { results.value = []; toast('搜索失败：' + (e.message || e), 'error'); }", '新查询清空 + toast 报错'],
   // RecommendView 已于第 181 轮修好（加 loadErr 持久错误态）=> 原基线条目删除；
   // data.value = null 那一行单独成新形态，仍登记（上方已设 loadErr.value = 失败原因）：
   ['src/views/RecommendView.vue', 'data.value = null;', '上方已设 loadErr.value = 失败原因（第 181 轮）'],
   ['src/views/TrackedView.vue', "if (mySeq === addSeq) { addResults.value = null; toast('搜索失败：' + (e.message || e), 'error'); }", '新查询清空 + toast 报错'],
-  // WeeklyReportView 已于第 173 轮修好（加 loadErr 持久错误态）⇒ 原基线条目删除；
-  // report=null 那一行单独成新形态，仍登记（下方已设 loadErr.value = 失败原因）：
-  ['src/views/WeeklyReportView.vue', 'report.value = null;', '上方已设 loadErr.value = 失败原因（第 173 轮）'],
   ['src/views/PrintsView.vue', "if (tab.value === 'prints') prints.value = [];", '上方已设 error.value = 加载失败'],
   ['src/views/PrintsView.vue', 'else gallery.value = [];', '同上'],
   // 2026-10-16（a2 合并上游鉴权门 + 本仓 verifyToken 先验）：探测/校验异常时**保留登录门** ——

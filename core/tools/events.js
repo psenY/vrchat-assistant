@@ -333,12 +333,10 @@ export function handleGetFriendProfileChanges({ userId, limit = 50, offset = 0, 
 export async function handleGetWeeklyReport({ days = 7 }) {
   const { storage, api, serverState } = ctx;
   if (!days || days < 1 || days > 90) days = 7;
-  // 北京时间窗口（UTC - 8h）
-  const endUtc = new Date(Date.now() - 8 * 3600 * 1000);  // 北京当前时刻转 UTC
-  const startMs = endUtc.getTime() - days * 86400000;
-  const startUtc = new Date(startMs);
-  const startIso = startUtc.toISOString();
-  const endIso = endUtc.toISOString();
+  // 查询使用真实 UTC 时间戳。北京时间只用于日期归组和展示。
+  const endMs = Date.now();
+  const startIso = new Date(endMs - days * 86400000).toISOString();
+  const endIso = new Date(endMs).toISOString();
 
   const userId = serverState.authUser?.id;
   if (!userId) throw new Error('Not authenticated');
@@ -346,13 +344,14 @@ export async function handleGetWeeklyReport({ days = 7 }) {
   // 1. 会话切分 → 世界停留统计
   const sessions = storage.getOwnWorldSessions(startIso, endIso);
   const worldMinutes = new Map();  // worldId -> {minutes, visits}
-  const dayWorlds = new Map();     // MM-DD -> Set<worldId>
+  const dayWorlds = new Map();     // YYYY-MM-DD（北京）-> { label: MM-DD, worlds: Set }
   for (const s of sessions) {
     if (!worldMinutes.has(s.worldId)) worldMinutes.set(s.worldId, { minutes: 0, visits: 0 });
     const w = worldMinutes.get(s.worldId); w.minutes += s.minutes; w.visits++;
-    const dayLabel = new Date(Date.parse(s.start) + 8 * 3600 * 1000).toISOString().slice(5, 10);
-    if (!dayWorlds.has(dayLabel)) dayWorlds.set(dayLabel, new Set());
-    dayWorlds.get(dayLabel).add(s.worldId);
+    // 排序键必须带年份：MM-DD 直接排序会把跨年的 01-01 排到 12-30 前面。
+    const dayIso = new Date(Date.parse(s.start) + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    if (!dayWorlds.has(dayIso)) dayWorlds.set(dayIso, { label: dayIso.slice(5), worlds: new Set() });
+    dayWorlds.get(dayIso).worlds.add(s.worldId);
   }
 
   // 2. 同屏合并
@@ -363,7 +362,7 @@ export async function handleGetWeeklyReport({ days = 7 }) {
 
   // 4. 世界名解析（缓存优先，缺失批量 API 查询并写 world_cache——懒刷新，无 TTL 自动过期；
   //    统一走 resolveWorldNames，失败写进程内负缓存避免重复重试）
-  const allWorldIds = new Set([...worldMinutes.keys(), ...(function(){ const s=new Set(); for (const d of dayWorlds.values()) for (const w of d) s.add(w); return s; })()]);
+  const allWorldIds = new Set([...worldMinutes.keys(), ...(function(){ const s=new Set(); for (const d of dayWorlds.values()) for (const w of d.worlds) s.add(w); return s; })()]);
   const nameMap = await resolveWorldNames(ctx, [...allWorldIds], { throttleMs: 0, onFail: (wid) => wid });
   const worldNameMap = Object.fromEntries([...nameMap.entries()]);
 
@@ -454,13 +453,13 @@ export async function handleGetWeeklyReport({ days = 7 }) {
       companionUsers: companions.size,
       topCompanion: topCompanions[0] ? { userId: topCompanions[0].userId, displayName: topCompanions[0].displayName, nickname: topCompanions[0].nickname, days: topCompanions[0].days, matchCount: topCompanions[0].matchCount } : null,
     },
-    daily: [...dayWorlds.entries()].sort().map(([day, worlds]) => ({
-      day,
-      worlds: [...worlds].map(w => ({ worldId: w, name: worldNameMap[w] || w })),
+    daily: [...dayWorlds.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([dayIso, d]) => ({
+      day: d.label,
+      worlds: [...d.worlds].map(w => ({ worldId: w, name: worldNameMap[w] || w })),
       // 每日同屏伙伴（昵称 + 当天次数），次数降序
       companions: [...companions.entries()]
-        .filter(([uid, v]) => v.days.has(day))
-        .map(([uid, v]) => ({ userId: uid, displayName: v.displayName, nickname: nickMap[uid] || null, matchCount: v.dayCounts[day] || 0 }))
+        .filter(([uid, v]) => v.days.has(d.label))
+        .map(([uid, v]) => ({ userId: uid, displayName: v.displayName, nickname: nickMap[uid] || null, matchCount: v.dayCounts[d.label] || 0 }))
         .sort((a, b) => b.matchCount - a.matchCount),
     })),
     topWorlds,
@@ -468,8 +467,10 @@ export async function handleGetWeeklyReport({ days = 7 }) {
       activeDays30: pattern.activeDates?.length || 0,
       hourly: pattern.hourly?.location || {},
       peakHour: pattern.peak?.activePeakHour ?? null,
-      avgGapDays: pattern.frequency?.avgGapDays ?? null,
-      longestGapDays: pattern.frequency?.longestGapDays ?? null,
+      // 只有一个活跃日时「两次活跃之间」的间隔不存在，0 会被读成「每天连着来」，
+      // 故降为 null 让界面显示「—」；有间隔时保留一位小数，避免透出浮点尾数。
+      avgGapDays: pattern.frequency?.avgGapDays > 0 ? Math.round(pattern.frequency.avgGapDays * 10) / 10 : null,
+      longestGapDays: pattern.frequency?.longestGapDays > 0 ? Math.round(pattern.frequency.longestGapDays * 10) / 10 : null,
     },
     topCompanions,
     groupActivities: groupActivities.map(a => ({ ...a, groupName: groupInfoMap[a.groupId]?.name || a.groupId, memberCount: groupInfoMap[a.groupId]?.memberCount || 0 })),

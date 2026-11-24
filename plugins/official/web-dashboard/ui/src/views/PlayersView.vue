@@ -3,6 +3,7 @@ import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { get } from '../api.js';
 import { locLabel, platformLabel, platformIcon, trustColor, statusLabels } from '../utils.js';
 import { openUser, openWorld, copyText } from '../store.js';
+import { toast } from '../toast.js';
 
 const statusText = (s) => statusLabels[s] || '';
 
@@ -10,14 +11,18 @@ const statusText = (s) => statusLabels[s] || '';
 // 诚实限制：VRChat API 不暴露非好友玩家（VRCX 靠 Photon 抓包），服务器端仅好友可见。
 const data = ref(null);
 const loading = ref(false);
+const loadErr = ref('');   // 加载失败与「确实不在实例中」必须区分
 
 async function load() {
   if (loading.value) return;
   loading.value = true;
+  loadErr.value = '';
   try {
     data.value = await get('/api/dashboard/player-list');
   } catch (e) {
-    data.value = { inInstance: false, error: String(e.message || e) };
+    // 失败时保持旧数据，只记错误原因：把失败写成 inInstance:false
+    // 会让界面宣称「当前不在任何实例中」，那是另一件事。
+    loadErr.value = String(e.message || e);
   } finally {
     loading.value = false;
   }
@@ -53,7 +58,12 @@ onUnmounted(() => { if (timer) clearInterval(timer); });
       <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="load" aria-label="刷新" />
     </div>
 
-    <div v-if="data === null" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
+    <div v-if="loadErr" class="empty" style="padding:28px">
+      <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
+      加载房间玩家失败：{{ loadErr }}
+      <div style="margin-top:8px;font-size:12px;opacity:0.8">这不代表你不在实例中 —— 是请求本身失败了。可点「刷新」重试。</div>
+    </div>
+    <div v-else-if="data === null" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
 
     <template v-else-if="data && data.inInstance">
       <button type="button" class="pl-world" @click="openWorld(data.world && data.world.worldId)">
@@ -89,7 +99,7 @@ onUnmounted(() => { if (timer) clearInterval(timer); });
 
     <div v-else class="empty" style="padding:32px">
       <i class="pi pi-home" style="font-size:26px;display:block;margin-bottom:10px"></i>
-      当前不在任何 VRChat 实例中{{ data && data.error ? '（' + data.error + '）' : '' }}
+      当前不在任何 VRChat 实例中
     </div>
   </div>
 </template>

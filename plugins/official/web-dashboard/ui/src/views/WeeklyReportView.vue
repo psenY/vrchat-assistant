@@ -1,7 +1,7 @@
 <script setup>
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, onBeforeUnmount, computed } from 'vue';
 import { get } from '../api.js';
-import { fmtMin, dateTime } from '../utils.js';
+import { fmtMin } from '../utils.js';
 import { openUser, openWorld, openGroup } from '../store.js';
 import { toast } from '../toast.js';
 
@@ -23,11 +23,8 @@ async function load() {
     if (r && r.error) throw new Error(r.error);
     report.value = r;
   } catch (e) {
-    // 2026-11-17 第 173 轮：除 toast 外还要持久错误态。
-    // report=null 会让界面落到「暂无报告数据（事件库为空或未认证）」——
-    // 把加载失败说成了「你没有数据」。
+    // 同范围刷新失败时保留已有报告。切换范围时已在 setDays 清除旧报告。
     if (mySeq === seq) {
-      report.value = null;
       loadErr.value = String(e.message || e);
       toast('加载周报失败：' + (e.message || e), 'error');
     }
@@ -39,18 +36,59 @@ async function load() {
 function setDays(d) {
   if (days.value === d) return;
   days.value = d;
+  // 切换范围时，旧报告的日期和指标不再适用。
+  report.value = null;
   load();
 }
 
+// 群组活动按群组合并：接口返回的是逐次进入记录，逐条渲染会出现多行同名群组，
+// 且 eventCount 字段并不存在（原先显示成「0 条」）。
+const groupRows = computed(() => {
+  const merged = new Map();
+  for (const a of report.value?.groupActivities || []) {
+    const gid = a.groupId || a.groupName;
+    if (!gid) continue;
+    const cur = merged.get(gid) || { groupId: a.groupId, groupName: a.groupName || a.groupId, memberCount: a.memberCount || 0, count: 0, worlds: new Set() };
+    cur.count += 1;
+    if (a.worldId) cur.worlds.add(a.worldId);
+    if (a.memberCount) cur.memberCount = a.memberCount;
+    merged.set(gid, cur);
+  }
+  return [...merged.values()].sort((x, y) => y.count - x.count);
+});
+
+// 每小时活跃分布：接口给的是稀疏对象（只含有事件的钟点），补齐 24 格后才能画成连续柱状。
+const hourBars = computed(() => {
+  const src = report.value?.ownPattern?.hourly || {};
+  const peak = report.value?.ownPattern?.peakHour;
+  return Array.from({ length: 24 }, (_, h) => ({
+    hour: h,
+    label: String(h).padStart(2, '0'),
+    value: Number(src[h] || src[String(h)] || 0),
+    isPeak: peak != null && Number(peak) === h,
+  }));
+});
+const hourMax = computed(() => Math.max(1, ...hourBars.value.map((b) => b.value)));
+
 const ov = computed(() => (report.value && report.value.overview) || {});
 const totalHour = computed(() => fmtMin(ov.value.totalMinutes) || '0 分钟');
+const periodDate = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+});
 const periodLabel = computed(() => {
-  const p = report.value && report.value.period;
-  if (!p || !p.start) return '';
-  return dateTime(p.start).slice(0, 10) + ' ~ ' + dateTime(p.end).slice(0, 10);
+  const p = report.value?.period;
+  if (!p?.start || !p.end) return '';
+  const start = Date.parse(p.start);
+  const end = Date.parse(p.end);
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return '';
+  return periodDate.format(start) + ' ~ ' + periodDate.format(end);
 });
 
 onMounted(load);
+onBeforeUnmount(() => {
+  // 离开周报后，未完成的请求不再更新状态或发出全局提示。
+  seq += 1;
+});
 </script>
 
 <template>
@@ -65,16 +103,15 @@ onMounted(load);
       <button v-for="d in [7, 14, 30]" :key="d" class="chip" :class="{ active: days === d }" :aria-pressed="(days === d).toString()" @click="setDays(d)">近 {{ d }} 天</button>
     </div>
 
-    <div v-if="loading && !report" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
-    <!-- 2026-11-17 第 173 轮：错误态排在空态之前（断网时不能显示「暂无报告数据」） -->
-    <div v-else-if="loadErr" class="empty" style="padding:28px">
-      <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
-      加载周报失败：{{ loadErr }}
-      <div style="margin-top:8px;font-size:12px;opacity:0.8">这不代表没有报告数据 —— 是请求本身失败了。可切换时间范围重试。</div>
+    <div v-if="loadErr" class="wr-error" role="status">
+      <div>加载周报失败：{{ loadErr }}</div>
+      <div v-if="report">仍显示上次成功加载的报告。可点「刷新」重试。</div>
+      <div v-else>可点「刷新」重试当前范围。</div>
     </div>
-    <div v-else-if="!report" class="empty" style="padding:28px">暂无报告数据（事件库为空或未认证）</div>
+    <div v-if="loading && !report" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
+    <div v-else-if="!report && !loadErr" class="empty" style="padding:28px">暂无报告数据（事件库为空或未认证）</div>
 
-    <div v-else class="wr-body">
+    <div v-else-if="report" class="wr-body">
       <!-- 概览卡片 -->
       <div class="stat-cards">
         <div class="stat-box"><span class="sb-label">活跃天数</span><b class="sb-val">{{ ov.activeDays || 0 }}</b></div>
@@ -96,10 +133,18 @@ onMounted(load);
         <div v-if="(report.daily || []).length" class="daily-list">
           <div v-for="d in report.daily" :key="d.day" class="daily-row">
             <span class="dl-day mono">{{ d.day }}</span>
-            <div class="dl-worlds">
-              <button v-for="w in d.worlds" :key="w.worldId" class="dl-chip" :title="w.worldId" @click="openWorld(w.worldId)">
-                {{ w.name || w.worldId }}
-              </button>
+            <div class="dl-content">
+              <div v-if="d.worlds?.length" class="dl-worlds">
+                <button v-for="w in d.worlds" :key="w.worldId" type="button" class="dl-chip" :title="w.name || w.worldId" @click="openWorld(w.worldId)">
+                  {{ w.name || w.worldId }}
+                </button>
+              </div>
+              <div v-if="d.companions?.length" class="dl-companions" role="group" :aria-label="d.day + ' 同屏伙伴'">
+                <span class="dl-label">同屏伙伴</span>
+                <button v-for="c in d.companions" :key="c.userId" type="button" class="dl-chip" @click="openUser(c.userId)">
+                  {{ c.nickname || c.displayName || c.userId }} · {{ c.matchCount }} 次
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -134,13 +179,13 @@ onMounted(load);
       </div>
 
       <!-- 群组活动 -->
-      <div v-if="(report.groupActivities || []).length" class="wr-sec">
+      <div v-if="groupRows.length" class="wr-sec">
         <h3 class="sec-title">群组活动</h3>
         <div class="ga-list">
-          <button v-for="a in report.groupActivities" :key="a.groupId" class="ga-row" @click="openGroup(a.groupId)">
+          <button v-for="a in groupRows" :key="a.groupId" class="ga-row" @click="openGroup(a.groupId)">
             <i class="pi pi-users ga-icon"></i>
-            <span class="ga-name" :title="a.groupName || a.groupId">{{ a.groupName || a.groupId }}</span>
-            <span class="ga-sub">{{ a.eventCount || a.count || 0 }} 条 · {{ a.memberCount || 0 }} 成员</span>
+            <span class="ga-name" :title="a.groupName">{{ a.groupName }}</span>
+            <span class="ga-sub">{{ a.count }} 条 · {{ a.worlds.size }} 个世界 · {{ a.memberCount }} 成员</span>
           </button>
         </div>
       </div>
@@ -162,10 +207,17 @@ onMounted(load);
         <h3 class="sec-title">上线规律</h3>
         <div class="pat-grid">
           <div class="pat-box"><span class="pb-label">30 天活跃天数</span><b>{{ report.ownPattern.activeDays30 || 0 }}</b></div>
-          <div class="pat-box"><span class="pb-label">活跃高峰时段</span><b>{{ report.ownPattern.peakHour != null ? String(report.ownPattern.peakHour).padStart(2, '0') + ':00' : '—' }}</b></div>
+          <div class="pat-box"><span class="pb-label">活跃高峰时段（北京时间）</span><b>{{ report.ownPattern.peakHour != null ? String(report.ownPattern.peakHour).padStart(2, '0') + ':00' : '—' }}</b></div>
           <div class="pat-box"><span class="pb-label">平均间隔</span><b>{{ report.ownPattern.avgGapDays != null ? report.ownPattern.avgGapDays + ' 天' : '—' }}</b></div>
           <div class="pat-box"><span class="pb-label">最长间隔</span><b>{{ report.ownPattern.longestGapDays != null ? report.ownPattern.longestGapDays + ' 天' : '—' }}</b></div>
         </div>
+        <div class="hr-chart" role="img" :aria-label="'每小时活跃次数（北京时间），峰值 ' + (report.ownPattern.peakHour != null ? String(report.ownPattern.peakHour).padStart(2, '0') + ':00' : '无')">
+          <div v-for="b in hourBars" :key="b.hour" class="hr-bar" :class="{ 'hr-peak': b.isPeak }" :data-value="b.value" :data-peak="b.isPeak ? String(b.hour) : undefined" :title="b.label + ':00 · ' + b.value + ' 次'">
+            <i :style="{ height: Math.round((b.value / hourMax) * 100) + '%' }"></i>
+            <span class="hr-tick">{{ b.hour % 6 === 0 ? b.label : '' }}</span>
+          </div>
+        </div>
+        <p class="hr-hint">按北京时间每小时统计活跃次数，柱高为该小时占峰值的比例。</p>
       </div>
     </div>
   </div>
@@ -180,6 +232,7 @@ onMounted(load);
 
 
 
+.wr-error { padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); overflow-wrap: anywhere; }
 .wr-body { display: flex; flex-direction: column; gap: 16px; }
 .stat-wide { grid-column: span 2; }
 .sb-link { background: none; border: none; padding: 0; text-align: left; cursor: pointer; color: inherit; font-family: inherit; display: flex; flex-direction: column; }
@@ -190,8 +243,12 @@ onMounted(load);
 .sec-title { font-size: 13px; font-weight: 700; margin: 0 0 10px; }
 .daily-list { display: flex; flex-direction: column; gap: 6px; }
 .daily-row { display: flex; align-items: flex-start; gap: 10px; }
-.dl-day { font-size: 11px; color: var(--text-dim); width: 44px; flex: none; padding-top: 3px; }
-.dl-worlds { display: flex; flex-wrap: wrap; gap: 5px; flex: 1; }
+.dl-day { font-size: 11px; color: var(--text-dim); flex: none; padding-top: 7px; }
+.dl-content { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+.dl-worlds, .dl-companions { display: flex; flex-wrap: wrap; gap: 5px; }
+.dl-companions { align-items: center; }
+.dl-label { font-size: 11px; color: var(--text-dim); }
+.dl-content .dl-chip { display: block; max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
 .dl-chip { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); border-radius: 999px; padding: 5px 13px; font-size: 12px; cursor: pointer; transition: border-color 0.12s; font-family: inherit; min-height: 32px; display: inline-flex; align-items: center; }
 .dl-chip:hover { border-color: var(--accent); }
 .dl-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -214,6 +271,12 @@ onMounted(load);
 .pat-box { background: var(--surface-2); border-radius: 8px; padding: 10px 12px; }
 .pb-label { display: block; font-size: 11px; color: var(--text-dim); margin-bottom: 4px; }
 .pat-box b { font-size: 16px; }
+.hr-chart { display: grid; grid-template-columns: repeat(24, 1fr); align-items: end; gap: 2px; height: 64px; margin-top: 10px; }
+.hr-bar { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; min-width: 0; }
+.hr-bar i { display: block; width: 100%; background: var(--border); border-radius: 2px 2px 0 0; min-height: 1px; }
+.hr-peak i { background: var(--accent); }
+.hr-tick { font-size: 9px; color: var(--text-dim); margin-top: 2px; }
+.hr-hint { font-size: 11px; color: var(--text-dim); margin: 4px 0 0; }
 
 
 

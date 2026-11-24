@@ -76,7 +76,7 @@ describe('通知 DTO 的 groupId 提取（2026-11-17）', () => {
     expect('event:grp_b33be984-4b29-46f2-a19b-3acfff8aac00,cal_9fa5b304'.match(re)[1])
       .toBe('grp_b33be984-4b29-46f2-a19b-3acfff8aac00');
     // 不该误伤：user: 链接不是群组
-    expect('user:usr_f5dece68-ac1a-4195-a563-c9f36cac77de'.match(re)).toBeNull();
+    expect('user:usr_01234567-0123-4123-8123-0123456789ab'.match(re)).toBeNull();
   });
 });
 

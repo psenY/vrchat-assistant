@@ -504,7 +504,8 @@ export class SocialAnalytics {
 
     while (dayStart < endMs) {
       const dayEnd = Math.min(dayStart + 86400000, endMs);
-      const utcDayStart = new Date(dayStart).toISOString();
+      // 首个自然日可能只覆盖部分时段，查询起点不得早于所选窗口。
+      const utcDayStart = new Date(Math.max(dayStart, startMs)).toISOString();
       const utcDayEnd = new Date(dayEnd).toISOString();
       const r = this.findCompanions(userId, utcDayStart, utcDayEnd);
       const dayLabel = new Date(dayStart + BJ_OFFSET).toISOString().slice(5, 10); // MM-DD 北京
