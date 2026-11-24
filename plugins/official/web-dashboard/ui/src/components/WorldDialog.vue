@@ -197,7 +197,8 @@ async function saveNote() {
   if (!world.value) return;
   noteSaving.value = true;
   try {
-    await post('/api/dashboard/world-note', { worldId: world.value.worldId, note: noteText.value });
+    const nr = await post('/api/dashboard/world-note', { worldId: world.value.worldId, note: noteText.value });
+    if (nr && nr.ok === false) throw new Error(nr.error || '服务端未确认');
     if (world.value) world.value.note = noteText.value;
     toast('备注已保存', 'success');
   } catch (e) {
@@ -212,7 +213,8 @@ async function toggleFav() {
     if (faved.value) {
       // #162: 取消收藏=云端不可逆, UI 二次确认
       if (!await confirm({ message: '确认取消收藏该世界？不可恢复。', header: '取消收藏', acceptLabel: '取消收藏' })) { favBusy.value = false; return; }
-      await post('/api/dashboard/favorite-remove', { type: 'world', id: world.value.worldId });
+      const rr = await post('/api/dashboard/favorite-remove', { type: 'world', id: world.value.worldId });
+      if (rr && rr.ok === false) throw new Error(rr.error || '服务端未确认');
       faved.value = false;
       toast('已取消收藏', 'success');
     } else {

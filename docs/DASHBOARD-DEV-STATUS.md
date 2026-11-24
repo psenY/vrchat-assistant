@@ -3,6 +3,24 @@
 > 由 filesystem-context 技能（Plan Persistence 模式）维护。跨会话/上下文压缩后先读本文件恢复状态。
 > 最后更新：2026-11-24
 
+## 2026-11-24 写操作不看 ok 字段导致假成功（源码审查发现）
+
+后端大量写操作失败时返回 HTTP 200 + `{ ok: false, error }`（safe-mode 拦截、未找到记录、参数缺失都走这条），而 `post()` 只在 HTTP 非 2xx 时抛错。不显式判 ok 就会「假成功」：界面照常移除该项、弹「已取消收藏」，刷新后它又回来。
+
+扫 32 处 `await post(` 后确认三处真缺陷：
+
+| 位置 | 端点 | 症状 |
+| --- | --- | --- |
+| FavoritesView.removeFav | favorite-remove | 服务端说「未找到收藏记录」时界面照样移除 |
+| WorldDialog.toggleFav | favorite-remove | 同一函数里 add 分支判了 `d.ok`，remove 分支没判 |
+| WorldDialog.saveNote | world-note | 备注没存上却弹「备注已保存」 |
+
+第三条尤其说明问题：**同一函数内两种写法**，说明是遗漏不是设计。
+
+修法：三处都加 `if (r && r.ok === false) throw new Error(r.error || 服务端未确认)`，让失败走进已有的 catch（回滚 + 弹失败）。新增 write-ops-ok-check.test.js 3 条，去掉判定即变红。
+
+其余 26 处判定为合理：多数在成功后调 `load()` 重新拉取（服务端真实状态会覆盖本地乐观更新），或端点本身只返回 2xx。
+
 ## 2026-11-24 复制失败时同时弹成败两条提示（源码审查发现）
 
 `copyText()` 内部已经处理三种失败（空值 / clipboard 拒绝 / execCommand 不支持）并弹「复制失败：…」。但四个调用方在它后面又自己 `toast('…已复制', 'success')`：

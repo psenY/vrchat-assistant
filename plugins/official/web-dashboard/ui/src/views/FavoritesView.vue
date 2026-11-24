@@ -166,7 +166,11 @@ async function removeFav(type, id, displayName) {
   // 乐观更新：先移除，失败回滚
   const prev = type === 'world' ? worlds.value : type === 'avatar' ? avatars.value : friends.value;
   try {
-    await post('/api/dashboard/favorite-remove', { type, id });
+    // 2026-11-24：后端失败返回的是 HTTP 200 + { ok: false, error }，post() 不抛错。
+    // 原来直接 await 后当成功 ⇒ 服务端说「未找到收藏记录」时界面照样移除该项
+    // 并弹「已取消收藏」，刷新后它又回来（假成功）。必须显式判 ok。
+    const r = await post('/api/dashboard/favorite-remove', { type, id });
+    if (r && r.ok === false) throw new Error(r.error || '服务端未确认');
     if (type === 'world') worlds.value = worlds.value.filter((w) => w.worldId !== id);
     else if (type === 'avatar') avatars.value = avatars.value.filter((a) => a.avatarId !== id);
     else friends.value = friends.value.filter((f) => f.userId !== id);
