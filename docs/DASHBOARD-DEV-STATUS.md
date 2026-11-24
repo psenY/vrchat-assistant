@@ -29,6 +29,8 @@
 
 「房间玩家」的复制链接按钮此前调用了未导入的 toast，点一下就会抛 `toast is not defined`；已补导入并有组件用例覆盖。
 
+触摸滚动与点击共存实测（本地构建，Chromium，390×844，40 条动态）：主区 scrollHeight 3827 > clientHeight 710，可滚动；滚到 scrollTop=800 后弹窗未打开（纯滚动不误触）、hash 未变、根元素溢出 0；滚动状态下点行内用户名 → 弹窗正常打开且滚动位置保留（scrollPreserved=true）。另确认动态行本身不是整体可点元素，点击目标是行内 .c-player（用户名）——这是设计，不是缺陷。
+
 纯键盘路径实测（本地构建，Chromium，只用 Tab / Enter）：第一次 Tab 落在 skip-link「跳到主内容」；回车后焦点移到 MAIN#main-content；继续 Tab 依次落到日期筛选、仅显示星标好友、仅显示关注名单、仅显示我的事件四个 chip，标签都可读；再 Tab 到「仅显示追踪非好友的事件」并按回车 → 该 chip 变按下态（aria-pressed=true 计数 1），页面出现「清除全部」入口。即键盘可完成导航与筛选，与鼠标等价。
 
 移动端主要路径实测（本地构建，Chromium，390×844 移动视口）：底栏五项齐全（动态/好友/通知/收藏/更多）；逐个点动态、通知、收藏 → hash 依次变为 #view=feed / #view=notifications / #view=favorites，每次根元素溢出均为 0、无渲染错误；「更多」抽屉含 23 个导航项，点「足迹」后 hash 变 #view=worlds 且抽屉自动关闭；展开离线分组打开用户弹窗，宽度 359 ≤ 390、9 个标签页、页面溢出 0。
