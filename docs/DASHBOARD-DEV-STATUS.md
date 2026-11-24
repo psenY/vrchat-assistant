@@ -29,6 +29,8 @@
 
 「房间玩家」的复制链接按钮此前调用了未导入的 toast，点一下就会抛 `toast is not defined`；已补导入并有组件用例覆盖。
 
+深链接与 id 唯一性实测（本地构建，Chromium）：`#view=nonexistent-page` 会渲染「不是有效页面」的提示并指向左侧导航，不是空白主区；`#view=feed&filter=bogus,online&fav=1` 里未知筛选项被忽略、只激活已知的「上线」；20 个视图逐页统计 DOM id，重复 id 数为 0。
+
 定时器清理实测（本地构建，Chromium）：进入「房间玩家」后 player-list 请求计数为 1；切到好友页并等待 35 秒（超过 30 秒刷新周期）后仍为 1，delta=0 ⇒ 视图卸载时 `clearInterval` 生效，离开页面不会继续轮询。日志页与通知页的定时器同样成对；store 里那条 120 秒全量校准定时器由 `__dataStarted` 门保证只创建一次，属应用级常驻，不是泄漏。
 
 异步失败可见性（源码扫描）：views/components/composables/store 里含 await 的异步函数共 60 处，除网络层 api.js（有意向上抛，由调用方呈现）与 seq-guard 注释里的用法示例外，全部有 try/catch。扫出两处真实缺口：RightBar.vue 的 setStatus（无人调用的死代码，已删）与 App.vue 的 onToggleNotify（点击入口无兜底，已补，失败时 toast 报错）。
