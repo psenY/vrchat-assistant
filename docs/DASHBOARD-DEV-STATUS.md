@@ -3,6 +3,12 @@
 > 由 filesystem-context 技能（Plan Persistence 模式）维护。跨会话/上下文压缩后先读本文件恢复状态。
 > 最后更新：2026-11-24
 
+## 2026-11-24 按钮可访问名复核
+
+PrimeVue Button 全仓 0 处缺名（都带 aria-label / title / label 之一）。原生 button 里 grep 出 10 处没有 aria-label 与 title 的，逐个看后发现都是有可见文本内容的：筛选 chip（文本是「所有」「位置变动」）、周报范围按钮（「近 7 天」）、场景行按钮（内部含用户名/世界名/群组名）。原生 button 的文本内容本身就是可访问名，不需要再加 aria-label。图标按钮（只有 i class=pi）才是必须补的，那批在之前轮次已全部补过。
+
+结论：0 处真缺陷。
+
 ## 2026-11-24 输入控件可访问名复核
 
 扫所有 input / InputText / InputNumber / Textarea / select，找「既没有 aria-label、也没有 placeholder、也没有 id、也不被 label 包裹」的。初版报 5 处，逐个核查后 4 处是被 label 包裹（设置页三个单选框、一个复选框），label 包裹本身是合法可访问名，属误报。加上「往前找最近的 label 且未闭合即视为包裹」这一层后降到 1 处：PrintsView 的 input type=file aria-hidden=true，它本来就是隐藏的，由旁边的上传按钮代理（pickImage 触发 fileInput.click），按钮有 title 与 label。
