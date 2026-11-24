@@ -167,7 +167,7 @@ async function submitStatus() {
             <i class="pi wg-arrow" :class="isCollapsed('same') ? 'pi-chevron-down' : 'pi-chevron-up'"></i>
           </div>
           <template v-if="!isCollapsed('same')">
-            <div v-for="f in sameInstance" :key="f.userId" class="rb-friend" @click="openUser(f.userId)">
+            <div v-for="f in sameInstance" :key="f.userId" class="rb-friend" v-clickable="() => openUser(f.userId)">
               <Avatar :image="avatarOf(f)" shape="circle" size="small" :label="avatarLabel(avatarOf(f), f.displayName)" />
               <div class="rf-text">
                 <b :style="{ color: trustColor(f.trustLevel) }" :title="nameFor(f) + (f.trustLevel ? '（信任等级：' + f.trustLevel + '）' : '')" :aria-label="nameFor(f) + (f.trustLevel ? '（' + f.trustLevel + '）' : '')">{{ nameFor(f) }}</b><i v-if="store.watchlistIds.has(f.userId)" class="pi pi-eye rb-watch" title="关注名单"></i>
@@ -185,7 +185,7 @@ async function submitStatus() {
             <i class="pi wg-arrow" :class="isCollapsed('sworld') ? 'pi-chevron-down' : 'pi-chevron-up'"></i>
           </div>
           <template v-if="!isCollapsed('sworld')">
-            <div v-for="f in sameWorld" :key="f.userId" class="rb-friend" @click="openUser(f.userId)">
+            <div v-for="f in sameWorld" :key="f.userId" class="rb-friend" v-clickable="() => openUser(f.userId)">
               <Avatar :image="avatarOf(f)" shape="circle" size="small" :label="avatarLabel(avatarOf(f), f.displayName)" />
               <div class="rf-text">
                 <b :style="{ color: trustColor(f.trustLevel) }" :title="nameFor(f) + (f.trustLevel ? '（信任等级：' + f.trustLevel + '）' : '')" :aria-label="nameFor(f) + (f.trustLevel ? '（' + f.trustLevel + '）' : '')">{{ nameFor(f) }}</b><i v-if="store.watchlistIds.has(f.userId)" class="pi pi-eye rb-watch" title="关注名单"></i>
@@ -207,7 +207,7 @@ async function submitStatus() {
             <i class="pi wg-arrow" :class="isCollapsed('w:' + (g.worldId || g.label) + '#' + gi) ? 'pi-chevron-down' : 'pi-chevron-up'"></i>
           </div>
           <template v-if="!isCollapsed('w:' + (g.worldId || g.label) + '#' + gi)">
-            <div v-for="f in g.list" :key="f.userId" class="rb-friend" @click="openUser(f.userId)">
+            <div v-for="f in g.list" :key="f.userId" class="rb-friend" v-clickable="() => openUser(f.userId)">
               <Avatar :image="avatarOf(f)" shape="circle" size="small" :label="avatarLabel(avatarOf(f), f.displayName)" />
               <div class="rf-text">
                 <b :style="{ color: trustColor(f.trustLevel) }" :title="nameFor(f) + (f.trustLevel ? '（信任等级：' + f.trustLevel + '）' : '')" :aria-label="nameFor(f) + (f.trustLevel ? '（' + f.trustLevel + '）' : '')">{{ nameFor(f) }}</b><i v-if="store.watchlistIds.has(f.userId)" class="pi pi-eye rb-watch" title="关注名单"></i>
@@ -224,7 +224,7 @@ async function submitStatus() {
     <div v-if="favorites.length" class="rb-sec">
       <div class="rb-sec-head"><h3>收藏好友</h3><span class="rb-cnt">{{ favorites.length }}</span></div>
       <div class="rb-groups">
-        <div v-for="f in favorites" :key="f.userId" class="rb-friend" @click="openUser(f.userId)">
+        <div v-for="f in favorites" :key="f.userId" class="rb-friend" v-clickable="() => openUser(f.userId)">
           <Avatar :image="avatarOf(f)" shape="circle" size="small" :label="avatarLabel(avatarOf(f), f.displayName)" />
           <div class="rf-text">
             <b :style="{ color: trustColor(f.trustLevel) }" :title="nameFor(f) + (f.trustLevel ? '（信任等级：' + f.trustLevel + '）' : '')" :aria-label="nameFor(f) + (f.trustLevel ? '（' + f.trustLevel + '）' : '')">{{ nameFor(f) }}</b><i v-if="store.watchlistIds.has(f.userId)" class="pi pi-eye rb-watch" title="关注名单"></i>
@@ -264,7 +264,7 @@ async function submitStatus() {
       </div>
       <div v-if="!offline.length" class="rb-empty">暂无离线好友</div>
       <div v-else-if="!isCollapsed('offline')" class="rb-groups">
-        <div v-for="f in offline" :key="f.userId" class="rb-friend" @click="openUser(f.userId)">
+        <div v-for="f in offline" :key="f.userId" class="rb-friend" v-clickable="() => openUser(f.userId)">
           <Avatar :image="avatarOf(f)" shape="circle" size="small" :label="avatarLabel(avatarOf(f), f.displayName)" />
           <div class="rf-text">
             <b :style="{ color: trustColor(f.trustLevel) }" :title="nameFor(f) + (f.trustLevel ? '（信任等级：' + f.trustLevel + '）' : '')" :aria-label="nameFor(f) + (f.trustLevel ? '（' + f.trustLevel + '）' : '')">{{ nameFor(f) }}</b><i v-if="store.watchlistIds.has(f.userId)" class="pi pi-eye rb-watch" title="关注名单"></i>

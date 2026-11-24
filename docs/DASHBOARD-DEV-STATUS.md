@@ -3,6 +3,14 @@
 > 由 filesystem-context 技能（Plan Persistence 模式）维护。跨会话/上下文压缩后先读本文件恢复状态。
 > 最后更新：2026-11-24
 
+## 2026-11-24 右栏好友行键盘不可达（实测发现）
+
+全仓扫「非语义元素挂 @click 且没有 role/tabindex/v-clickable」，得到 24 处真实可点入口。其中右栏 5 处 rb-friend 是 div 加裸 @click：div 没有 tabindex，Tab 到不了、Enter 也触发不了，纯键盘用户完全打不开好友资料。同文件第 244 行「最近一起玩」用的却是 v-clickable，同一栏两种写法，说明是漏改而非有意。
+
+修法：5 处统一改 v-clickable（指令 mounted 时自动补 role=button 与 tabindex=0 并处理 Enter/Space），不手写三件套。浏览器复测展开离线分组后 .rb-friend 数量 1，role=button 与 tabindex=0 均已补齐。
+
+新增 rightbar-keyboard-guard.test.js 3 条，退回裸 @click 即变红。
+
 ## 2026-11-24 模板层不变量扫描
 
 全仓 Vue 模板扫了三类：v-for 缺 :key 0 处；v-html 0 处；index 当 key 6 处。
