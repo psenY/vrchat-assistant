@@ -3,7 +3,7 @@ import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { get, post } from '../api.js';
 import { imgUrl } from '../api.js';
 import { time, date } from '../utils.js';
-import { openWorld } from '../store.js';
+import { openWorld, rememberFocusForModal, restoreFocusAfterModal } from '../store.js';
 import { toast } from '../toast.js';
 import { confirm } from '../confirm.js';
 
@@ -16,7 +16,10 @@ const preview = ref(null);          // 当前预览的图片
 const previewOpen = ref(false);     // 预览 Dialog 可见性
 const error = ref('');
 
-function openPreview(p) { preview.value = p; previewOpen.value = true; }
+// 2026-11-24：预览弹窗关闭后把焦点还给打开它的缩略图（同 BOOTH 详情的处置）。
+// 延一帧是因为 PrimeVue 在 after-hide 之后还会把焦点摆回弹窗自己的 Close 按钮。
+function returnFocus() { setTimeout(() => restoreFocusAfterModal(), 0); }
+function openPreview(p) { rememberFocusForModal(); preview.value = p; previewOpen.value = true; }
 function closePreview() { previewOpen.value = false; preview.value = null; }
 
 // 删除照片/画廊图片（安全模式下服务端拦截；确认后删除并刷新）
@@ -195,7 +198,7 @@ onMounted(load);
     </div>
 
     <!-- 预览 -->
-    <Dialog v-model:visible="previewOpen" :header="(tab === 'prints' ? '照片' : '图片') + ' · ' + previewDate" :modal="true" :style="{ width: 'min(92vw, 720px)' }" dismissable-mask @hide="closePreview">
+    <Dialog v-model:visible="previewOpen" :header="(tab === 'prints' ? '照片' : '图片') + ' · ' + previewDate" :modal="true" :style="{ width: 'min(92vw, 720px)' }" dismissable-mask @hide="closePreview" @after-hide="returnFocus">
       <div v-if="preview" class="pr-preview">
         <div class="pr-nav">
           <Button icon="pi pi-chevron-left" text rounded :aria-label="'上一张'" @click="prevItem" />

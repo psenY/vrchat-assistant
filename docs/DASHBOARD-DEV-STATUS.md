@@ -29,7 +29,7 @@
 
 「房间玩家」的复制链接按钮此前调用了未导入的 toast，点一下就会抛 `toast is not defined`；已补导入并有组件用例覆盖。
 
-键盘焦点往返实测（本地构建，Chromium）：Ctrl+K 打开快速搜索 → 焦点进入弹窗；Esc 关闭后焦点回到打开前的按钮（restored=true）。已有的 store-focus-restore.test.js 7 条用例覆盖嵌套弹窗逐层归还。页面级局部弹窗（BOOTH 详情）关闭后焦点落到 body，属尚未接线的一处，待补。
+键盘焦点往返实测（本地构建，Chromium）：Ctrl+K 打开快速搜索 → 焦点进入弹窗；Esc 关闭后焦点回到打开前的按钮（restored=true）。已有的 store-focus-restore.test.js 7 条用例覆盖嵌套弹窗逐层归还。页面级局部弹窗接着补了两处：BOOTH 详情的关闭后焦点落回 body（已修，实测 restored=true），相册预览弹窗同款（已修，真实 Esc 后 activeElement 为 .pr-cardbtn 且在主区内）。PrimeVue 的 after-hide 之后还会把焦点摆回弹窗 Close，归还必须延一帧。
 
 分时柱状图实测（本地构建 + 合成数据）：峰值 21 点柱高 62px、3 次的柱子 21px（比值 0.34，与 3/9=0.33 一致），零值柱 1px 不冒充数据；刻度只渲染 00/06/12/18 四处；刻度、提示、同屏伙伴标签、统计标签的对比度检查 0 处低于 AA。
 
