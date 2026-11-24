@@ -17,11 +17,17 @@ const onlyFav = ref(false);
 const fws = ref(null);
 const fwsDays = ref(30);
 
+// 2026-11-24：加请求序号防乱序覆盖。实测快速切「7天→90天」时，
+// 7 天的旧响应后到会把 90 天的结果覆盖掉 —— 界面显示的窗口与实际选择不符。
+let fwsSeq = 0;
 async function loadFws() {
+  const mySeq = ++fwsSeq;
   try {
     const r = await get(`/api/dashboard/friend-world-stats?days=${fwsDays.value}&limit=12`);
+    if (mySeq !== fwsSeq) return;   // 过期响应：丢弃，不动状态
     fws.value = cleanList((r && r.stats) || []);
   } catch (err) {
+    if (mySeq !== fwsSeq) return;
     // 2026-09-22 彻查：失败不写正常态（[]=「确实没有」✗）⇒ 保持旧值 + 如实报错 ✓
     toast('好友地图统计加载失败：' + ((err && err.message) || err), 'error');
   }
