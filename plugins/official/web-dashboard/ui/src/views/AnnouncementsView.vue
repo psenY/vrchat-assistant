@@ -158,7 +158,10 @@ onMounted(load);
 .ga-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .ga-count { font-size: 11px; color: var(--text-dim); flex: 1; min-width: 140px; }
 .ga-search { width: 170px; }
+/* 2026-11-24：群组名是用户可控文本，无空格长名会把 chip 撑出容器
+   （实测 320px 下 right=667 > 320）。与相册 .ws-chips 同一处置：允许收缩 + 长词折行。 */
 .ga-chips { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; }
+.ga-chips .chip { max-width: 100%; min-width: 0; overflow-wrap: anywhere; white-space: normal; text-align: left; }
 
 .ga-day { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; font-size: 11px; color: var(--text-dim); }
 .ga-day::after { content: ''; flex: 1; height: 1px; background: var(--border-soft); }

@@ -31,6 +31,17 @@ describe('相册筛选 chip 的窄屏收缩', () => {
     expect(box[1], '.ws-chips 缺 flex-wrap: wrap').toMatch(/flex-wrap:\s*wrap/);
   });
 
+  it('公告页群组筛选 chip 同样必须可收缩（同类容器）', () => {
+    const ann = readFileSync(path.join(SRC, 'views/AnnouncementsView.vue'), 'utf8');
+    const m = ann.match(/\.ga-chips \.chip\s*\{([^}]*)\}/);
+    expect(m, '缺 .ga-chips .chip 规则 ⇒ 长群组名会在窄屏越界').toBeTruthy();
+    expect(m[1], '缺 min-width: 0').toMatch(/min-width:\s*0/);
+    expect(m[1], '缺 overflow-wrap').toMatch(/overflow-wrap:\s*anywhere/);
+    const box = ann.match(/\.ga-chips\s*\{([^}]*)\}/);
+    expect(box, '找不到 .ga-chips').toBeTruthy();
+    expect(box[1], '.ga-chips 缺 flex-wrap: wrap').toMatch(/flex-wrap:\s*wrap/);
+  });
+
   it('反向断言：源码确实被读到（防路径写错导致前两条空转）', () => {
     expect(vue.length, 'PrintsView.vue 内容异常短').toBeGreaterThan(2000);
     expect(vue, '找不到世界筛选容器').toContain('class="ws-chips"');
