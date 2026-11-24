@@ -35,14 +35,14 @@
 
 - 生产容器仍是旧产物（1072957 字节 / md5 cd30dcab），本批修复未部署；
   部署需重启容器，按约定等待确认。
-- `composables/useNav.js`、`useModal.js` 全仓无引用，但删它们会牵动现有护栏，暂不动。
-## 最终核验状态（第 250 轮）
+- ~~useNav.js / useModal.js 全仓无引用，暂不动。~~ **已处理（第 272 轮，提交 20a43e3）**：确认零引用后删除。文档当初的警告是对的，删后牵动两处：UI 侧 async-functions-catch.test.js 的文件数下限（50 降到 45），以及根套件 check-deident.mjs 走 git ls-files 时若删除未提交会读到不存在路径直接崩。两处都已处理。
+## 最终核验状态（第 273 轮）
 
 | 项目 | 结果 |
 | --- | --- |
-| 本会话提交数 | 60 |
+| 本会话提交数 | 87 |
 | 生产构建 | dist/index.html 1,082.92 kB，构建通过 |
-| UI 单元测试 | 798 条，UTC / Asia+8 / America/New_York 三时区全部通过 |
+| UI 单元测试 | 820 条，UTC / Asia+8 / America/New_York 三时区全部通过 |
 | 根套件 | 548 条全部通过 |
 | git diff --check | 干净 |
 
