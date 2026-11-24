@@ -149,6 +149,7 @@ export function setView(view) {
   lastSwitchAt = now;
   store.view = view;
   store.navOpen = false;
+  closeQuickSearchIfOpen();
   const q = new URLSearchParams();
   q.set('view', view);
   // 2026-11-17 第 134 轮：filter / fav 只在「动态」视图下写进 URL。
@@ -199,6 +200,11 @@ export function restoreFocusAfterModal() {
 export function openQuickSearch() {
   rememberFocusForModal();
   store.quickSearchOpen = true;
+}
+// 切换视图时，若快速搜索还开着就关掉 —— 但必须走 close 路径，
+// 否则焦点栈里会留下一条永不归还的记录（下次关别的弹窗时错还到这个来源）。
+export function closeQuickSearchIfOpen() {
+  if (store.quickSearchOpen) closeQuickSearch();
 }
 export function closeQuickSearch() {
   store.quickSearchOpen = false;
