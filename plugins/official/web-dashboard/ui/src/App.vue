@@ -230,7 +230,9 @@ const mobileTabs = [
   { view: 'favorites', ico: 'pi pi-star', label: '收藏' },
 ];
 
-const sseText = computed(() => store.sseStatus === 'connected' ? 'connected' : 'reconnecting');
+// 2026-11-24：页脚其余项都是中文（运行 N 秒），只有 SSE 这一格念英文
+// connect/reconnecting —— 同一行里中英混排。改为中文，取值域仍是二态。
+const sseText = computed(() => store.sseStatus === 'connected' ? '已连接' : '重连中');
 const authDot = computed(() => store.authStatus === 'OK' ? 'ok' : 'warn');
 const wsDot = computed(() => String(store.wsStatus).toLowerCase().includes('connect') ? 'ok' : 'warn');
 const sseDot = computed(() => store.sseStatus === 'connected' ? 'ok' : 'warn');
@@ -393,7 +395,7 @@ async function refresh() {
     <footer class="app-footer">
       <span class="footer-item"><i class="f-dot" :class="authDot"></i>AUTH <b>{{ store.authStatus }}</b></span>
       <span class="footer-item"><i class="f-dot" :class="wsDot"></i>WS <b>{{ store.wsStatus }}</b></span>
-      <span class="footer-item"><i class="f-dot" :class="sseDot"></i>SSE <b>{{ sseText }}</b></span>
+      <span class="footer-item"><i class="f-dot" :class="sseDot"></i>实时流 <b>{{ sseText }}</b></span>
       <span class="footer-item"><i class="f-dot ok"></i>DB <b>{{ store.dbStatus }}</b></span>
       <span class="footer-item" title="服务运行时长"><i class="pi pi-clock f-dot-ico"></i>运行 <b>{{ uptimeText }}</b></span>
       <!-- 2026-11-17 第 190 轮：移动端无 hover，title 看不到 ⇒ 加点击/回车展开说明。
@@ -403,7 +405,7 @@ async function refresh() {
         role="button" tabindex="0" aria-label="安全模式说明"
         v-clickable="() => toast('安全模式：删除 / 移除 / 退出等破坏性操作已被拦截。要执行请先关闭 VRC_MONITOR_SAFE_MODE 并重启服务。', 'info')">
         <i class="pi pi-lock"></i>安全模式</span>
-      <span class="footer-brand" style="margin-left:auto">24H REMOTE SERVICE</span>
+      <span class="footer-brand" style="margin-left:auto">24 小时常驻服务</span>
     </footer>
 
     <!-- 移动端底部导航 -->
