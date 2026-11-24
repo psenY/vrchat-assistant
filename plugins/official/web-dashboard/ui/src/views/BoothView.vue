@@ -4,6 +4,7 @@ import { get } from '../api.js';
 import { toast } from '../toast.js';
 import { copyText, rememberFocusForModal, restoreFocusAfterModal } from '../store.js';
 import { usePersistedRef } from '../composables/usePersistedRef.js';
+import { cleanList } from '../utils/listShapes.js';
 
 // BOOTH 素材搜索（booth.pm，VRChat 模型/衣装/3D 素材市场）：快速列表 + 点击看详情
 const q = ref('');
@@ -30,7 +31,7 @@ async function search() {
     const r = await get('/api/dashboard/booth-search?q=' + encodeURIComponent(query) + '&limit=10');
     if (mySeq !== seq) return;
     if (r && r.error) throw new Error(r.error);
-    results.value = (r && r.results) || [];
+    results.value = cleanList((r && r.results) || []);
   } catch (e) {
     // 2026-11-17 第 173 轮：除 toast 外还要持久错误态。
     // results=[] 会让界面显示「无匹配素材，试试其他关键词」——

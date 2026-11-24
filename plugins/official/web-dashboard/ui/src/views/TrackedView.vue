@@ -35,7 +35,7 @@ async function searchUsers() {
   try {
     const r = await get('/api/dashboard/search?type=users&q=' + encodeURIComponent(query) + '&limit=8');
     if (mySeq !== addSeq) return;
-    addResults.value = (r && r.results) || [];
+    addResults.value = cleanList((r && r.results) || []);
   } catch (e) {
     if (mySeq === addSeq) { addResults.value = null; toast('搜索失败：' + (e.message || e), 'error'); }
   } finally {

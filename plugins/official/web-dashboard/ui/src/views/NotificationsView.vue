@@ -106,7 +106,7 @@ async function load() {
     loadErr.value = '';
     const r = await get('/api/dashboard/notifications?limit=60');
     current.value = cleanList((r && r.notifications) || []);
-    history.value = (r && r.history) || [];
+    history.value = cleanList((r && r.history) || []);
   } catch (e) {
     // 2026-11-17 第 172 轮：除 toast 外还要持久错误态。
     // 断网时 toast 3 秒后消失，界面落到「暂无通知」类空态 ⇒ 把加载失败说成「你没有通知」。

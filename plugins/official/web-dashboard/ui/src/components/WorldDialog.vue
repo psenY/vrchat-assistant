@@ -6,6 +6,7 @@ import { date, dateTime, time, trustColor, parseLoc, instanceLabel } from '../ut
 import { createSeqGuard } from '../utils/seq-guard.js';
 import { toast } from '../toast.js';
 import { confirm } from '../confirm.js';
+import { cleanList } from '../utils/listShapes.js';
 
 const visible = computed({
   get: () => !!store.worldModal,
@@ -295,7 +296,7 @@ async function loadAuthorWorlds() {
   try {
     const r = await get('/api/dashboard/worlds-by-author?authorId=' + encodeURIComponent(aid) + '&limit=10');
     if (!authorGuard.isCurrent(rec)) return;
-    authorWorlds.value = (r && r.worlds) || [];
+    authorWorlds.value = cleanList((r && r.worlds) || []);
     authorLoaded.value = true;
   } catch (e) {
     if (!authorGuard.isCurrent(rec)) return;

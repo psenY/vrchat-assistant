@@ -5,6 +5,7 @@ import { LOG_KINDS, LOG_KIND_LABEL } from '../constants/log-kinds.js';
 import { usePersistedRef } from '../composables/usePersistedRef.js';
 import { time, date } from '../utils.js';
 import { toast } from '../toast.js';
+import { cleanList } from '../utils/listShapes.js';
 
 // 服务日志：两个来源
 //  - 数据库（ops_log）：认证/连接生命周期打点（cookie 过期重登录、TOTP、WS 错误帧/断连、通知发送）
@@ -61,7 +62,7 @@ async function load() {
     if (src.value === 'db') {
       const q = kindSel.value === 'all' ? '' : '&kind=' + kindSel.value;
       const r = await get('/api/dashboard/ops-log?limit=200' + q);
-      items.value = (r && r.items) || [];
+      items.value = cleanList((r && r.items) || []);
       fileExists.value = true;
     } else {
       const p = new URLSearchParams();
@@ -70,7 +71,7 @@ async function load() {
       if (nameSel.value !== 'all') p.set('name', nameSel.value);
       if (qSel.value.trim()) p.set('q', qSel.value.trim());
       const r = await get('/api/dashboard/logger?' + p.toString());
-      items.value = (r && r.items) || [];
+      items.value = cleanList((r && r.items) || []);
       if (r && r.info) {
         fileExists.value = !!r.info.exists;
         filePath.value = r.info.filePath || '';

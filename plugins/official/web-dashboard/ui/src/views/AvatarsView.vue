@@ -4,6 +4,7 @@ import { get, post } from '../api.js';
 import { toast } from '../toast.js';
 import { confirm } from '../confirm.js';
 import { openAvatar, openUser } from '../store.js';
+import { cleanList } from '../utils/listShapes.js';
 
 // 我的模型 + 收藏模型（对齐 VRCX Avatars）：/avatars?userId=me（更新排序）
 // + /favorites?type=avatar；后端 30min 缓存 + stale-while-revalidate。
@@ -20,8 +21,8 @@ async function load() {
   try {
     loadErr.value = '';
     const r = await get('/api/dashboard/avatars?limit=40');
-    myAvatars.value = (r && r.avatars) || [];
-    favAvatars.value = (r && r.favoriteAvatars) || [];
+    myAvatars.value = cleanList((r && r.avatars) || []);
+    favAvatars.value = cleanList((r && r.favoriteAvatars) || []);
   } catch (e) {
     // 2026-11-17 第 172 轮：除 toast 外还要持久错误态。
     // 断网时 toast 3 秒后消失，界面落到「暂无模型数据 —— VRChat 只返回你自己创建的模型」

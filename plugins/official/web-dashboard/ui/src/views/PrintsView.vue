@@ -112,7 +112,7 @@ async function load() {
     } else {
       const r = await get('/api/dashboard/gallery?limit=100');
       if (r && r.error) throw new Error(r.error);
-      gallery.value = (r && r.images) || [];
+      gallery.value = cleanList((r && r.images) || []);
       if (!gallery.value.length) error.value = '画廊为空——资料页展示图会出现在这里';
     }
   } catch (e) {

@@ -3,6 +3,7 @@ import { ref, onMounted, computed } from 'vue';
 import { get } from '../api.js';
 import { openGroup , copyText } from '../store.js';
 import { toast } from '../toast.js';
+import { cleanList } from '../utils/listShapes.js';
 
 // 我的群组（get_user_groups；详情由 GroupDialog 走 /group 接口带缓存）
 const data = ref(null);
@@ -70,7 +71,7 @@ async function loadInvites() {
   invitesLoading.value = true;
   try {
     const r = await get('/api/dashboard/group-invites');
-    invites.value = (r && r.invites) || [];
+    invites.value = cleanList((r && r.invites) || []);
   } catch (err) {
     // 2026-09-22 彻查：失败不写正常态（[]=「没有邀请」✗）⇒ 保持旧值 + 如实报错 ✓
     toast('群组邀请加载失败：' + ((err && err.message) || err), 'error');

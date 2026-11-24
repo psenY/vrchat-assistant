@@ -4,6 +4,7 @@ import { get } from '../api.js';
 import { time, date, avatarLabel } from '../utils.js';
 import { store, openUser, openWorld, openGroup, openAvatar } from '../store.js';
 import { toast } from '../toast.js';
+import { cleanList } from '../utils/listShapes.js';
 
 // 统一搜索：用户/世界/群组（search_users/search_worlds/search_groups 规范化路由）
 const q = ref('');
@@ -67,7 +68,7 @@ async function run() {
   try {
     const r = await get('/api/dashboard/search?type=' + type.value + '&q=' + encodeURIComponent(query) + '&limit=30');
     if (mySeq !== seq) return; // 过期响应丢弃
-    results.value = (r && r.results) || [];
+    results.value = cleanList((r && r.results) || []);
     if ((r && r.results) || true) rememberRecent(type.value, query);
   } catch (e) {
     if (mySeq === seq) {
