@@ -309,7 +309,7 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
 </script>
 
 <template>
-  <Dialog v-model:visible="visible" :style="{ width: 'min(680px, 92vw)' }" :dismissable-mask="true" :modal="true" :maximizable="!store.isMobile" :closeOnEscape="true">
+  <Dialog v-model:visible="visible" :style="{ width: 'min(680px, 92vw)' }" :dismissable-mask="true" :modal="true" :maximizable="!store.isMobile" :closeOnEscape="true" aria-labelledby="wd-title-text">
     <template #header>
       <div class="wd-head">
         <div class="wd-cover">
@@ -317,7 +317,7 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
           <div v-else class="wd-cover-empty"><i class="pi pi-globe"></i></div>
         </div>
         <div class="wd-title">
-          <b>{{ w.name || w.worldId }}</b>
+          <b id="wd-title-text">{{ w.name || w.worldId }}</b>
           <Button icon="pi pi-copy" text size="small" rounded :aria-label="'复制世界名'" title="复制世界名" @click="copyText(w.name || w.worldId)" />
           <div class="wd-sub">
             <span v-if="w.authorName" class="link" @click="openUser({ userId: w.authorId || '', displayName: w.authorName })">{{ w.authorName }}</span>

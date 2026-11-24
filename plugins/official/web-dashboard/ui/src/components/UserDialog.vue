@@ -278,7 +278,7 @@ const rawJson = computed(() => {
 </script>
 
 <template>
-  <Dialog v-model:visible="visible" :style="{ width: 'min(720px, 92vw)' }" :dismissable-mask="true" :modal="true" :maximizable="!store.isMobile" :closeOnEscape="true">
+  <Dialog v-model:visible="visible" :style="{ width: 'min(720px, 92vw)' }" :dismissable-mask="true" :modal="true" :maximizable="!store.isMobile" :closeOnEscape="true" :aria-labelledby="'ud-title-' + (displayName || 'dialog')">
     <template #header>
       <!-- 加载中：头部只转圈（单个），资料加载完一次性显示 -->
       <div v-if="loading" class="ud-head ud-head-loading">
@@ -288,7 +288,7 @@ const rawJson = computed(() => {
         <Avatar :image="avatarUrl" shape="circle" size="xlarge" :label="avatarLabel(avatarUrl, displayName)" />
         <div class="ud-main">
           <div class="ud-name">
-            <b :style="{ color: trustColor(trustLevel) }">{{ displayName }}</b>
+            <b :id="'ud-title-' + (displayName || 'dialog')" :style="{ color: trustColor(trustLevel) }">{{ displayName }}</b>
             <TrustBadge v-if="trustNameText" :level="trustNameText" />
             <span v-if="onlineFriends" class="ud-online" :title="'在线好友数'"><i class="pi pi-users"></i>{{ onlineFriends }}</span>
           </div>
