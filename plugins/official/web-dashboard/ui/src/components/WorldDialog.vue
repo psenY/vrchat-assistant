@@ -438,7 +438,7 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
                   <span class="inst-cnt">{{ inst.count }} 人</span>
                 </div>
                 <div class="inst-line2">
-                  <span v-if="inst.owner && inst.owner.id" class="inst-owner" :title="inst.owner.kind === 'group' ? '打开群组' : '打开用户'" @click.stop="instOwnerClick(inst)">
+                  <span v-if="inst.owner && inst.owner.id" class="inst-owner" :title="inst.owner.kind === 'group' ? '打开群组' : '打开用户'" v-clickable.stop="() => instOwnerClick(inst)">
                     <img v-if="inst.owner.avatar" :src="inst.owner.avatar" class="inst-owner-av" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
                     <i v-else :class="inst.owner.kind === 'group' ? 'pi pi-shield' : 'pi pi-user'" class="inst-owner-ic"></i>
                     <span class="inst-owner-name">{{ instOwnerName(inst) }}</span>

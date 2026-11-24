@@ -36,7 +36,7 @@ describe('世界分组 chip 同源', () => {
 
   it('两个视图的组头 chip 都必须从 g.loc 同源取点击目标', () => {
     // 断言到「openInstance 的实参」这一使用点，而不是只查 g.loc 存在
-    const fvChip = fv.match(/class="fg-loc"[^>]*@click\.stop="openInstance\(([^)]+)\)"/);
+    const fvChip = fv.match(/class="fg-loc"[^>]*(?:@click|v-clickable)\.stop="(?:\(\) => )?openInstance\(([^)]+)\)"/);
     const rbChip = rb.match(/class="wg-loc"[^>]*(?:@click|v-clickable)\.stop="(?:\(\) => )?openInstance\(([^)]+)\)"/);
     expect(fvChip, '好友页找不到带 openInstance 的 fg-loc ⇒ 判据失效').toBeTruthy();
     expect(rbChip, '侧栏找不到带 openInstance 的 wg-loc ⇒ 判据失效').toBeTruthy();

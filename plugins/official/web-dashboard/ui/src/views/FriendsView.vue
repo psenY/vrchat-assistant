@@ -91,7 +91,7 @@ function offlineSince(f) {
         <div class="fg-head accent" title="折叠 / 展开" v-clickable="(e) => (toggleGroup('same'))" >
           <i class="pi pi-map-marker"></i>
           <span>同实例好友</span>
-          <span v-if="locLabelFull(store.me.location)" class="fg-loc" @click.stop="openInstance(store.me.location)" :title="'查看房间信息'">{{ locLabelFull(store.me.location) }}</span>
+          <span v-if="locLabelFull(store.me.location)" class="fg-loc" v-clickable.stop="() => openInstance(store.me.location)" :title="'查看房间信息'">{{ locLabelFull(store.me.location) }}</span>
           <span class="fg-count">{{ grouped.same.length }}</span>
           <i class="pi fg-arrow" :class="isCollapsed('same') ? 'pi-chevron-down' : 'pi-chevron-up'"></i>
         </div>
@@ -118,7 +118,7 @@ function offlineSince(f) {
         <div class="fg-head" title="同世界、不同实例的在线好友（折叠 / 展开）" v-clickable="(e) => (toggleGroup('sworld'))" >
           <i class="pi pi-compass"></i>
           <span>同世界好友</span>
-          <span v-if="locLabelFull(store.me.location)" class="fg-loc" @click.stop="openInstance(store.me.location)" :title="'查看我所在房间'">{{ locLabelFull(store.me.location) }}</span>
+          <span v-if="locLabelFull(store.me.location)" class="fg-loc" v-clickable.stop="() => openInstance(store.me.location)" :title="'查看我所在房间'">{{ locLabelFull(store.me.location) }}</span>
           <span class="fg-count">{{ grouped.sworld.length }}</span>
           <i class="pi fg-arrow" :class="isCollapsed('sworld') ? 'pi-chevron-down' : 'pi-chevron-up'"></i>
         </div>
@@ -145,7 +145,7 @@ function offlineSince(f) {
         <div class="fg-head" title="折叠 / 展开" v-clickable="(e) => (toggleGroup('w:' + (g.worldId || g.label)))" >
           <img v-if="groupIcon(g)" :src="groupIcon(g)" class="fg-thumb" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
           <span>{{ g.label }}</span>
-          <span v-if="g.loc && !g.mixedRooms" class="fg-loc" @click.stop="openInstance(g.locFrom || g.list[0].location)" :title="'查看房间信息'">{{ g.loc }}</span>
+          <span v-if="g.loc && !g.mixedRooms" class="fg-loc" v-clickable.stop="() => openInstance(g.locFrom || g.list[0].location)" :title="'查看房间信息'">{{ g.loc }}</span>
           <span v-if="g.mixedRooms" class="fg-mixed" :title="'该世界下有多个房间，成员分别在不同房间'">（{{ g.roomCount }} 个房间）</span>
           <span class="fg-count">{{ g.list.length }}</span>
           <i class="pi fg-arrow" :class="isCollapsed('w:' + (g.worldId || g.label)) ? 'pi-chevron-down' : 'pi-chevron-up'"></i>

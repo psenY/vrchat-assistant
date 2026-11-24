@@ -108,7 +108,7 @@ onMounted(() => { loadCal(true); load(); });
       <div v-else-if="!calEvents.length" class="empty" style="padding:24px">暂无活动{{ calScope === 'following' ? '（关注的群组发布活动后会出现在这里）' : '' }}</div>
       <div v-else class="ev-list">
         <div v-for="e in calEvents" :key="e.id" class="ev-card">
-          <div class="ev-row" @click="expanded = expanded === e.id ? '' : e.id">
+          <div class="ev-row" v-clickable="() => (expanded = expanded === e.id ? '' : e.id)">
             <img v-if="e.imageUrl" :src="e.imageUrl" class="ev-icon ev-calimg" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
             <div v-else class="ev-icon ev-noicon"><i class="pi pi-calendar"></i></div>
             <div class="ev-info">
@@ -149,7 +149,7 @@ onMounted(() => { loadCal(true); load(); });
     </div>
     <div v-else class="ev-list">
       <div v-for="e in events" :key="(e.group_id || '') + (e.start || '') + e.name" class="ev-card">
-        <div class="ev-row" @click="expanded = expanded === evtKey(e) ? '' : evtKey(e)">
+        <div class="ev-row" v-clickable="() => (expanded = expanded === evtKey(e) ? '' : evtKey(e))">
           <img v-if="e.icon_url" :src="e.icon_url" class="ev-icon" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
           <div v-else class="ev-icon ev-noicon"><i class="pi pi-calendar"></i></div>
           <div class="ev-info">

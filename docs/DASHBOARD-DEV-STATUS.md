@@ -3,6 +3,14 @@
 > 由 filesystem-context 技能（Plan Persistence 模式）维护。跨会话/上下文压缩后先读本文件恢复状态。
 > 最后更新：2026-11-24
 
+## 2026-11-24 键盘可达性收尾
+
+上一轮处理右栏 5 处后，本轮清掉剩余 10 处真实可点入口：好友页房间 chip 3 处、活动页展开行 2 处、用户弹窗代表群组 1 处、世界弹窗实例所有者 1 处，其余为同类重复。
+
+剩余 4 类有意不改：图片预览（img @click）与遮罩关闭（div @click.self）。前者键盘用户可通过同页按钮入口打开预览；后者是三处预览遮罩的点击空白关闭，键盘有 Esc 关闭，硬加 tabindex 会让 Tab 顺序里多出无意义停靠点。
+
+过程中又踩到同一个坑：改完代码后 group-chip-same-source.test.js 变红，因为判据把 @click.stop=openInstance 写死了。已改为同时接受 @click 与 v-clickable。这是连续两轮同一类问题，改绑定前必须先 grep 谁在钉这个字符串。
+
 ## 2026-11-24 右栏好友行键盘不可达（实测发现）
 
 全仓扫「非语义元素挂 @click 且没有 role/tabindex/v-clickable」，得到 24 处真实可点入口。其中右栏 5 处 rb-friend 是 div 加裸 @click：div 没有 tabindex，Tab 到不了、Enter 也触发不了，纯键盘用户完全打不开好友资料。同文件第 244 行「最近一起玩」用的却是 v-clickable，同一栏两种写法，说明是漏改而非有意。

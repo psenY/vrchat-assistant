@@ -328,7 +328,7 @@ const rawJson = computed(() => {
             <span v-if="instanceName" class="text-dim"> · {{ instanceName }}</span>
             <span v-else-if="!isOnline" class="text-dim"> · 离线</span>
           </div>
-          <div v-if="profile && profile.representedGroup" class="ud-repgroup link" @click="openGroup(profile.representedGroup.id)" :title="'查看群组'">
+          <div v-if="profile && profile.representedGroup" class="ud-repgroup link" v-clickable="() => openGroup(profile.representedGroup.id)" :title="'查看群组'">
             <i class="pi pi-shield"></i>展示群组：{{ profile.representedGroup.name }} ({{ profile.representedGroup.memberCount }})
           </div>
         </div>
