@@ -101,7 +101,8 @@ onMounted(async () => {
   <div class="mg">
     <div class="mg-head">
       <h2><i class="pi pi-users"></i> 我的群组</h2>
-      <span class="mg-count">{{ data ? '共 ' + data.count + ' 个 · 点击打开群组详情' : '' }}</span>
+      <!-- 2026-11-24：后端未返回 count 时，原先直接拼出「共 undefined 个」 -->
+      <span class="mg-count">{{ data && Number.isFinite(Number(data.count)) ? '共 ' + data.count + ' 个 · 点击打开群组详情' : '点击打开群组详情' }}</span>
       <InputText v-model="q" placeholder="搜索群组…" class="mg-search" aria-label="搜索群组" />
       <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="load" aria-label="刷新" />
     </div>

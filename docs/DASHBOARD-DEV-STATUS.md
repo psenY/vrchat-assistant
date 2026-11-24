@@ -29,6 +29,8 @@
 
 「房间玩家」的复制链接按钮此前调用了未导入的 toast，点一下就会抛 `toast is not defined`；已补导入并有组件用例覆盖。
 
+计数缺失时的兜底（实测发现）：群组页读作「共 undefined 个 · 点击打开群组详情」、X 推荐页读作「… · 共 undefined 个」——都是把后端未返回的计数字段直接拼进模板。已改为 `Number.isFinite(Number(...))` 守卫；计数缺失时群组页只显示「点击打开群组详情」，X 页不显示「共 N 个」这一截。
+
 页脚中英混排（实测）：页脚原读作「AUTH ACT WS — SSE connected DB 0 运行 0 秒 24H REMOTE SERVICE」，同一行四个英文标签加一个英文状态值，只有「运行 N 秒」是中文。已把 SSE→实时流、connected/reconnecting→已连接/重连中、24H REMOTE SERVICE→24 小时常驻服务；AUTH / WS / DB 三个技术缩写保留。复测页脚为「AUTH ACT WS — 实时流 已连接 DB 0 运行 0 秒 24 小时常驻服务」。
 
 PrimeVue 内置文案本地化（实测 + 源码核对）：中文界面里抽屉关闭按钮的 aria-label 原本是英文 `Close`，读屏念英文。根因是 Drawer 的 closeAriaLabel 读 `config.locale.aria.close`，不是顶层 `close` 键 —— 只覆盖顶层实测仍显示 Close。已在 main.js 同时给出顶层与 aria 两层中文文案，复测 label 变为 `关闭`。
