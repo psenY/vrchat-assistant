@@ -338,6 +338,15 @@ button:focus-visible, a[href]:focus-visible, [role="button"]:focus-visible {
   outline-offset: 1px;
 }
 
+/* 2026-11-24：上面的 .p-button:focus-visible 与 Aura preset 里同名规则同特异性，
+   而 preset 注入在本文件之后 ⇒ 实测按钮聚焦只有 1px（导航按钮是 2px），
+   同一页面两种焦点粗细。提高特异性压过 preset，不用令牌（preset 组装用的
+   focus-ring 变量不是本仓库定义的，登记成令牌会破坏令牌卫生检查）。 */
+html:root .p-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 /* icon-only 按钮触控热区修复：aura 主题的 icon-only padding 变量未定义，
    导致 .p-button-icon-only 左右 padding 归零（实测按钮宽 2px，图标溢出但热区几乎为零，
    移动端点菜单/操作经常无响应）。补标准方形热区 40x40（图标 16 + padding 12×2）。 */

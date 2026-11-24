@@ -29,6 +29,8 @@
 
 「房间玩家」的复制链接按钮此前调用了未导入的 toast，点一下就会抛 `toast is not defined`；已补导入并有组件用例覆盖。
 
+焦点环粗细实测（本地构建，Chromium，真实 Tab 采样）：修复前 PrimeVue 按钮是 1px、导航按钮是 2px；补 `html:root .p-button:focus-visible` 后连续 10 次 Tab 采样的 outlineWidth 全为 2px（skip-link、4 个工具按钮、5 个导航项）。根因是 Aura preset 里同名规则的注入顺序在本文件之后。
+
 主题三态实测（本地构建，Chromium）：依次点「浅色 / 深色 / 跟随系统」后 html class 与 dataset.theme 分别为（无 / light）、（app-dark / dark）、（无 / light），localStorage.vrc.theme 依次为 light / dark / system，持久化与即时生效一致。system 档下 CDP 的 prefers-color-scheme 模拟在本环境未生效（matchMedia 恒 false），该分支改由 theme-tristate.test.js 的 6 条用例覆盖（含 bindSystemWatcher 只在 system 时响应）。
 
 键盘焦点往返实测（本地构建，Chromium）：Ctrl+K 打开快速搜索 → 焦点进入弹窗；Esc 关闭后焦点回到打开前的按钮（restored=true）。已有的 store-focus-restore.test.js 7 条用例覆盖嵌套弹窗逐层归还。页面级局部弹窗接着补了两处：BOOTH 详情的关闭后焦点落回 body（已修，实测 restored=true），相册预览弹窗同款（已修，真实 Esc 后 activeElement 为 .pr-cardbtn 且在主区内）。PrimeVue 的 after-hide 之后还会把焦点摆回弹窗 Close，归还必须延一帧。快速搜索原先只翻转布尔值、不压栈，归还依赖库的偶然行为；已改为 store 提供 openQuickSearch / closeQuickSearch（打开时压栈），组件 @after-hide 下一帧归还，实测关闭后 activeElement 的 aria-label 为「快速搜索」。
