@@ -62,9 +62,20 @@ export const authHeaders = () => (getToken() ? { Authorization: 'Bearer ' + getT
 export const sseUrl = (p) => (getToken() ? `${p}${p.includes('?') ? '&' : '?'}token=${encodeURIComponent(getToken())}` : p);
 
 // 统一错误信息：401 = 会话过期/服务未就绪（容器重启后 TOTP 自动登录自愈，稍等刷新即可）
-const errMsg = (r) => (r.status === 401
-  ? '会话过期或服务未就绪（容器重启中会自动恢复，稍后重试）'
-  : 'HTTP ' + r.status);
+// 2026-11-24：其余状态码原来只给「HTTP 500」这种裸码 —— 实测足迹页显示
+// 「加载足迹失败：HTTP 500」，用户既不知道哪一环坏了，也不知道该不该重试。
+// 按状态段给出可理解的说明，同时保留原始码便于对日志。
+const errMsg = (r) => {
+  const code = r.status;
+  if (code === 401) return '会话过期或服务未就绪（容器重启中会自动恢复，稍后重试）';
+  if (code === 403) return '没有权限访问该数据（HTTP 403，可能是登录态失效或该资源不可见）';
+  if (code === 404) return '接口不存在（HTTP 404，可能是版本不匹配，检查服务是否需要更新）';
+  if (code === 408) return '服务端等待请求超时（HTTP 408，稍后重试）';
+  if (code === 429) return '请求太频繁，被服务端限流（HTTP 429，稍等一会儿再试）';
+  if (code >= 500) return '服务端出错（HTTP ' + code + '，请查看服务端日志）';
+  if (code >= 400) return '请求被拒绝（HTTP ' + code + '）';
+  return 'HTTP ' + code;
+};
 
 // 2026-11-24：fetch 自身的失败（连接中断 / DNS 失败 / 超时）抛的是浏览器英文串
 // "Failed to fetch" / "signal timed out"，各视图又会把它拼进中文提示
