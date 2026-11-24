@@ -29,6 +29,8 @@
 
 「房间玩家」的复制链接按钮此前调用了未导入的 toast，点一下就会抛 `toast is not defined`；已补导入并有组件用例覆盖。
 
+写操作端到端实测（本地构建，Chromium，带状态的服务端夹具）：世界弹窗点星标 → 服务端 state.faved 变 true、日志 [add]；再点一次 → 弹出「取消收藏」二次确认，确认后 state.faved 变 false、日志 [add, remove]。即写操作真的到达服务端、不可逆操作确实先确认、状态与日志两侧一致。
+
 筛选链路补测（本轮，补上 updateType 字段后）：两条 friend-update（一条 updateType=avatar、一条 bio）加载后都在；点「模型变动」只剩改模型那条，点「简介变更」只剩改简介那条 ⇒ 上一轮第四项确认是夹具缺字段，筛选本身正确。
 
 筛选链路实测（本地构建，Chromium，四条不同类型事件）：不筛选时四条都在；点「上线」只剩「上线的甲」，点「下线」只剩「下线的乙」，点「位置变动」只剩「换图的丙」。点「模型变动」筛不出那条 friend-update —— 原因是夹具只给了 type:friend-update 而没给 updateType:avatar，而 typeOf() 要求 updateType 才能归类（第 61 行），属夹具数据不完整而非筛选缺陷。
