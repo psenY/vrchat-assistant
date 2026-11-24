@@ -409,7 +409,7 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
           <!-- 房间：该世界实例列表（公开/群组/私密）+ 在线好友 -->
           <TabPanel value="rooms">
             <div class="inst-create">
-              <div class="ic-title"><i class="pi pi-plus-circle"></i> 创建房间</div>
+              <h3 class="ic-title"><i class="pi pi-plus-circle"></i> 创建房间</h3>
               <div class="ic-row">
                 <span class="ic-label">类型</span>
                 <button v-for="t in INST_TYPES" :key="t.v" class="chip" :class="{ active: instType === t.v }" :aria-pressed="(instType === t.v).toString()" @click="instType = t.v">{{ t.l }}</button>

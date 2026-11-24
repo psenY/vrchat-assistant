@@ -152,7 +152,7 @@ async function submitStatus() {
     </div>
 
     <div class="rb-sec">
-      <div class="rb-sec-head"><span>在线好友</span><span class="rb-cnt">{{ online.length }}</span></div>
+      <div class="rb-sec-head"><h3>在线好友</h3><span class="rb-cnt">{{ online.length }}</span></div>
       <div v-if="!online.length" class="rb-empty">暂无在线好友</div>
       <div v-else class="rb-groups">
         <!-- 同实例 -->

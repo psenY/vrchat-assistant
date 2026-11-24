@@ -227,7 +227,7 @@ onUnmounted(() => clearInterval(timer));
 
     <template v-else>
       <!-- 当前通知（可操作） -->
-      <div class="nt-sec"><i class="pi pi-bell"></i> 当前通知</div>
+      <h3 class="nt-sec"><i class="pi pi-bell"></i> 当前通知</h3>
       <!-- 2026-11-17 第 172 轮：错误态排在空态之前（断网时不能显示「暂无待处理通知」） -->
       <div v-if="loadErr" role="status" class="empty" style="padding:14px">
         <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>

@@ -35,6 +35,10 @@ const SECTION_HEADS = [
   // 第 179 轮补：设置页两个分组标题
   ['views/SettingsView.vue', 'set-title', '外观主题'],
   ['views/SettingsView.vue', 'set-title', '动态状态'],
+  // 2026-11-24：自动扫描发现其余区段标题仍是 div/span/b，逐个改成语义标签并登记。
+  ['views/FavoritesView.vue', 'fv-group-head', '收藏夹'],
+  ['views/NotificationsView.vue', 'nt-sec', '当前通知'],
+  ['components/WorldDialog.vue', 'ic-title', '创建房间'],
 ];
 
 describe('区段标题语义化', () => {
@@ -50,9 +54,15 @@ describe('区段标题语义化', () => {
       const idx = tpl.indexOf('class="' + cls + '"');
       expect(idx, rel + ' 找不到 .' + cls + ' 容器').toBeGreaterThan(-1);
 
-      // 取该容器起始后 400 字符，检查标题是否用了语义标签
+      // 2026-11-24：容器自身可能就是标题标签（<h3 class="nt-sec">），
+      // 原判据只在 class 之后 400 字符内往后找 <h2-h4>，这种写法会被误判为「没有标题」。
+      // 改为同时看「class 之前紧邻的起始标签」与「class 之后 400 字符」。
+      const tagStart = tpl.lastIndexOf('<', idx);
+      const openTag = tpl.slice(tagStart, idx);
       const seg = tpl.slice(idx, idx + 400);
-      expect(seg, rel + ' 的 .' + cls + ' 里没有 h2/h3/h4（标题只剩视觉加粗）').toMatch(/<h[234][\s>]/);
+      const selfIsHeading = /^<h[234][\s>]/.test(openTag);
+      const hasNested = /<h[234][\s>]/.test(seg);
+      expect(selfIsHeading || hasNested, rel + ' 的 .' + cls + ' 里没有 h2/h3/h4（标题只剩视觉加粗）').toBe(true);
       expect(seg, rel + ' 的 .' + cls + ' 里仍用 <b> 当标题').not.toMatch(new RegExp('<b>\\s*' + label));
     });
   }

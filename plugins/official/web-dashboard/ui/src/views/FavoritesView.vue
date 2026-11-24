@@ -283,9 +283,9 @@ const statusText = (f) => {
               <button v-for="c in worldChips" :key="c.key" class="chip" :class="{ active: worldSel === c.key }" :aria-pressed="(worldSel === c.key).toString()" @click="folderSel.worlds = c.key">{{ c.label }}<span class="chip-n">{{ c.count }}</span></button>
             </div>
             <div v-for="[g, list] in visibleWorldGroups" :key="g" class="fv-group">
-              <div class="fv-group-head"><i class="pi pi-bookmark"></i>{{ favName(g) }} <span class="fv-group-count">{{ list.length }}</span>
+              <h3 class="fv-group-head"><i class="pi pi-bookmark"></i>{{ favName(g) }} <span class="fv-group-count">{{ list.length }}</span>
                 <button class="fg-gear" :title="'管理收藏夹 ' + favName(g)" :aria-label="'管理收藏夹 ' + favName(g)" @click="toggleGroupMgr(g)"><i class="pi pi-cog"></i></button>
-              </div>
+              </h3>
               <div v-if="groupMgr === g" class="fg-mgr" @click.stop>
                 <div class="fgm-row">
                   <InputText v-model="grpNewName" placeholder="新名称（留空不改）" size="small" class="fgm-input" :aria-label="'重命名 ' + favName(g)" @keydown.enter="saveGroup(g)" />
@@ -408,7 +408,7 @@ const statusText = (f) => {
 .fgm-vis { gap: 6px; }
 .fgm-label { font-size: 11px; color: var(--text-dim); }
 .fgm-note { font-size: 10px; color: var(--text-dim); }
-.fv-group-head { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--text-dim); margin-bottom: 8px; }
+.fv-group-head { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--text-dim); margin: 0 0 8px; }
 .fv-group-count { font-size: 10.5px; background: var(--surface-3); border-radius: 8px; padding: 0 7px; line-height: 15px; }
 /* 收藏夹切换 chips（与动态页 chip 同视觉语言） */
 .fv-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }

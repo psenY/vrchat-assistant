@@ -65,6 +65,8 @@ SSE 实时插入实测（本地构建，Chromium）：服务端在第 6 秒推�
 
 中文占位符此前是空承诺（实测发现）：MCP 工具文档（core/tools/misc.js 的 get/set_dynamic_status）一直声称支持 {总在线} / {web在线} / {非web在线}，但 core/status-sync.js 的 render 只替换英文名 ⇒ 用户按文档写中文占位符，状态文字里会原样留下 {总在线}。已在 render 里补上三个中文别名（先替换较长的中文名），并在 test/status-sync-template.test.mjs 增加对应断言。
 
+区段标题自动清扫（本轮）：写了个扫描器找「class 名带 head/title/sec 且首个子元素不是 h2-h4」的容器，命中 12 处；逐个核对后确认 4 处是真区段标题（收藏夹分组、当前通知、右栏在线好友、世界弹窗创建房间），其余是布局容器或表头。四处已改成语义标签，并压掉 h3 默认外边距避免间距翻倍；复测通知页为 H2:通知 / H3:当前通知，右栏为 H3:在线好友。护栏同步登记这三处，并把判据从「只向后找 h2-h4」改成「容器自身是标题标签也算」——否则 <h3 class="nt-sec"> 这种写法会被误判。
+
 标题语义化补全（本轮）：逐视图统计 h1-h4，20 个视图都有 h2，其中 charts / report / tools / settings 有 h3 子标题。发现两处遗留：周报里仍写「游玩世界 Top」「同屏伙伴 Top」（上一轮只改了图表页），已改为「排行」；占位视图的标题原是无语义 div，已改 h2，复测读屏可在该提示上按标题跳转。
 
 错误态护栏从手工名单升级为自动发现（本轮）：原 FIXED 名单登记 13 个组件，而实际声明 loadErr 的有 20 个 —— 漏掉的 6 个（AvatarDialog / AnnouncementsView / EventsView / GroupsView / ModerationView / XWorldsView）永远不会被这套判据检查。新增自动发现断言：凡脚本里有 loadErr，模板就必须用到它；独立复核 20 个组件全部通过。变异自证：把 AnnouncementsView 模板里全部 loadErr 替换掉 → 判据变红（只替换第一个时仍绿，因为模板里有两处引用）。
