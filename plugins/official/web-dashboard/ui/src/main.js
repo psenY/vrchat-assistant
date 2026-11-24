@@ -150,6 +150,19 @@ app.use(PrimeVue, {
   // 应用壳的 header/tabbar 用了 z-index 30/40，但 zindex 工具栈内部从 base+1 起算，
   // 若与页面元素在同一数值段内会被压在下面 → 移动端日期 Popover 点不开
   zIndex: { modal: 1100, overlay: 1000, menu: 1050, toast: 1200 },
+  // 2026-11-24：界面全中文，但 PrimeVue 内置文案走英文默认值 —— 实测抽屉关闭按钮的
+  // aria-label 是 "Close"，读屏在中文界面里念英文，语义也对不上（那是「关闭抽屉」）。
+  // Drawer 的关闭按钮读的是 config.locale.aria.close（见 Drawer.vue 的 closeAriaLabel），
+  // 不是顶层 close 键，所以两层都要给。其余保持默认。
+  locale: {
+    close: '关闭',
+    aria: { close: '关闭', collapseRow: '收起行', expandRow: '展开行', selectionMessage: '{0} 项已选中' },
+    accept: '确定',
+    reject: '取消',
+    choose: '选择',
+    clear: '清除',
+    today: '今天',
+  },
 });
 app.use(ToastService);
 app.use(ConfirmService);

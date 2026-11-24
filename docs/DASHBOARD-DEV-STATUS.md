@@ -29,6 +29,8 @@
 
 「房间玩家」的复制链接按钮此前调用了未导入的 toast，点一下就会抛 `toast is not defined`；已补导入并有组件用例覆盖。
 
+PrimeVue 内置文案本地化（实测 + 源码核对）：中文界面里抽屉关闭按钮的 aria-label 原本是英文 `Close`，读屏念英文。根因是 Drawer 的 closeAriaLabel 读 `config.locale.aria.close`，不是顶层 `close` 键 —— 只覆盖顶层实测仍显示 Close。已在 main.js 同时给出顶层与 aria 两层中文文案，复测 label 变为 `关闭`。
+
 SSE 断线自愈实测（本地构建，Chromium，服务端每 3 秒主动断开一次）：9 秒内 /api/dashboard/stream 的请求条数从 0 增到 2，说明 EventSource 在服务端断开后自动重连；重连完成后界面状态文本回到 `connected`（App.vue 的 sseText/sseDot 依 store.sseStatus 切换，断开瞬间显示 reconnecting 并配 warn 色点）。
 
 筛选条件持久化实测（本地构建，Chromium）：世界页把排序切到「次数」后 localStorage 写入 `ws_sort=visits`，整页刷新后仍读到 `visits` 且「次数」chip 保持 active ⇒ usePersistedRef 的读写闭环成立。用同一机制持久化的还有足迹天数、相册「只看收藏」、收藏夹选择、日志来源/类别/级别等。
