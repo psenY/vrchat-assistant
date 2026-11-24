@@ -251,9 +251,15 @@ async function onToggleNotify() {
   if (store.notifyEnabled) {
     disableNotifications();
     toast('通知提醒已关闭');
-  } else {
+    return;
+  }
+  // enableNotifications 内部已 try/catch 并返回文案，但这里是点击入口：
+  // 万一它未来改成会抛，未处理的拒绝会让按钮看起来「点了没反应」。兜一层。
+  try {
     const msg = await enableNotifications();
     if (msg) toast(msg, msg.includes('失败') || msg.includes('拒绝') ? 'error' : 'success');
+  } catch (e) {
+    toast('通知开关失败：' + ((e && e.message) || e), 'error');
   }
 }
 

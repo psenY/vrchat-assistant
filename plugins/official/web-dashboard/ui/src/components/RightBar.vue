@@ -62,10 +62,6 @@ function meLocText() {
   if (loc === 'offline' || !loc || me.travelingToLocation) return '';
   return locLabel(loc) || '';
 }
-async function setStatus(v) {
-  const msg = await applyStatus(v, desc.value);
-  toast(msg, msg.includes('失败') ? 'error' : 'success');
-}
 
 /* ── 状态修改：选择（可选）→ 统一勾按钮提交 → 乐观更新 → 失败回滚 ── */
 const selectedStatus = ref(null);   // 当前选中的状态（可选）

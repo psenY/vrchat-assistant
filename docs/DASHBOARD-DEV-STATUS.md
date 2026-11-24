@@ -29,6 +29,8 @@
 
 「房间玩家」的复制链接按钮此前调用了未导入的 toast，点一下就会抛 `toast is not defined`；已补导入并有组件用例覆盖。
 
+异步失败可见性（源码扫描）：views/components/composables/store 里含 await 的异步函数共 60 处，除网络层 api.js（有意向上抛，由调用方呈现）与 seq-guard 注释里的用法示例外，全部有 try/catch。扫出两处真实缺口：RightBar.vue 的 setStatus（无人调用的死代码，已删）与 App.vue 的 onToggleNotify（点击入口无兜底，已补，失败时 toast 报错）。
+
 触控目标尺寸实测（本地构建，Chromium，390×844 移动视口）：19 个视图加上桌面导航与移动底栏的全部 button / [role=button] / a[href] 逐个量取，没有任何目标小于 24×24 CSS 像素。
 
 「减少动效」偏好：全局有 `@media (prefers-reduced-motion: reduce)` 把 animation/transition 压到 0.01ms 并关闭视图淡入，另有按钮按下位移的对应规则；本环境的 CDP 媒体模拟对该偏好不生效（matchMedia 恒 false，与之前 prefers-color-scheme 同一限制），因此这一项由 reduced-motion-global.test.js 与 press-feedback-everywhere.test.js 的源码判据覆盖。
