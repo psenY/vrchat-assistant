@@ -162,7 +162,7 @@ onBeforeUnmount(() => {
 
       <!-- 世界 Top -->
       <div class="wr-sec">
-        <h3 class="sec-title">游玩世界 Top</h3>
+        <h3 class="sec-title">游玩世界排行</h3>
         <div v-if="(report.topWorlds || []).length" class="tw-list">
           <button v-for="(w, i) in report.topWorlds.slice(0, 10)" :key="w.worldId" class="tw-row" @click="openWorld(w.worldId)">
             <span class="tw-rank">{{ i + 1 }}</span>
@@ -176,7 +176,7 @@ onBeforeUnmount(() => {
 
       <!-- 同屏伙伴 Top -->
       <div class="wr-sec">
-        <h3 class="sec-title">同屏伙伴 Top</h3>
+        <h3 class="sec-title">同屏伙伴排行</h3>
         <div v-if="(report.topCompanions || []).length" class="cp-list">
           <button v-for="(c, i) in report.topCompanions.slice(0, 10)" :key="c.userId" class="cp-row" @click="openUser(c.userId)">
             <span class="cp-rank">{{ i + 1 }}</span>

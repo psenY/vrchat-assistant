@@ -15,7 +15,8 @@ const title = computed(() => props.view || '未知页面');
 
 <template>
   <div>
-    <div class="view-title">{{ title }}</div>
+    <!-- 2026-11-24：原来是无语义的 div，读屏在「不是有效页面」这个提示上按标题跳转跳不到 -->
+    <h2 class="view-title">{{ title }}</h2>
     <div class="empty">
       <i class="pi pi-compass empty-icon" aria-hidden="true"></i>
       「{{ title }}」不是有效页面
