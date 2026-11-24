@@ -213,17 +213,28 @@ function toggle(userId) {
   if (!changesMap.value[userId]) loadChanges(userId);
 }
 
+// 2026-11-24：两处缺陷一起修
+//  ① 原来用全局 `if (loadingChanges.value) return` 当守卫：A 的请求还在飞时展开 B，
+//     B 的加载被直接丢弃且不会重试（changesMap[B] 永远空）—— 快速展开两个人就能复现。
+//  ② catch 里写 changesMap[userId] = [] 把加载失败说成「没有变化记录」。
+// 改为按 userId 记录在飞状态（互不阻塞），失败只提示不写空值。
+const inflight = ref(new Set());
 async function loadChanges(userId) {
-  if (loadingChanges.value) return;
+  if (inflight.value.has(userId)) return;
+  inflight.value = new Set([...inflight.value, userId]);
   loadingChanges.value = userId;
   try {
     const r = await get(`/api/dashboard/tracked-changes?userId=${encodeURIComponent(userId)}&limit=30`);
-    changesMap.value = { ...changesMap.value, [userId]: (r && r.changes) || [] };
+    if (r && r.error) throw new Error(r.error);
+    changesMap.value = { ...changesMap.value, [userId]: cleanList(r && r.changes) };
   } catch (e) {
-    changesMap.value = { ...changesMap.value, [userId]: [] };
+    // 不写空数组：失败 ≠ 没有变化记录
     toast('加载变化历史失败：' + (e.message || e), 'error');
   } finally {
-    loadingChanges.value = '';
+    const next = new Set(inflight.value);
+    next.delete(userId);
+    inflight.value = next;
+    if (loadingChanges.value === userId) loadingChanges.value = '';
   }
 }
 
