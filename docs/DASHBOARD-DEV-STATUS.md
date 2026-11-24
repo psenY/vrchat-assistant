@@ -3,6 +3,12 @@
 > 由 filesystem-context 技能（Plan Persistence 模式）维护。跨会话/上下文压缩后先读本文件恢复状态。
 > 最后更新：2026-11-24
 
+## 2026-11-24 输入控件可访问名复核
+
+扫所有 input / InputText / InputNumber / Textarea / select，找「既没有 aria-label、也没有 placeholder、也没有 id、也不被 label 包裹」的。初版报 5 处，逐个核查后 4 处是被 label 包裹（设置页三个单选框、一个复选框），label 包裹本身是合法可访问名，属误报。加上「往前找最近的 label 且未闭合即视为包裹」这一层后降到 1 处：PrintsView 的 input type=file aria-hidden=true，它本来就是隐藏的，由旁边的上传按钮代理（pickImage 触发 fileInput.click），按钮有 title 与 label。
+
+结论：0 处真缺陷。
+
 ## 2026-11-24 空 catch 扫描（6 处，全部合法）
 
 扫「catch 后面完全不写内容」的块，实际命中 6 处。逐个看上下文后判定全部合法：api.js 两处清 sessionStorage 与派发事件（测试/SSR 环境无这些全局，失败属预期）；api.js 的 SSE 消息 JSON.parse（单条消息格式坏不该崩整条流）；store.js 的 localStorage.removeItem（隐私模式下必然抛，清了也没意义）。
