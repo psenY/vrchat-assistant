@@ -29,6 +29,8 @@
 
 「房间玩家」的复制链接按钮此前调用了未导入的 toast，点一下就会抛 `toast is not defined`；已补导入并有组件用例覆盖。
 
+表单控件可访问名实测（本地构建，Chromium）：设置页 8 个控件、其余 20 个视图的全部 input/textarea/select 逐个用「aria-label → label[for] → aria-labelledby → 包裹 label → placeholder」链计算可及名，结果全部非空；唯一没有名字的是 PrintsView 的文件输入，它带 aria-hidden="true"（由可见按钮代劳），属正确做法。
+
 地标区域实测（本地构建，Chromium）：桌面 `main` + `nav[aria-label=主导航]`（23 个按钮）+ `aside[aria-label=好友侧栏]`；移动 390px 下同时存在 `nav[aria-label=主导航]` 与 `nav[aria-label=底部导航]`（5 个按钮），根元素溢出 0。移动底栏原先是无名 `div`，读屏会出现两个「导航区域」无法区分。
 
 弹窗可访问名实测（本地构建，Chromium）：用 `#header` 插槽替换头部的 UserDialog / WorldDialog，`aria-labelledby` 原本指向 `.p-dialog-header` 的 id，但插槽替换后那个 id 落不到任何元素（实测 `pv_id_13_header` 对应的 header 元素 id 为空 ⇒ 读屏只报「对话框」）。现两处都显式指定 `aria-labelledby` 指向真实名字元素，复测用户弹窗的可及名解析为「示例用户」（resolved=true）。
