@@ -231,10 +231,18 @@ async function loadProfile() {
 // 新版前端从未调用 ⇒ 用户详情看不到「最近 30 天和你同屏多少次」这个信息。
 // 与活动记录并行拉取，失败静默（同屏统计缺失不影响活动列表）。
 const pair = ref(null);
+// 2026-11-24：这里有两个我自己引入的缺陷，一起修
+//  ① 切到另一个用户时 pair 没有重置，而 loadPair 第一行是「已有值就返回」⇒
+//     打开 A 再打开 B，B 的活动页会显示 A 的同屏次数。
+//  ② 没有请求序号：A 的慢响应后到会覆盖 B 的结果。
+// 修法：切换用户时清空 + 取号比对（与 loadFws 同一套做法）。
+let pairSeq = 0;
 async function loadPair() {
-  if (pair.value || !user.value.userId) return;
+  if (!user.value.userId) return;
+  const mySeq = ++pairSeq;
   try {
     const d = await get(`/api/dashboard/pair-screen?userId=${encodeURIComponent(user.value.userId)}&days=30`);
+    if (mySeq !== pairSeq) return;   // 过期响应：丢弃
     if (d && !d.error) pair.value = d;
   } catch { /* 同屏统计失败不阻塞活动列表 */ }
 }
@@ -280,6 +288,9 @@ watch(() => store.userModal, (v) => {
   if (v) {
     activeTab.value = 'info';
     events.value = null;
+    // 2026-11-24：同屏统计必须随用户切换一起清空，否则会显示上一个用户的数字。
+    pair.value = null;
+    pairSeq += 1;   // 让上一个用户尚未返回的请求彻底作废
     loadProfile();
   }
 });
