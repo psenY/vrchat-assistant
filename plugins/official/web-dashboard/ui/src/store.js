@@ -196,6 +196,14 @@ export function restoreFocusAfterModal() {
   }
 }
 
+export function openQuickSearch() {
+  rememberFocusForModal();
+  store.quickSearchOpen = true;
+}
+export function closeQuickSearch() {
+  store.quickSearchOpen = false;
+}
+
 export function openUser(u) {
   if (!u) return;
   closeMobileDrawers();
@@ -888,7 +896,9 @@ function initKeyboard() {
   window.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
-      store.quickSearchOpen = !store.quickSearchOpen;
+      // 2026-11-24：改用成对的 open/close —— 打开时压栈记来源，关闭后由组件归还焦点。
+      // 原先直接翻转布尔值，归还全靠 PrimeVue 的偶然行为，与其余弹窗不一致。
+      if (store.quickSearchOpen) closeQuickSearch(); else openQuickSearch();
       return;
     }
     // Alt + 数字 切换视图（输入框中不响应）
@@ -913,7 +923,7 @@ function initKeyboard() {
     }
     if (e.key === 'Escape') {
       // 关闭后归还焦点（2026-11-02）：否则键盘用户只能从 <body> 重新 Tab 回来
-      if (store.quickSearchOpen) { store.quickSearchOpen = false; return; }
+      if (store.quickSearchOpen) { closeQuickSearch(); return; }
       if (store.userModal) { store.userModal = null; restoreFocusAfterModal(); return; }
       if (store.worldModal) { store.worldModal = null; restoreFocusAfterModal(); return; }
       if (store.avatarModal) { store.avatarModal = null; restoreFocusAfterModal(); return; }

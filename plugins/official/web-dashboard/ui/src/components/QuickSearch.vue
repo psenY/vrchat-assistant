@@ -1,13 +1,16 @@
 <script setup>
 import { toast } from '../toast.js';
 import { ref, watch, computed, onUnmounted } from 'vue';
-import { store, openUser, openWorld } from '../store.js';
+import { store, openUser, openWorld, restoreFocusAfterModal } from '../store.js';
 import { get, imgUrl } from '../api.js';
 
 const visible = computed({
   get: () => store.quickSearchOpen,
   set: (v) => { store.quickSearchOpen = v; },
 });
+
+// 关闭后把焦点还给打开它的元素（PrimeVue 在 after-hide 之后还会重设一次焦点，故延一帧）。
+function returnFocus() { setTimeout(() => restoreFocusAfterModal(), 0); }
 
 // PrimeVue Dialog 打开动画完成(after-show)后聚焦输入框——此时 Dialog 焦点管理已结束
 function focusInput() {
@@ -56,7 +59,7 @@ function pick(u) {
 </script>
 
 <template>
-  <Dialog v-model:visible="visible" header="快速搜索" :style="{ width: 'min(460px, 92vw)' }" :dismissable-mask="true" @after-show="focusInput">
+  <Dialog v-model:visible="visible" header="快速搜索" :style="{ width: 'min(460px, 92vw)' }" :dismissable-mask="true" @after-show="focusInput" @after-hide="returnFocus">
     <!-- 2026-11-17 第 122 轮：补 aria-label。
      只有 placeholder 时，读屏软件对「这是搜索框」的识别不可靠（部分读屏不读 placeholder）。
      Dialog 的 header 是对话框标题，不是输入框的可访问名。 -->

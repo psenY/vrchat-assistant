@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch, onMounted, onUnmounted, onErrorCaptured } from 'vue';
 import { useToast } from 'primevue/usetoast';
-import { store, setView, load, startDashboard, enableNotifications, disableNotifications, restoreFocusAfterModal } from './store.js';
+import { store, setView, load, startDashboard, enableNotifications, disableNotifications, restoreFocusAfterModal, openQuickSearch } from './store.js';
 
 // 2026-09-22 用户报障「请求正常但右边整块黑的」：全项目此前**没有任何渲染错误兜底** ✗ ⇒ 子组件报错会让那一块静默变黑 ✓。
 // 捕获后代组件的渲染/生命周期错误 → 写进全局失败横幅（store.loadError ✓）+ 控制台留痕，让症状可见而非黑屏 ✓。
@@ -294,7 +294,7 @@ async function refresh() {
           <span v-if="store.notifCount" class="header-bell-dot" :title="store.notifCount + ' 条未读通知'">{{ store.notifCount > 99 ? '99+' : store.notifCount }}</span>
         </Button>
         <Button icon="pi pi-search" text rounded aria-label="快速搜索" title="快速搜索（Ctrl+K）"
-          @click="store.quickSearchOpen = true" />
+          @click="openQuickSearch()" />
         <Button icon="pi pi-refresh" text rounded aria-label="刷新" title="刷新"
           :loading="refreshing" @click="refresh" />
         <Button icon="pi pi-sign-out" text rounded aria-label="登出" title="登出（清除令牌）" @click="doLogout" />
