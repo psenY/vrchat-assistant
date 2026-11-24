@@ -54,14 +54,16 @@ function rowTime(x) {
   return x.createdAt || x.created_at || x.ts || '';
 }
 
+let loadSeq = 0;
 async function load() {
-  if (loading.value) return;
+  const mySeq = ++loadSeq;
   loading.value = true;
   try {
     loadErr.value = '';   // 重试前先清错误态（成功后才不会残留上次的失败提示）
     if (src.value === 'db') {
       const q = kindSel.value === 'all' ? '' : '&kind=' + kindSel.value;
       const r = await get('/api/dashboard/ops-log?limit=200' + q);
+      if (mySeq !== loadSeq) return;   // 过期响应：丢弃
       items.value = cleanList((r && r.items) || []);
       fileExists.value = true;
     } else {
@@ -71,6 +73,7 @@ async function load() {
       if (nameSel.value !== 'all') p.set('name', nameSel.value);
       if (qSel.value.trim()) p.set('q', qSel.value.trim());
       const r = await get('/api/dashboard/logger?' + p.toString());
+      if (mySeq !== loadSeq) return;   // 过期响应：丢弃
       items.value = cleanList((r && r.items) || []);
       if (r && r.info) {
         fileExists.value = !!r.info.exists;
@@ -78,6 +81,7 @@ async function load() {
       }
     }
   } catch (e) {
+    if (mySeq !== loadSeq) return;   // 过期请求的失败也不该弹提示/写错误态
     // 2026-11-17 第 170 轮：除了 toast，还要有**持久**错误态。
     // 实测：断网时 toast 出现 3 秒后消失，界面随即回到
     // 「暂无日志记录（服务运行平稳时此处安静是正常的）」—— 把失败伪装成正常结论。
@@ -86,7 +90,7 @@ async function load() {
     loadErr.value = String((e && e.message) || e);
     toast('加载服务日志失败：' + (e.message || e), 'error');
   } finally {
-    loading.value = false;
+    if (mySeq === loadSeq) loading.value = false;   // 只有最新一次能收尾
   }
 }
 function reload() {
