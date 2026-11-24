@@ -66,21 +66,52 @@ const errMsg = (r) => (r.status === 401
   ? '会话过期或服务未就绪（容器重启中会自动恢复，稍后重试）'
   : 'HTTP ' + r.status);
 
+// 2026-11-24：fetch 自身的失败（连接中断 / DNS 失败 / 超时）抛的是浏览器英文串
+// "Failed to fetch" / "signal timed out"，各视图又会把它拼进中文提示
+// （实测足迹页显示「加载足迹失败：Failed to fetch」）。在**网络层统一翻译一次**，
+// 上层不必逐处判断，用户也不会在中文界面里看到浏览器内部措辞。
+function humanizeFetchError(e) {
+  const msg = String((e && e.message) || e || '');
+  if (/timed?\s*out|TimeoutError/i.test(msg) || (e && e.name === 'TimeoutError')) return '请求超时，服务没有在预期时间内回应';
+  if (/Failed to fetch|NetworkError|Load failed|Network request failed/i.test(msg)) return '网络不可达（连接被中断或服务未启动）';
+  if (/JSON|Unexpected token|Unexpected end/i.test(msg)) return '服务返回的数据格式异常';
+  return msg || '请求失败';
+}
+
 export async function get(p, timeout = 25000) {
-  const r = await fetch(p, { headers: authHeaders(), signal: AbortSignal.timeout(timeout) });
+  let r;
+  try {
+    r = await fetch(p, { headers: authHeaders(), signal: AbortSignal.timeout(timeout) });
+  } catch (e) {
+    throw new Error(humanizeFetchError(e));
+  }
   if (!r.ok) { if (r.status === 401) handle401(); throw new Error(errMsg(r)); }
-  return r.json();
+  try {
+    return await r.json();
+  } catch (e) {
+    throw new Error(humanizeFetchError(e));
+  }
 }
 
 export async function post(p, body = {}, timeout = 25000) {
-  const r = await fetch(p, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...authHeaders() },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(timeout),
-  });
+  let r;
+  try {
+    r = await fetch(p, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeout),
+    });
+  } catch (e) {
+    // 与 get 同一套翻译：写操作失败同样不该把 "Failed to fetch" 拼进中文提示。
+    throw new Error(humanizeFetchError(e));
+  }
   if (!r.ok) { if (r.status === 401) handle401(); throw new Error(errMsg(r)); }
-  return r.json();
+  try {
+    return await r.json();
+  } catch (e) {
+    throw new Error(humanizeFetchError(e));
+  }
 }
 
 // 读接口 TTL 缓存（60s）：轮询型/重复加载的视图（动态、好友、概览等）避免重复请求。
