@@ -29,6 +29,10 @@
 
 「房间玩家」的复制链接按钮此前调用了未导入的 toast，点一下就会抛 `toast is not defined`；已补导入并有组件用例覆盖。
 
+触控目标尺寸实测（本地构建，Chromium，390×844 移动视口）：19 个视图加上桌面导航与移动底栏的全部 button / [role=button] / a[href] 逐个量取，没有任何目标小于 24×24 CSS 像素。
+
+「减少动效」偏好：全局有 `@media (prefers-reduced-motion: reduce)` 把 animation/transition 压到 0.01ms 并关闭视图淡入，另有按钮按下位移的对应规则；本环境的 CDP 媒体模拟对该偏好不生效（matchMedia 恒 false，与之前 prefers-color-scheme 同一限制），因此这一项由 reduced-motion-global.test.js 与 press-feedback-everywhere.test.js 的源码判据覆盖。
+
 空态出口实测（本地构建，Chromium）：跨 20 个视图清点 `.empty` 块，24 处空态里原先没有任何按钮。三处文案明明写了下一步却无入口，已各自补上——收藏页「去 Worlds 页」（点击后 hash 变为 #view=worlds）、世界页「去动态页看看」/筛选无结果时「清除筛选」、追踪页「添加追踪」。复测三处 hasBtn 均为 true，按钮文案分别为「去动态页看看」「去 Worlds 页」「添加追踪」。
 
 表单控件可访问名实测（本地构建，Chromium）：设置页 8 个控件、其余 20 个视图的全部 input/textarea/select 逐个用「aria-label → label[for] → aria-labelledby → 包裹 label → placeholder」链计算可及名，结果全部非空；唯一没有名字的是 PrintsView 的文件输入，它带 aria-hidden="true"（由可见按钮代劳），属正确做法。
