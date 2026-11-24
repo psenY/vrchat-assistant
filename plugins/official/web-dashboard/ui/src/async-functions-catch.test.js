@@ -70,6 +70,9 @@ describe('异步函数的失败可见性', () => {
   });
 
   it('反向断言：确实扫到了项目文件', () => {
-    expect(walk(SRC).length, '文件数异常少').toBeGreaterThanOrEqual(50);
+    // 2026-11-24：下限从 50 降到 45 —— 删掉两个零引用的 composable 后实际 49 个。
+    // 这个断言的目的是「walk() 没返回空」，不是「文件数不许变」；
+    // 卡到刚好等于当前数量会让任何一次正常删除都变红，那是脆弱而不是严格。
+    expect(walk(SRC).length, '文件数异常少（walk 失效？）').toBeGreaterThanOrEqual(45);
   });
 });
