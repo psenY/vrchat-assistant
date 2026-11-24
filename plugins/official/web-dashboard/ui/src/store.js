@@ -535,7 +535,13 @@ export async function load(quiet = false) {
       // （vrcStatus 赋值已删 —— overview 不提供该字段，见上方字段声明处的说明）
     }
     store.loadError = feedOk ? '' : (okAny ? '动态流加载失败（其余数据正常）' : '本轮请求全部失败（网络或服务不可达）');   // 关键请求成功才清；文案不带前缀（模板已拼「加载失败：」）
-    store.friends = (f && f.friends) || (Array.isArray(f) ? f : store.friends);
+    // 2026-11-24：只接受「对象数组」。实测后端返回 friends:[null,1,'a'] 时，
+    // 视图读 f.isOnline 会抛 Cannot read properties of null，整个页面被错误边界顶掉。
+    // 后端不该返回这种数据，但接口变更/代理出错/旧版本都可能给脏数组 —— 入口处过滤掉。
+    const rawFriends = (f && f.friends) || (Array.isArray(f) ? f : store.friends);
+    store.friends = Array.isArray(rawFriends)
+      ? rawFriends.filter((x) => x && typeof x === 'object' && !Array.isArray(x))
+      : store.friends;
     // 评审（阻断）其二：关键请求失败时不得用空值覆盖旧数据（否则「暂无动态」且无提示）
     if (feedOk && (!Array.isArray(store.feedEvents) || store.feedEvents.length <= 50)) {
       store.feedEvents = parsed.events;

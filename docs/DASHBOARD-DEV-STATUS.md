@@ -29,6 +29,8 @@
 
 「房间玩家」的复制链接按钮此前调用了未导入的 toast，点一下就会抛 `toast is not defined`；已补导入并有组件用例覆盖。
 
+脏数据打崩整页（实测发现）：让 bootstrap 返回 friends:[null, 1, "a"] 时，视图读 f.isOnline 抛 Cannot read properties of null，整页被 onErrorCaptured 顶成「这个页面渲染出错了」。已在 store 的好友赋值入口过滤非对象元素（rawFriends.filter(...)），复测该形状不再崩溃；另测 tracked:{}、worlds:"oops"、weekly-report 的 period:null 三种畸形均不崩。
+
 生产数据下的运行时错误扫描（真实后端，21 个视图 + 用户弹窗 9 个标签页）：注入 window error / unhandledrejection 监听后逐视图切换，未捕获任何错误，也没有渲染错误边界被触发；用户弹窗逐个标签切换（信息 / 共同好友 / 共同群组 / 群组 / 创建的世界 / 收藏的世界 / 创建的模型 / 活动记录 / 原始 JSON）同样零错误。注意生产容器仍是旧产物，活动页看不到本轮新增的同屏摘要（pairSum=null），属未部署而非缺陷。
 
 后端有能力但界面缺位（交叉核对发现）：/api/dashboard/pair-screen 后端早已实现（→ get_friend_pair_screen，返回 matchCount / totalMinutes / worlds），新版前端从未调用 ⇒ 用户详情「活动记录」看不到「最近 30 天同屏多少次」。已接回：活动页并行拉取，有数据时在列表上方显示一行摘要（次数 + 总时长 + 前三个世界），失败静默不阻塞活动列表。
