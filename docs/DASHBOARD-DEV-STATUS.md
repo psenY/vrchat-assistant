@@ -29,6 +29,8 @@
 
 「房间玩家」的复制链接按钮此前调用了未导入的 toast，点一下就会抛 `toast is not defined`；已补导入并有组件用例覆盖。
 
+并发刷新的重入保护实测（本地构建，Chromium，bootstrap 接口故意延迟 1.5 秒）：首屏 1 次 bootstrap；连点刷新 3 次只新增 1 次请求（累计 2 次），说明 `refresh()` 的 `if (refreshing.value) return` 生效，连点不会叠加并发加载。
+
 不可逆操作的二次确认（源码核对）：6 处云端不可逆调用点（取消收藏世界/模型/好友、删除相册照片、删除画廊图片、解除屏蔽、移除博主）全部在调用前 `await confirm(`；`tracked/remove` 属本地软删除，按约定不需要确认。新增 destructive-needs-confirm.test.js 覆盖，去掉任一处确认都会变红。
 
 200 好友规模下的渲染开销（本地构建，Chromium）：DOMContentLoaded 263ms、load 300ms、first-paint 156ms、first-contentful-paint 304ms；移动端 390px 下根元素横向溢出 0。桌面首屏 DOM 节点 240 个，好友页渲染后仍保持轻量（列表按分组折叠，离线 200 人只渲染分组标题一行）。
