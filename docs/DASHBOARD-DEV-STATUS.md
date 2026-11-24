@@ -29,6 +29,8 @@
 
 「房间玩家」的复制链接按钮此前调用了未导入的 toast，点一下就会抛 `toast is not defined`；已补导入并有组件用例覆盖。
 
+筛选链路补测（本轮，补上 updateType 字段后）：两条 friend-update（一条 updateType=avatar、一条 bio）加载后都在；点「模型变动」只剩改模型那条，点「简介变更」只剩改简介那条 ⇒ 上一轮第四项确认是夹具缺字段，筛选本身正确。
+
 筛选链路实测（本地构建，Chromium，四条不同类型事件）：不筛选时四条都在；点「上线」只剩「上线的甲」，点「下线」只剩「下线的乙」，点「位置变动」只剩「换图的丙」。点「模型变动」筛不出那条 friend-update —— 原因是夹具只给了 type:friend-update 而没给 updateType:avatar，而 typeOf() 要求 updateType 才能归类（第 61 行），属夹具数据不完整而非筛选缺陷。
 
 SSE 实时插入实测（本地构建，Chromium）：服务端在第 6 秒推一条 friend-online 事件，页面加载后 3s 时列表里没有该用户名，9s 时出现「SSE测试用户」⇒ EventSource 消息确实被合并进动态列表并即时渲染。此前只验证了断线重连，这是首次验证「事件到达后界面真的更新」。
