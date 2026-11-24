@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
-import { store, openWorld, openUser, openPreview } from '../store.js';
+import { store, openWorld, openUser, openPreview, setView } from '../store.js';
 import { get, post } from '../api.js';
 import { toast } from '../toast.js';
 import { confirm } from '../confirm.js';
@@ -273,7 +273,10 @@ const statusText = (f) => {
             收藏世界加载失败：{{ errs.worlds }}
             <div style="margin-top:12px"><Button size="small" icon="pi pi-refresh" label="重试" :loading="loading" @click="reload" /></div>
           </div>
-          <div v-else-if="worlds && !worlds.length" class="empty" style="padding:24px">暂无收藏世界——在 Worlds 页点 ☆ 收藏，或从动态里打开世界后收藏</div>
+          <div v-else-if="worlds && !worlds.length" class="empty" style="padding:24px">
+            暂无收藏世界——在 Worlds 页点 ☆ 收藏，或从动态里打开世界后收藏
+            <div style="margin-top:10px"><Button size="small" label="去 Worlds 页" icon="pi pi-compass" @click="setView('worlds')" /></div>
+          </div>
           <div v-else>
             <div v-if="worldChips.length > 2" class="fv-chips" role="group" aria-label="收藏夹筛选">
               <button v-for="c in worldChips" :key="c.key" class="chip" :class="{ active: worldSel === c.key }" :aria-pressed="(worldSel === c.key).toString()" @click="folderSel.worlds = c.key">{{ c.label }}<span class="chip-n">{{ c.count }}</span></button>

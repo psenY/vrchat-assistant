@@ -29,6 +29,8 @@
 
 「房间玩家」的复制链接按钮此前调用了未导入的 toast，点一下就会抛 `toast is not defined`；已补导入并有组件用例覆盖。
 
+空态出口实测（本地构建，Chromium）：跨 20 个视图清点 `.empty` 块，24 处空态里原先没有任何按钮。三处文案明明写了下一步却无入口，已各自补上——收藏页「去 Worlds 页」（点击后 hash 变为 #view=worlds）、世界页「去动态页看看」/筛选无结果时「清除筛选」、追踪页「添加追踪」。复测三处 hasBtn 均为 true，按钮文案分别为「去动态页看看」「去 Worlds 页」「添加追踪」。
+
 表单控件可访问名实测（本地构建，Chromium）：设置页 8 个控件、其余 20 个视图的全部 input/textarea/select 逐个用「aria-label → label[for] → aria-labelledby → 包裹 label → placeholder」链计算可及名，结果全部非空；唯一没有名字的是 PrintsView 的文件输入，它带 aria-hidden="true"（由可见按钮代劳），属正确做法。
 
 地标区域实测（本地构建，Chromium）：桌面 `main` + `nav[aria-label=主导航]`（23 个按钮）+ `aside[aria-label=好友侧栏]`；移动 390px 下同时存在 `nav[aria-label=主导航]` 与 `nav[aria-label=底部导航]`（5 个按钮），根元素溢出 0。移动底栏原先是无名 `div`，读屏会出现两个「导航区域」无法区分。

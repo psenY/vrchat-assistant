@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, watch } from 'vue';
 import { get } from '../api.js';
 import { time, date, fmtMin, reltime } from '../utils.js';
-import { store, openWorld } from '../store.js';
+import { store, openWorld, setView } from '../store.js';
 import { toast } from '../toast.js';
 import { usePersistedRef } from '../composables/usePersistedRef.js';
 
@@ -29,6 +29,11 @@ onMounted(() => { loadFws(); });
 watch(fwsDays, () => loadFws());
 const maxMinutes = computed(() => Math.max(1, ...(shown.value || []).map((w) => w.minutes || 0)));
 const q = ref('');
+// 2026-11-24：筛选后无结果时给一键清除，否则用户只能自己回想是哪个条件卡着。
+function clearFilters() {
+  q.value = '';
+  onlyNoted.value = false;
+}
 
 async function load() {
   if (loading.value) return;
@@ -142,6 +147,10 @@ onMounted(load);
     <div v-else-if="!shown.length" class="empty" style="padding:24px">
         <i class="pi pi-globe empty-icon" aria-hidden="true"></i>
       {{ q || onlyNoted ? '没有匹配的世界' : '暂无足迹——去逛逛，回来就有了' }}
+      <div style="margin-top:10px">
+        <Button v-if="q || onlyNoted" size="small" label="清除筛选" icon="pi pi-filter-slash" @click="clearFilters" />
+        <Button v-else size="small" label="去动态页看看" icon="pi pi-list" @click="setView('feed')" />
+      </div>
     </div>
     <div v-else class="ws-grid">
       <div v-for="(w, i) in shown" :key="w.worldId || i" class="ws-card" v-clickable="(e) => (openWorld(w.worldId))" >

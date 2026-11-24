@@ -292,6 +292,10 @@ onMounted(load);
     <div v-else-if="!filtered.length" class="empty" style="padding:24px">
         <i class="pi pi-user-plus empty-icon" aria-hidden="true"></i>
       {{ q ? '无匹配的追踪用户' : '暂无追踪用户——好友动态中出现过的非好友会自动加入，也可点「添加追踪」手动指定' }}
+      <div style="margin-top:10px">
+        <Button v-if="q" size="small" label="清除搜索" icon="pi pi-times" @click="q = ''" />
+        <Button v-else size="small" label="添加追踪" icon="pi pi-user-plus" @click="addOpen = true" />
+      </div>
     </div>
     <div v-else class="tk-list">
       <div v-for="x in filtered" :key="x.userId" class="tk-item">
