@@ -241,7 +241,11 @@ async function loadEvents() {
     toast('好友事件加载失败：' + ((err && err.message) || err), 'error');
   }
 }
+const joining = ref(false);
 async function openJoin() {
+  // 2026-11-24：入口无防连点 ⇒ 连点会重复发「加入请求」（每点一次后端记一次）。
+  if (joining.value) return;
+  joining.value = true;
   try {
     const d = await post('/api/dashboard/invite-request', { userId: user.value.userId });
     // 2026-11-17 第 64 轮：后端失败时只说「发送失败」——用户不知道是未登录、对方不收邀请、
@@ -254,6 +258,8 @@ async function openJoin() {
     // 其它 65 处错误 toast 都带原始原因（'XXX失败：' + e.message），只有这里吞掉 ——
     // 用户看到「发送请求失败」但不知道是网络、未登录还是该用户不接受邀请。2026-11-17。
     toast('发送请求失败：' + (e.message || e), 'error');
+  } finally {
+    joining.value = false;
   }
 }
 

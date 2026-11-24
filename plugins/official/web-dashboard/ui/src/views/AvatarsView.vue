@@ -49,12 +49,16 @@ function isFav(a) {
   const id = a.avatarId || a.id;
   return favAvatars.value.some((f) => (f.avatarId || f.id) === id);
 }
+const favBusy = ref('');
 async function toggleFav(a) {
   const id = a.avatarId || a.id;
   if (!id) return;
+  // 2026-11-24：同一模型在请求飞行期间不接受第二次点击 —— 否则会发出两条相反的收藏请求。
+  if (favBusy.value === id) return;
   const fav = isFav(a);
   // #162：取消收藏=云端不可逆，UI 二次确认（收藏添加无需确认）
   if (fav && !await confirm({ message: '确认取消收藏该模型？不可恢复。', header: '取消收藏', acceptLabel: '取消收藏' })) return;
+  favBusy.value = id;
   try {
     const r = await post('/api/dashboard/avatar/favorite', { avatarId: id, favorite: !fav });
     if (r && r.error) throw new Error(r.error);
@@ -63,6 +67,8 @@ async function toggleFav(a) {
     toast(fav ? '已取消收藏' : '已收藏', 'success');
   } catch (e) {
     toast((fav ? '取消收藏失败：' : '收藏失败：') + (e.message || e), 'error');
+  } finally {
+    favBusy.value = '';
   }
 }
 

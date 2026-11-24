@@ -46,9 +46,13 @@ const scanning = ref(false);
 let scanTimer = null;   // 扫描触发的延迟刷新句柄：卸载必须清，否则切页后仍 setState
 const removing = ref('');
 
+const addingCreator = ref(false);
 async function addCreator() {
   const screen = newCreator.value.trim().replace(/^@/, '');
   if (!screen) { toast('请输入博主 X 用户名', 'warn'); return; }
+  // 2026-11-24：连点会重复提交同一博主（后端每次都记一条）。
+  if (addingCreator.value) return;
+  addingCreator.value = true;
   try {
     const r = await post('/api/dashboard/x-creators', { screen_name: screen });
     if (r && r.error) throw new Error(r.error);
@@ -57,6 +61,8 @@ async function addCreator() {
     await load();
   } catch (e) {
     toast('添加失败：' + (e.message || e), 'error');
+  } finally {
+    addingCreator.value = false;
   }
 }
 
