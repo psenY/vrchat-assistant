@@ -29,6 +29,8 @@
 
 「房间玩家」的复制链接按钮此前调用了未导入的 toast，点一下就会抛 `toast is not defined`；已补导入并有组件用例覆盖。
 
+慢请求下的加载态实测（本地构建，Chromium，接口故意延迟 6 秒）：首次进入时因整页数据在启动阶段并发拉取，采样点落在返回之后；改用「切走再切回」重新挂载后，连续 10 次采样（间隔 400ms）在请求飞行期间 spinner 恒为 true、空态恒为 false，说明 `v-if="loading && !worlds"` 的加载分支确实生效。好友世界记录段另有独立的「加载中…」分支（`fws === null`），失败时保留旧值并 toast 报错。切换 7/30/90 天各只发一次请求（delta=1），按钮与 watch 没有重复触发。切换 7/30/90 天各只发一次请求（delta=1），按钮与 watch 没有重复触发。
+
 写操作连点保护（源码扫描）：所有含 `await post(` 的异步函数共 26 处，其中 23 处原本就有守卫；补了三处——UserDialog.openJoin（加入请求）、AvatarsView.toggleFav（同一模型飞行期间拒绝二次点击）、XWorldsView.addCreator（重复添加博主）。三处都在 finally 里释放守卫，失败后不会永久禁用。
 
 深链接与 id 唯一性实测（本地构建，Chromium）：`#view=nonexistent-page` 会渲染「不是有效页面」的提示并指向左侧导航，不是空白主区；`#view=feed&filter=bogus,online&fav=1` 里未知筛选项被忽略、只激活已知的「上线」；20 个视图逐页统计 DOM id，重复 id 数为 0。
