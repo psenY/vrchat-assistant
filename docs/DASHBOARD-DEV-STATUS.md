@@ -29,6 +29,8 @@
 
 「房间玩家」的复制链接按钮此前调用了未导入的 toast，点一下就会抛 `toast is not defined`；已补导入并有组件用例覆盖。
 
+后端有能力但界面缺位（交叉核对发现）：/api/dashboard/pair-screen 后端早已实现（→ get_friend_pair_screen，返回 matchCount / totalMinutes / worlds），新版前端从未调用 ⇒ 用户详情「活动记录」看不到「最近 30 天同屏多少次」。已接回：活动页并行拉取，有数据时在列表上方显示一行摘要（次数 + 总时长 + 前三个世界），失败静默不阻塞活动列表。
+
 群组邀请接受必然失败（源码交叉核对发现）：/api/dashboard/notifications/group-join 后端早已实现，前端从未调用。根因在 kindOf 的判定顺序 —— "groupinvite" 含 "invite"，先命中邀请分支被当成房间邀请，接受时打到 /invite/{id}/response（房间邀请端点）必然失败。已把群组判断提到邀请之前、新增 groupInvite 类型与筛选项、act() 按类型三分支（房间邀请 / 群组邀请 / 其它）。
 
 中文占位符此前是空承诺（实测发现）：MCP 工具文档（core/tools/misc.js 的 get/set_dynamic_status）一直声称支持 {总在线} / {web在线} / {非web在线}，但 core/status-sync.js 的 render 只替换英文名 ⇒ 用户按文档写中文占位符，状态文字里会原样留下 {总在线}。已在 render 里补上三个中文别名（先替换较长的中文名），并在 test/status-sync-template.test.mjs 增加对应断言。

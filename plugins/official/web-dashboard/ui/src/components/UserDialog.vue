@@ -227,6 +227,18 @@ async function loadProfile() {
     if (profileGuard.isCurrent(rec)) loading.value = false;   // 只有最新一次能收尾
   }
 }
+// 2026-11-24：/api/dashboard/pair-screen 后端早已实现（→ get_friend_pair_screen），
+// 新版前端从未调用 ⇒ 用户详情看不到「最近 30 天和你同屏多少次」这个信息。
+// 与活动记录并行拉取，失败静默（同屏统计缺失不影响活动列表）。
+const pair = ref(null);
+async function loadPair() {
+  if (pair.value || !user.value.userId) return;
+  try {
+    const d = await get(`/api/dashboard/pair-screen?userId=${encodeURIComponent(user.value.userId)}&days=30`);
+    if (d && !d.error) pair.value = d;
+  } catch { /* 同屏统计失败不阻塞活动列表 */ }
+}
+
 const eventsGuard = createSeqGuard();
 async function loadEvents() {
   if (events.value || !user.value.userId) return;
@@ -263,7 +275,7 @@ async function openJoin() {
   }
 }
 
-watch(activeTab, (t) => { if (t === 'activity') loadEvents(); });
+watch(activeTab, (t) => { if (t === 'activity') { loadEvents(); loadPair(); } });
 watch(() => store.userModal, (v) => {
   if (v) {
     activeTab.value = 'info';
@@ -486,6 +498,11 @@ const rawJson = computed(() => {
 
         <!-- 活动记录 -->
         <TabPanel value="activity">
+          <!-- 同屏摘要：后端 pair-screen 早就返回，此前没有任何界面用到 -->
+          <div v-if="pair && pair.matchCount" class="pair-sum">
+            最近 30 天同屏 <b>{{ pair.matchCount }}</b> 次 · 共 <b>{{ fmtMin(pair.totalMinutes) }}</b>
+            <span v-if="pair.worlds && pair.worlds.length"> · {{ pair.worlds.slice(0, 3).join('、') }}</span>
+          </div>
           <div v-if="!events" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
           <div v-else-if="!events.length" class="empty" style="padding:16px">暂无活动记录——对方与你互动、或上线后会自动累积</div>
           <div v-else class="ev-list">
@@ -553,6 +570,15 @@ const rawJson = computed(() => {
 .ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .world-sub { display: flex; gap: 8px; font-size: 10.5px; margin-top: 2px; }
 .world-sub span { display: inline-flex; align-items: center; gap: 3px; }
+.pair-sum {
+  font-size: 12px;
+  color: var(--text-dim);
+  padding: 6px 2px 8px;
+  border-bottom: 1px solid var(--border-soft);
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+.pair-sum b { color: var(--text); }
 .ev-list { display: flex; flex-direction: column; gap: 6px; }
 .ev-item { display: flex; align-items: center; gap: 8px; font-size: 12px; padding: 5px 0; border-bottom: 1px dashed var(--border-soft); }
 .ev-time { color: var(--text-dim); font-size: 11px; flex: none; }
