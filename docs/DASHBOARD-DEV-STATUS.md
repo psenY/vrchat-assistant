@@ -29,6 +29,8 @@
 
 「房间玩家」的复制链接按钮此前调用了未导入的 toast，点一下就会抛 `toast is not defined`；已补导入并有组件用例覆盖。
 
+不可逆操作的二次确认（源码核对）：6 处云端不可逆调用点（取消收藏世界/模型/好友、删除相册照片、删除画廊图片、解除屏蔽、移除博主）全部在调用前 `await confirm(`；`tracked/remove` 属本地软删除，按约定不需要确认。新增 destructive-needs-confirm.test.js 覆盖，去掉任一处确认都会变红。
+
 200 好友规模下的渲染开销（本地构建，Chromium）：DOMContentLoaded 263ms、load 300ms、first-paint 156ms、first-contentful-paint 304ms；移动端 390px 下根元素横向溢出 0。桌面首屏 DOM 节点 240 个，好友页渲染后仍保持轻量（列表按分组折叠，离线 200 人只渲染分组标题一行）。
 
 两套主题的文本对比度实测（本地构建，Chromium，逐元素取实际渲染色与最近的不透明背景）：深色下 19 个视图、浅色下 7 个视图，按 WCAG（正文 4.5:1、大字 3:1）检查，未达标的元素数为 0。此前 theme-contrast-aa.test.js 只比对令牌数值，这里补的是真实渲染结果。
