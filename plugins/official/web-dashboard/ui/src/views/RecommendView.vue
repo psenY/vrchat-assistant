@@ -113,7 +113,9 @@ onMounted(load);
         <div style="margin-top:8px;font-size:12px;opacity:0.8">这不代表没有推荐 —— 是请求本身失败了。可切换主题或稍后重试。</div>
       </template>
       <template v-else-if="data && data.error">推荐失败：{{ data.error }}（可稍后重试）</template>
-      <template v-else>暂无推荐（可先 rate_world / mark_world_visited 积累反馈，或稍后重试）</template>
+      <!-- 2026-11-24：原文写两个 MCP 工具名（rate_world / mark_world_visited），
+           界面上并没有叫这个名字的按钮 —— 用户照着找找不到。改为描述实际能做的动作。 -->
+      <template v-else>暂无推荐——先给几个世界点「喜欢」或「标记已逛」，推荐会随反馈变准；也可以稍后重试。</template>
     </div>
     <div v-else class="rc-list">
       <button v-for="w in recs" :key="w.worldId || w.name" class="rc-card" :disabled="!w.canOpen" @click="w.canOpen && openWorld(w.worldId)">
