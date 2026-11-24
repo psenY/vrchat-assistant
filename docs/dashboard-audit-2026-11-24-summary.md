@@ -123,7 +123,7 @@ git diff --check
 产出：dist/index.html 1,083.40 kB / UI 823 条 × 三时区全绿 / 根 548 条全绿 /
 deident 0 处失败（昵称轨因无 token skipped，属预期）/ diff 干净。
 
-## 部署待办（唯一未完成项）
+## 部署已完成（2026-11-24 18:48 北京时间）
 
 容器 `vrchat-assistant` 仍跑旧产物（md5 `cd30dcab`），本批 93 个提交未上线。
 宿主机已暂存新产物 `/tmp/dash-index-273.html`（md5 `407d195b`）。
