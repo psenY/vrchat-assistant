@@ -3,6 +3,16 @@
 > 由 filesystem-context 技能（Plan Persistence 模式）维护。跨会话/上下文压缩后先读本文件恢复状态。
 > 最后更新：2026-11-24
 
+## 2026-11-24 好友世界统计缺 friends 键导致整页崩（实测发现）
+
+用返回残缺对象的夹具扫全视图，17 个视图里 12 个报同一个错：Cannot read properties of undefined (reading length)，整页被错误边界顶掉。缩小到单视图复现后定位到足迹页的好友世界统计卡片：模板写 s.friends.length，而后端在「只有自己去过、没有好友去过」时不返回 friends 键是合理的。一条这样的数据就能让整页崩。
+
+修法：(s.friends || []) 兜底。浏览器复测（夹具给一条有 friends、一条没有）：页面不再崩，两条都正常渲染。
+
+新增 worlds-stats-friends-guard.test.js 2 条，去掉兜底即变红。
+
+补充：那个残缺对象夹具同时也会让右栏崩，所以最初 12 个视图全崩有一部分是右栏连带。这里只记录已确认并已修的部分。
+
 ## 2026-11-24 按钮可访问名复核
 
 PrimeVue Button 全仓 0 处缺名（都带 aria-label / title / label 之一）。原生 button 里 grep 出 10 处没有 aria-label 与 title 的，逐个看后发现都是有可见文本内容的：筛选 chip（文本是「所有」「位置变动」）、周报范围按钮（「近 7 天」）、场景行按钮（内部含用户名/世界名/群组名）。原生 button 的文本内容本身就是可访问名，不需要再加 aria-label。图标按钮（只有 i class=pi）才是必须补的，那批在之前轮次已全部补过。

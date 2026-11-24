@@ -124,9 +124,9 @@ onMounted(load);
           <div v-else class="fws-thumb fws-thumb-empty"></div>
           <div class="fws-info">
             <b class="fws-name" :title="s.worldName || s.worldId" v-clickable="(e) => (s.worldId && openWorld(s.worldId))">{{ s.worldName || s.worldId }}</b>
-            <small class="fws-meta" :title="s.visitors + ' 位好友去过 · ' + s.visits + ' 次' + (s.friends.length ? ' · ' + s.friends.join('、') : '')">
+            <small class="fws-meta" :title="s.visitors + ' 位好友去过 · ' + s.visits + ' 次' + ((s.friends || []).length ? ' · ' + (s.friends || []).join('、') : '')">
               {{ s.visitors }} 位好友去过 · {{ s.visits }} 次
-              <template v-if="s.friends.length"> · {{ s.friends.join('、') }}</template>
+              <template v-if="(s.friends || []).length"> · {{ (s.friends || []).join('、') }}</template>
             </small>
           </div>
           <Button size="small" text icon="pi pi-external-link" title="打开世界页" @click="openWorld(s.worldId)" aria-label="打开世界页" />
