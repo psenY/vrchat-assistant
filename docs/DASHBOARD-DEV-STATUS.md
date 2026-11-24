@@ -3,6 +3,16 @@
 > 由 filesystem-context 技能（Plan Persistence 模式）维护。跨会话/上下文压缩后先读本文件恢复状态。
 > 最后更新：2026-11-24
 
+## 2026-11-24 模板层不变量扫描
+
+全仓 Vue 模板扫了三类：v-for 缺 :key 0 处；v-html 0 处；index 当 key 6 处。
+
+前两条固化成 template-invariants.test.js（插入 v-html 或去掉 :key 各自变红）。
+
+第三条故意不钉：6 处全部是本地小列表（最近搜索 8 条、reasons 前 3 条、GroupDialog 实例列表），数据来自 localStorage 或长度不超过 3，重排时 Vue 按文本补丁，无可见错位。一刀切禁掉 index key 会误伤这类合理取舍。
+
+另测重复 key 容错：夹具给两条相同 worldId 的世界，页面把两条都渲染且无渲染错误，Vue 3 对重复 key 只警告不崩。
+
 ## 2026-11-24 标题改语义标签后的窄屏回归
 
 上一轮把收藏夹分组标题从 div 换成 h3（并压掉默认外边距）。h3 是块级标签，默认行为与 div 不同，需确认长收藏夹名不会撑破窄屏。
