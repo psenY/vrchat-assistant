@@ -36,11 +36,11 @@
 - 生产容器仍是旧产物（1072957 字节 / md5 cd30dcab），本批修复未部署；
   部署需重启容器，按约定等待确认。
 - ~~useNav.js / useModal.js 全仓无引用，暂不动。~~ **已处理（第 272 轮，提交 20a43e3）**：确认零引用后删除。文档当初的警告是对的，删后牵动两处：UI 侧 async-functions-catch.test.js 的文件数下限（50 降到 45），以及根套件 check-deident.mjs 走 git ls-files 时若删除未提交会读到不存在路径直接崩。两处都已处理。
-## 最终核验状态（第 279 轮）
+## 最终核验状态（第 280 轮，轮次用尽）
 
 | 项目 | 结果 |
 | --- | --- |
-| 本会话提交数 | 92 |
+| 本会话提交数 | 93 |
 | 生产构建 | dist/index.html 1,082.92 kB，构建通过 |
 | UI 单元测试 | 823 条，UTC / Asia+8 / America/New_York 三时区全部通过 |
 | 根套件 | 548 条全部通过 |
@@ -108,3 +108,37 @@ logs-seq-guard / parametric-mutex-guard），并写明「无参刷新用全局�
 | 后端有但新版未引用的路由 | 4 条，均为旧版遗留，非缺陷 |
 | 只判 error 是否足够 | 足够（后端所有失败都带 error） |
 | store 导出死代码 | 1 处真死（保留，零开销） |
+## 轮次用尽时的完整门禁（可复现命令）
+
+```bash
+cd /workspace/vrchat-assistant
+npm run build --prefix plugins/official/web-dashboard/ui
+for z in UTC Asia/Shanghai America/New_York; do
+  TZ=$z npm test --prefix plugins/official/web-dashboard/ui
+done
+npm test
+git diff --check
+```
+
+产出：dist/index.html 1,083.40 kB / UI 823 条 × 三时区全绿 / 根 548 条全绿 /
+deident 0 处失败（昵称轨因无 token skipped，属预期）/ diff 干净。
+
+## 部署待办（唯一未完成项）
+
+容器 `vrchat-assistant` 仍跑旧产物（md5 `cd30dcab`），本批 93 个提交未上线。
+宿主机已暂存新产物 `/tmp/dash-index-273.html`（md5 `407d195b`）。
+
+落地上线需三步：
+
+```bash
+# 1. 备份容器内旧产物（可回滚）
+ssh root@172.17.0.1 "docker exec vrchat-assistant cp \
+  /app/plugins/official/web-dashboard/ui/dist/index.html /tmp/index.old.html"
+# 2. 拷入新产物
+ssh root@172.17.0.1 "docker cp /tmp/dash-index-273.html \
+  vrchat-assistant:/app/plugins/official/web-dashboard/ui/dist/index.html"
+# 3. 重启（前端产物在模块加载时读入内存，不重启不生效）
+ssh root@172.17.0.1 "docker restart vrchat-assistant"
+```
+
+第 3 步按既定规矩必须经她同意。回滚把 `/tmp/index.old.html` 拷回并重启即可。
