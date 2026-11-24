@@ -274,8 +274,9 @@ const statusText = (f) => {
             <div style="margin-top:12px"><Button size="small" icon="pi pi-refresh" label="重试" :loading="loading" @click="reload" /></div>
           </div>
           <div v-else-if="worlds && !worlds.length" class="empty" style="padding:24px">
-            暂无收藏世界——在 Worlds 页点 ☆ 收藏，或从动态里打开世界后收藏
-            <div style="margin-top:10px"><Button size="small" label="去 Worlds 页" icon="pi pi-compass" @click="setView('worlds')" /></div>
+            <!-- 2026-11-24：侧栏里这个页面叫「足迹」，原文写 Worlds 页 ⇒ 用户按名字找不到 -->
+            暂无收藏世界——在「足迹」页点 ☆ 收藏，或从动态里打开世界后收藏
+            <div style="margin-top:10px"><Button size="small" label="去「足迹」页" icon="pi pi-compass" @click="setView('worlds')" /></div>
           </div>
           <div v-else>
             <div v-if="worldChips.length > 2" class="fv-chips" role="group" aria-label="收藏夹筛选">
@@ -333,7 +334,11 @@ const statusText = (f) => {
             收藏模型加载失败：{{ errs.avatars }}
             <div style="margin-top:12px"><Button size="small" icon="pi pi-refresh" label="重试" :loading="loading" @click="reload" /></div>
           </div>
-          <div v-else-if="avatars && !avatars.length" class="empty" style="padding:24px">暂无收藏的模型——在 Avatars 页点 ☆ 收藏</div>
+          <!-- 2026-11-24：侧栏里这个页面叫「模型」，原文写 Avatars 页 ⇒ 按名字找不到；同时补出口按钮 -->
+          <div v-else-if="avatars && !avatars.length" class="empty" style="padding:24px">
+            暂无收藏的模型——在「模型」页点 ☆ 收藏
+            <div style="margin-top:10px"><Button size="small" label="去「模型」页" icon="pi pi-user-edit" @click="setView('avatars')" /></div>
+          </div>
           <div v-else>
             <div v-if="avatarChips.length > 2" class="fv-chips" role="group" aria-label="收藏夹筛选">
               <button v-for="c in avatarChips" :key="c.key" class="chip" :class="{ active: avatarSel === c.key }" :aria-pressed="(avatarSel === c.key).toString()" @click="folderSel.avatars = c.key">{{ c.label }}<span class="chip-n">{{ c.count }}</span></button>

@@ -18,7 +18,9 @@ const read = (f) => readFileSync(path.join(SRC, 'views', f), 'utf8');
 describe('空态的下一步', () => {
   it('收藏页的空态能直接去 Worlds 页', () => {
     const s = read('FavoritesView.vue');
-    expect(s, '收藏空态缺跳转按钮').toMatch(/class="empty"[\s\S]{0,400}去 Worlds 页/);
+    // 2026-11-24：侧栏里该页叫「足迹」，按钮文案随之改为「去「足迹」页」——
+    // 原文写「Worlds 页」，用户按侧栏名字找不到这个页面。
+    expect(s, '收藏空态缺跳转按钮').toMatch(/class="empty"[\s\S]{0,400}去「足迹」页/);
     expect(s, 'FavoritesView 未导入 setView').toMatch(/import \{[^}]*setView[^}]*\} from '\.\.\/store\.js'/);
   });
 

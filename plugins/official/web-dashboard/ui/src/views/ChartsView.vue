@@ -112,7 +112,7 @@ onMounted(load);
       </div>
 
       <div class="chart-sec">
-        <h3 class="sec-title">在线热图（UTC 小时 · 近 {{ heatRows.length }} 天）</h3>
+        <h3 class="sec-title">在线热图（世界时 UTC · 近 {{ heatRows.length }} 天）</h3>
         <!-- 2026-11-17 第 154 轮：判据从 heatRows.length 改为 heatTotal。
              heatRows 是**固定的 N 个 day 对象**（后端总会返回近 N 天，hours 全 0 也算），
              所以「有行」不等于「有数据」⇒ 原判据永远走 v-if 分支，
@@ -156,7 +156,7 @@ onMounted(load);
       </div>
 
       <div class="chart-sec">
-        <h3 class="sec-title">活跃好友 Top（近 {{ days }} 天）</h3>
+        <h3 class="sec-title">活跃好友排行（近 {{ days }} 天）</h3>
         <div v-if="(stats.topFriends || []).length" class="top-list">
           <button v-for="(f, i) in stats.topFriends" :key="f.userId" class="top-row" @click="openUser(f.userId)">
             <span class="top-rank">{{ i + 1 }}</span>
