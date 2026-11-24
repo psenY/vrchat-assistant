@@ -3,6 +3,12 @@
 > 由 filesystem-context 技能（Plan Persistence 模式）维护。跨会话/上下文压缩后先读本文件恢复状态。
 > 最后更新：2026-11-24
 
+## 2026-11-24 空 catch 扫描（6 处，全部合法）
+
+扫「catch 后面完全不写内容」的块，实际命中 6 处。逐个看上下文后判定全部合法：api.js 两处清 sessionStorage 与派发事件（测试/SSR 环境无这些全局，失败属预期）；api.js 的 SSE 消息 JSON.parse（单条消息格式坏不该崩整条流）；store.js 的 localStorage.removeItem（隐私模式下必然抛，清了也没意义）。
+
+共同点：这些失败没有可采取的动作，写日志也只是噪音。真正该报错的 catch（业务请求失败、写操作失败）在之前轮次已逐个补过 toast 与持久错误态。
+
 ## 2026-11-24 store 导出的死代码排查
 
 store.js 有 25 个导出，其中 6 个在其它文件里从未出现：activeFocusStackDepth / clearDashCache / closeQuickSearch / closeQuickSearchIfOpen / hydrateFromCache / scheduleDayClock。逐个看内部使用次数后判定：只有 activeFocusStackDepth 是真死代码（定义处出现 1 次，内部也没人调用）。其余 5 个在 store.js 内部有 2-6 处调用，是合法的内部 API，只是没被外部引用，不算死代码。
