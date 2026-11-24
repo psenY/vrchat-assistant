@@ -171,7 +171,7 @@ onMounted(load);
         <h3 class="sec-title">事件类型分布（共 {{ typeTotal }} 条）</h3>
         <div v-if="(stats.byType || []).length" class="type-list">
           <div v-for="t in stats.byType.slice(0, 12)" :key="t.type" class="type-row">
-            <span class="tp-name">{{ typeLabel(t.type) }}</span>
+            <span class="tp-name" :title="typeLabel(t.type) + '（' + t.type + '）'">{{ typeLabel(t.type) }}</span>
             <div class="tp-bar"><div class="tp-fill" :style="{ width: Math.max(2, Math.round((Number(t.count) / typeTotal) * 100)) + '%' }"></div></div>
             <span class="tp-count">{{ t.count }}</span>
           </div>
