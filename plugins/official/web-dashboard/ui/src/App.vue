@@ -196,11 +196,17 @@ onMounted(async () => {
     // #297（issue #213）：失败原因还要**落到界面上**，不能只进控制台 —— 未配令牌 / 服务没起的部署，
     // 用户不知道该填什么。页面上只说中文（原始技术串已进 console.warn，避免「无法连接服务：Failed to fetch」中英混排）
     const msg = String((e && e.message) || e || '');
-    loginReason.value = /Failed to fetch|NetworkError|Load failed/i.test(msg)
-      ? '无法连接服务：网络不可达（请确认服务已启动，或检查网络/反代是否正常）。'
-      : /HTTP \d{3}/.test(msg)
-        ? '无法连接服务：服务返回了错误状态（请查看服务端日志；详见浏览器控制台）。'
-        : '无法连接服务（请确认服务已启动后再试）。';
+    // 2026-11-24：超时与「服务没起」要分开说。实测服务已经把页面送达、只是鉴权接口挂住时，
+    // AbortSignal.timeout 抛的是 "signal timed out"，原来落到最后那条兜底文案
+    // 「请确认服务已启动」—— 服务明明起着，用户会去白折腾重启。
+    const isTimeout = /timed?\s*out|TimeoutError/i.test(msg) || (e && e.name === 'TimeoutError');
+    loginReason.value = isTimeout
+      ? '服务响应超时：页面能打开但鉴权接口没有回应（服务可能正在忙或重启中，稍候重试；也可查看服务端日志）。'
+      : /Failed to fetch|NetworkError|Load failed/i.test(msg)
+        ? '无法连接服务：网络不可达（请确认服务已启动，或检查网络/反代是否正常）。'
+        : /HTTP \d{3}/.test(msg)
+          ? '无法连接服务：服务返回了错误状态（请查看服务端日志；详见浏览器控制台）。'
+          : '无法连接服务（请确认服务已启动后再试）。';
     // 保留登录门（frontend-catch-guard 已把这条登记为「回到登录页」的安全默认例外）
     loginView.value = true;
   } finally {

@@ -29,6 +29,8 @@
 
 「房间玩家」的复制链接按钮此前调用了未导入的 toast，点一下就会抛 `toast is not defined`；已补导入并有组件用例覆盖。
 
+鉴权接口挂起时的文案误导（实测发现）：让鉴权接口永不响应，页面在 25s 硬超时后亮出登录门，文案却是「无法连接服务（请确认服务已启动后再试）」—— 服务明明起着、页面也是它送达的，用户会去白折腾重启。根因是 AbortSignal.timeout 抛的 "signal timed out" 落到了兜底文案分支。已单独识别超时（timed? out / TimeoutError），复测文案变为「服务响应超时：页面能打开但鉴权接口没有回应（服务可能正在忙或重启中，稍候重试；也可查看服务端日志）」。
+
 字段级 null 与中途 401（本轮实测）：把 overview / friends / events / weekly-report / player-list 的关键字段逐个置 null（含 world:null、instance:null、topCompanion:null、ownPattern:null），8 种组合下 4 个视图全部 ok，无崩溃。另测会话中途过期：前 6 次请求正常、之后全部 401，页面切 6 个视图后仍停在登录页（令牌输入框可见），没有出现「半登录」的空白数据页。
 
 清洗覆盖补全（本轮）：上一轮只接了七个列表，本轮把剩余九个入口（avatars / favoriteAvatars / gallery images / booth results / logs items / search results / addResults / group invites / 通知 history / authorWorlds）也接上 cleanList，并在浏览器里逐个塞 [null] 复测，七个视图全部 ok。新增 all-lists-sanitized.test.js：全仓扫「.value = (r && r.」形式的赋值，要求一律包 cleanList，退回裸赋值即变红。
