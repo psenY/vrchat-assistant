@@ -5,6 +5,7 @@ import { time, date, trustColor, avatarLabel, notificationTypeLabels } from '../
 import { store, openUser, openGroup, loadNotifCount } from '../store.js';
 import { toast } from '../toast.js';
 import { usePersistedRef } from '../composables/usePersistedRef.js';
+import { cleanList } from '../utils/listShapes.js';
 
 // 通知中心（对齐 VRCX Notifications）：当前可操作（好友申请接受/拒绝、已读/隐藏）+ 历史回看
 // 数据：/api/dashboard/notifications（social.js 富版：get_notifications 当前通知 + notificationEvents 历史）
@@ -104,7 +105,7 @@ async function load() {
   try {
     loadErr.value = '';
     const r = await get('/api/dashboard/notifications?limit=60');
-    current.value = (r && r.notifications) || [];
+    current.value = cleanList((r && r.notifications) || []);
     history.value = (r && r.history) || [];
   } catch (e) {
     // 2026-11-17 第 172 轮：除 toast 外还要持久错误态。

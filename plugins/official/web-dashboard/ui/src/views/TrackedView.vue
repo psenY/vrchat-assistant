@@ -5,6 +5,7 @@ import { time, date, dateTime, avatarLabel , reltime, statusLabels, trustColor, 
 import { statusColor } from '../composables/useFriendGroups.js';
 import { openUser, openWorld } from '../store.js';
 import { toast } from '../toast.js';
+import { cleanList } from '../utils/listShapes.js';
 
 // 非好友追踪（VRCX-Luo 对齐）：历史非好友 + 手动添加追踪的用户，
 // 服务端每小时拉取资料/头像并记录 bio/status 变化（events 表 friend-update + source=poll）。
@@ -123,7 +124,7 @@ async function load() {
   try {
     loadErr.value = '';
     const r = await get('/api/dashboard/tracked?limit=500');
-    items.value = (r && r.tracked) || [];
+    items.value = cleanList((r && r.tracked) || []);
   } catch (e) {
     // 2026-11-17 第 171 轮：除了 toast 还要持久错误态。
     // 实测断网时 toast 3 秒后消失，界面显示「暂无追踪用户」——

@@ -5,6 +5,7 @@ import { time, date, fmtMin, reltime } from '../utils.js';
 import { store, openWorld, setView } from '../store.js';
 import { toast } from '../toast.js';
 import { usePersistedRef } from '../composables/usePersistedRef.js';
+import { cleanList } from '../utils/listShapes.js';
 
 // 足迹：自己去过的世界（dashboard.recentWorlds 服务）
 const worlds = ref(null);
@@ -19,7 +20,7 @@ const fwsDays = ref(30);
 async function loadFws() {
   try {
     const r = await get(`/api/dashboard/friend-world-stats?days=${fwsDays.value}&limit=12`);
-    fws.value = (r && r.stats) || [];
+    fws.value = cleanList((r && r.stats) || []);
   } catch (err) {
     // 2026-09-22 彻查：失败不写正常态（[]=「确实没有」✗）⇒ 保持旧值 + 如实报错 ✓
     toast('好友地图统计加载失败：' + ((err && err.message) || err), 'error');
@@ -41,7 +42,7 @@ async function load() {
   try {
     loadErr.value = '';
     const r = await get('/api/dashboard/recent-worlds?limit=60');
-    worlds.value = (r && r.worlds) || [];
+    worlds.value = cleanList((r && r.worlds) || []);
   } catch (e) {
     // 2026-11-17 第 172 轮：除 toast 外还要持久错误态。
     // 断网时 toast 3 秒后消失，界面落到「暂无足迹——去逛逛，回来就有了」

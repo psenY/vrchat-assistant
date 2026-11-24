@@ -29,6 +29,8 @@
 
 「房间玩家」的复制链接按钮此前调用了未导入的 toast，点一下就会抛 `toast is not defined`；已补导入并有组件用例覆盖。
 
+脏列表同样会打崩整页（实测发现）：上一轮只修了好友数组，本轮把 events / worlds / stats / tracked / notifications / daily / prints 七个列表逐个塞 [null] 复测，全部崩在对应属性上（e.createdAt / w.worldId / x.location / n.id / d.day / p.worldId）。已抽出 utils/listShapes.js 的 cleanList 统一收敛，七个入口全部接入，复测六种形状均 ok。过程中自己踩了一次「只用了函数没导入」——ReferenceError 被 catch 吞掉，导致周报回落到空状态、相册报「加载失败：cleanList is not defined」，已补导入并把「用了必须导入」写成判据。
+
 脏数据打崩整页（实测发现）：让 bootstrap 返回 friends:[null, 1, "a"] 时，视图读 f.isOnline 抛 Cannot read properties of null，整页被 onErrorCaptured 顶成「这个页面渲染出错了」。已在 store 的好友赋值入口过滤非对象元素（rawFriends.filter(...)），复测该形状不再崩溃；另测 tracked:{}、worlds:"oops"、weekly-report 的 period:null 三种畸形均不崩。
 
 生产数据下的运行时错误扫描（真实后端，21 个视图 + 用户弹窗 9 个标签页）：注入 window error / unhandledrejection 监听后逐视图切换，未捕获任何错误，也没有渲染错误边界被触发；用户弹窗逐个标签切换（信息 / 共同好友 / 共同群组 / 群组 / 创建的世界 / 收藏的世界 / 创建的模型 / 活动记录 / 原始 JSON）同样零错误。注意生产容器仍是旧产物，活动页看不到本轮新增的同屏摘要（pairSum=null），属未部署而非缺陷。

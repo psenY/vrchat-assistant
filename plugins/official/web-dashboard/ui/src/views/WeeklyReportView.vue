@@ -4,6 +4,7 @@ import { get } from '../api.js';
 import { fmtMin } from '../utils.js';
 import { openUser, openWorld, openGroup } from '../store.js';
 import { toast } from '../toast.js';
+import { cleanList } from '../utils/listShapes.js';
 
 // 周报（对齐 MCP get_weekly_report）：活跃概况 + 每日世界足迹 + 世界 Top + 同屏伙伴 Top + 群组活动 + 上线规律
 const days = ref(7);
@@ -21,7 +22,15 @@ async function load() {
     const r = await get(`/api/dashboard/weekly-report?days=${days.value}`);
     if (mySeq !== seq) return;
     if (r && r.error) throw new Error(r.error);
-    report.value = r;
+    // 2026-11-24：嵌套列表同样可能含脏元素（实测 daily:[null] 会让整页崩在 d.day 上）。
+    // 在赋值处统一清洗，模板与计算属性就不必逐个防御。
+    report.value = r && {
+      ...r,
+      daily: cleanList(r.daily),
+      topWorlds: cleanList(r.topWorlds),
+      topCompanions: cleanList(r.topCompanions),
+      groupActivities: cleanList(r.groupActivities),
+    };
   } catch (e) {
     // 同范围刷新失败时保留已有报告。切换范围时已在 setDays 清除旧报告。
     if (mySeq === seq) {

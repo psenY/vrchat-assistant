@@ -1,5 +1,6 @@
 // 响应式数据层（移植旧 core.js 模式：快/慢路径拆分 + 30s 轮询 + SSE + hash 视图同步）
 import { reactive } from 'vue';
+import { cleanList } from './utils/listShapes.js';
 import { get, post, openSse, getToken } from './api.js';   // 2026-09-22：补 getToken 导入 —— 启动守卫里用了它却没导入 ⇒ ReferenceError 被 catch 吞掉 ⇒ authed 恒 false ⇒ 一个请求都不发（表现与后端挂了完全一样）✗
 import { serverUpdateTypes } from './constants/event-types.js';
 // 2026-11-17 第 116 轮：copyText 需要给用户反馈（原来三处失败全静默）
@@ -24,6 +25,8 @@ function parseEvents(d) {
     list = list.events;
   }
   if (!Array.isArray(list)) list = [];
+  // 2026-11-24：事件数组同样可能含 null / 非对象元素（实测 events:[null] 会让动态页崩溃）
+  list = cleanList(list);
   return { events: list, total: total || list.length };
 }
 

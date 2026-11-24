@@ -6,6 +6,7 @@ import { time, date } from '../utils.js';
 import { openWorld, rememberFocusForModal, restoreFocusAfterModal } from '../store.js';
 import { toast } from '../toast.js';
 import { confirm } from '../confirm.js';
+import { cleanList } from '../utils/listShapes.js';
 
 // 相册（VRChat Plus 照片）：get_prints 工具实时拉取，网格展示 + 点击放大预览
 const tab = ref('prints');           // prints | gallery
@@ -106,7 +107,7 @@ async function load() {
     if (tab.value === 'prints') {
       const r = await get('/api/dashboard/prints?limit=100');
       if (r && r.error) throw new Error(r.error);
-      prints.value = (r && r.prints) || [];
+      prints.value = cleanList((r && r.prints) || []);
       if (!prints.value.length) error.value = '相册为空——VRChat Plus 照片（游戏中拍照）会出现在这里';
     } else {
       const r = await get('/api/dashboard/gallery?limit=100');
