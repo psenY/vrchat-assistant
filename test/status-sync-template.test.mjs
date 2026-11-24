@@ -20,6 +20,15 @@ test('三计数占位符各自替换（只留英文，用户 2026-09-22 定）',
   assert.equal(s.render('总{total}/Web{webOnline}/游戏{gameOnline}', 3, counts), '总7/Web2/游戏5');
 });
 
+test('中文别名 {总在线}/{web在线}/{非web在线} 同样替换', () => {
+  // 2026-11-24：MCP 文档一直声称支持这三个中文别名，但 render 只替换英文名 ——
+  // 用户按文档写「在线{总在线}人」，状态里会原样出现「{总在线}」。
+  const s = makeSync();
+  const counts = { total: 7, web: 2, game: 5 };
+  assert.equal(s.render('在线{总在线}人', 3, counts), '在线7人');
+  assert.equal(s.render('{web在线}/{非web在线}', 3, counts), '2/5');
+});
+
 test('没有 counts 时回退：total=online、web=0、game=total', () => {
   const s = makeSync();
   assert.equal(s.render('{total}/{webOnline}/{gameOnline}', 4), '4/0/4');

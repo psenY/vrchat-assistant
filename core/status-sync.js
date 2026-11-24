@@ -202,8 +202,15 @@ export class DynamicStatusSync {
     const web = Number.isFinite(c.web) ? c.web : 0;
     const game = Number.isFinite(c.game) ? c.game : total;
     let rendered = String(text);
-    for (const [k, v] of [["{online}", total], ["{total}", total],
-      ["{webOnline}", web], ["{gameOnline}", game]]) {
+    // 2026-11-24：MCP 文档（core/tools/misc.js 的 get/set_dynamic_status）声称支持中文别名
+    // {总在线} / {web在线} / {非web在线}，但这里只替换英文名 ⇒ 用户按文档写中文占位符，
+    // 状态文字里会原样留下「{总在线}」。两套名字都替换，且先替换更长的中文名，
+    // 避免「{总在线}」里的「在线」被后续规则误伤。
+    for (const [k, v] of [
+      ["{总在线}", total], ["{web在线}", web], ["{非web在线}", game],
+      ["{online}", total], ["{total}", total],
+      ["{webOnline}", web], ["{gameOnline}", game],
+    ]) {
       rendered = rendered.replaceAll(k, String(v));
     }
     return cut(rendered, MAX_DESC_LEN);
