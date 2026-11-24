@@ -44,6 +44,7 @@ const KINDS = [
   { v: 'friendRequest', l: '好友申请' },
   { v: 'invite', l: '邀请' },
   { v: 'requestInvite', l: '请求邀请' },
+  { v: 'groupInvite', l: '群组邀请' },
   { v: 'group', l: '群组' },
   { v: 'message', l: '私信' },
   { v: 'other', l: '其他' },
@@ -52,9 +53,14 @@ const KINDS = [
 function kindOf(x) {
   const t = String(x.type || x.notificationType || '').toLowerCase();
   if (t.includes('friendrequest')) return 'friendRequest';
+  // 2026-11-24：群组类型必须排在邀请判断**之前**。
+  // "groupinvite" 包含 "invite"，原顺序会把它判成房间邀请 ⇒ 接受时打到
+  // /invite/{id}/response（房间邀请端点）必然失败，而 group-join 端点从未被调用。
+  if (t.startsWith('group')) {
+    return t === 'groupinvite' ? 'groupInvite' : 'group';
+  }
   if (t === 'invite' || t.includes('invite')) return 'invite';
   if (t === 'requestinvite' || t.includes('requestinvite')) return 'requestInvite';
-  if (t.startsWith('group')) return 'group';
   if (t === 'message' || t === 'privatemessage') return 'message';
   return 'other';
 }
@@ -130,10 +136,23 @@ async function act(x, action) {
     // 后端早就有 /notifications/invite-response（PUT /invite/{id}/response），前端从未调用。
     const kind = kindOf(x);
     const isInvite = kind === 'invite' || kind === 'requestInvite';
-    const url = isInvite ? '/api/dashboard/notifications/invite-response' : '/api/dashboard/notification-action';
-    const payload = isInvite
-      ? { notificationId: x.id, accept: action === 'accept' }
-      : { action, notificationId: x.id };
+    // 2026-11-24：群组邀请不是房间邀请，不能走 /invite/{id}/response。
+    // 后端早有 /notifications/group-join（→ /groups/{id}/join），前端从未调用 ⇒
+    // 群组邀请点「接受」会打到房间邀请端点而失败。这里按类型分流。
+    const isGroupInvite = kind === 'groupInvite';
+    const groupId = x.details && (x.details.groupId || (x.details.group && x.details.group.id));
+    let url; let payload;
+    if (isGroupInvite) {
+      if (!groupId) throw new Error('这条群组邀请没有带群组 ID，请在 VRChat 里操作');
+      url = '/api/dashboard/notifications/group-join';
+      payload = { groupId, notificationId: x.id };
+    } else if (isInvite) {
+      url = '/api/dashboard/notifications/invite-response';
+      payload = { notificationId: x.id, accept: action === 'accept' };
+    } else {
+      url = '/api/dashboard/notification-action';
+      payload = { action, notificationId: x.id };
+    }
     const r = await post(url, payload);
     if (r && r.error) throw new Error(r.error);
     const okText = {

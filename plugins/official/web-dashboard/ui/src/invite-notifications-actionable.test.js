@@ -47,8 +47,24 @@ describe('邀请通知可操作', () => {
     // paylo 里的 isInvite 还在 ⇒ 「存在性」判据仍会通过（变异实测抓到这个盲点）。
     // 必须断言「url 由 isInvite 三元决定」这个结构。
     expect(src, '缺 invite-response 端点').toMatch(/notifications\/invite-response/);
-    expect(src, 'URL 必须由 isInvite 三元决定（不能写死）').toMatch(/const url = isInvite \? *'\/api\/dashboard\/notifications\/invite-response' : /);
-    expect(src, 'payload 必须按 isInvite 分流').toMatch(/const payload = isInvite/);
+    // 2026-11-24：分流从「isInvite 三元」升级为三分支（房间邀请 / 群组邀请 / 其它）——
+    // 群组邀请不是房间邀请，走 /invite/{id}/response 必然失败。判据改为钉三个端点都在场。
+    expect(src, '缺房间邀请端点').toContain("'/api/dashboard/notifications/invite-response'");
+    expect(src, '缺群组邀请端点').toContain("'/api/dashboard/notifications/group-join'");
+    expect(src, '缺通用通知端点').toContain("'/api/dashboard/notification-action'");
+    // 必须由 kind 推导，不能是常量：把 isGroupInvite 写成 false 时，
+    // 「if (isGroupInvite) 存在」这类存在性断言照样通过（变异实测 caught: False）。
+    expect(src, 'isGroupInvite 必须由 kind 推导').toMatch(/const isGroupInvite = kind === 'groupInvite'/);
+    expect(src, '缺 isGroupInvite 分流').toMatch(/if \(isGroupInvite\)/);
+    // 只断言 "if (isGroupInvite)" 存在不够：把它写成 const isGroupInvite = false 仍会通过
+    // （变异实测 caught: False）。必须钉住 kindOf 真的会返回 groupInvite，且群组判断排在邀请之前。
+    expect(src, 'kindOf 未返回 groupInvite').toMatch(/return t === 'groupinvite' \? 'groupInvite'/);
+    const idxGroup = src.indexOf("if (t.startsWith('group'))");
+    const idxInvite = src.indexOf("if (t === 'invite' || t.includes('invite'))");
+    expect(idxGroup, '找不到群组类型判断').toBeGreaterThan(-1);
+    expect(idxInvite, '找不到邀请类型判断').toBeGreaterThan(-1);
+    expect(idxGroup, '群组判断必须排在邀请判断之前（groupinvite 含 invite，顺序错了会被判成房间邀请）').toBeLessThan(idxInvite);
+    expect(src, 'payload 必须按类型分流').toMatch(/payload = \{ groupId, notificationId: x\.id \}/);
   });
 
   it('反向断言：friendRequest 分支仍在', () => {

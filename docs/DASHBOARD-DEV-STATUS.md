@@ -29,6 +29,8 @@
 
 「房间玩家」的复制链接按钮此前调用了未导入的 toast，点一下就会抛 `toast is not defined`；已补导入并有组件用例覆盖。
 
+群组邀请接受必然失败（源码交叉核对发现）：/api/dashboard/notifications/group-join 后端早已实现，前端从未调用。根因在 kindOf 的判定顺序 —— "groupinvite" 含 "invite"，先命中邀请分支被当成房间邀请，接受时打到 /invite/{id}/response（房间邀请端点）必然失败。已把群组判断提到邀请之前、新增 groupInvite 类型与筛选项、act() 按类型三分支（房间邀请 / 群组邀请 / 其它）。
+
 中文占位符此前是空承诺（实测发现）：MCP 工具文档（core/tools/misc.js 的 get/set_dynamic_status）一直声称支持 {总在线} / {web在线} / {非web在线}，但 core/status-sync.js 的 render 只替换英文名 ⇒ 用户按文档写中文占位符，状态文字里会原样留下 {总在线}。已在 render 里补上三个中文别名（先替换较长的中文名），并在 test/status-sync-template.test.mjs 增加对应断言。
 
 界面提示的可操作化（实测发现）：推荐页空态原文写「可先 rate_world / mark_world_visited 积累反馈」——那两个是后端工具名，界面上并没有叫这个名字的按钮（实际是「喜欢」和「标记已逛」），用户照着提示在页面上找不到任何可点的东西。已改为描述实际动作，并由 no-tool-names-in-ui.test.js 禁止模板里出现工具名。
