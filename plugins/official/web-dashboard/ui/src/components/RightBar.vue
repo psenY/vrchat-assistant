@@ -162,7 +162,7 @@ async function submitStatus() {
             <span>同实例好友</span>
             <!-- 2026-11-17：补「我在哪个房间」——好友页的同实例组头早就有这个 chip，
                  右栏没有。用户在两处看同一组人，一处能确认「我们确实在同一个房间」，另一处不能。 -->
-            <span v-if="myRoomLabel" class="wg-loc" @click.stop="openInstance(store.me.location)" :title="'查看我所在房间'">{{ myRoomLabel }}</span>
+            <span v-if="myRoomLabel" class="wg-loc" v-clickable.stop="() => openInstance(store.me.location)" :title="'查看我所在房间'">{{ myRoomLabel }}</span>
             <span class="wg-num">{{ sameInstance.length }}</span>
             <i class="pi wg-arrow" :class="isCollapsed('same') ? 'pi-chevron-down' : 'pi-chevron-up'"></i>
           </div>
@@ -201,7 +201,7 @@ async function submitStatus() {
             <!-- 2026-11-17：nameUnavailable 此前是死字段（复审 Lian-Hu 💡3 / EMeow 💡2）。
                  这里接入：世界名尚未回源时给一个明确的「待补」标记，用户知道不是数据错了。 -->
             <i v-if="g.nameUnavailable" class="pi pi-hourglass wg-pending" title="世界名待补：服务正在后台回源，稍后刷新即显示真名" aria-label="世界名待补"></i>
-            <span v-if="g.loc && !g.mixedRooms" class="wg-loc" @click.stop="openInstance(g.locFrom || g.list[0].location)" :title="'查看房间信息'">{{ g.loc }}</span>
+            <span v-if="g.loc && !g.mixedRooms" class="wg-loc" v-clickable.stop="() => openInstance(g.locFrom || g.list[0].location)" :title="'查看房间信息'">{{ g.loc }}</span>
             <span v-if="g.mixedRooms" class="wg-mixed" :title="'该世界下有多个房间，成员分别在不同房间'">（{{ g.roomCount }} 房间）</span>
             <span class="wg-num">{{ g.list.length }}</span>
             <i class="pi wg-arrow" :class="isCollapsed('w:' + (g.worldId || g.label) + '#' + gi) ? 'pi-chevron-down' : 'pi-chevron-up'"></i>

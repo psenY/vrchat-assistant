@@ -357,13 +357,13 @@ const rawJson = computed(() => {
           <div v-if="!isFriend" class="ud-note"><i class="pi pi-info-circle"></i> 非好友 · 创建的世界 / 模型列表不可见（群组、共同好友已可查看）</div>
           <div v-if="isOnline && instanceName" class="ud-loc">
             <i class="pi pi-map-marker"></i>
-            <span class="link" @click="openWorld(user.worldId || '')">{{ instanceName }}</span>
+            <span class="link" v-clickable="() => openWorld(user.worldId || '')">{{ instanceName }}</span>
             <span v-if="pStats.currentOnlineMs" class="text-dim"> · 本次在线 {{ fmtDur(pStats.currentOnlineMs) }}</span>
           </div>
           <div v-if="bio" class="bio">{{ bio }}</div>
           <div class="facts">
             <div class="facts-group">资料</div>
-            <div class="fact"><span>正在使用的模型</span><span v-if="profile.avatarName" class="link" :title="'查看大图：' + profile.avatarName" @click="openPreview(pUser.currentAvatarImageUrl || pUser.currentAvatarThumbnailImageUrl || '')">{{ profile.avatarName }}</span><span v-else>—</span></div>
+            <div class="fact"><span>正在使用的模型</span><span v-if="profile.avatarName" class="link" :title="'查看大图：' + profile.avatarName" v-clickable="() => openPreview(pUser.currentAvatarImageUrl || pUser.currentAvatarThumbnailImageUrl || '')">{{ profile.avatarName }}</span><span v-else>—</span></div>
             <div v-if="isFriend" class="facts-group">游玩统计</div>
             <div v-if="isFriend" class="fact"><span>最后见面时间</span><span>{{ pStats.lastMeet ? date(pStats.lastMeet) + ' ' + time(pStats.lastMeet) : '-' }}</span></div>
             <div v-if="isFriend" class="fact"><span>见面的次数</span><span>{{ pStats.meetCount }}</span></div>

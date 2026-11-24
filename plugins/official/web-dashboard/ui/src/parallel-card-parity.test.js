@@ -100,7 +100,7 @@ describe('同型卡片功能对齐', () => {
     // ⚠️ 断言要钉到「chip 里真的渲染了变量」（2026-11-17 修正）：
     // 初版只查 myRoomLabel 与 wg-loc 共现，把插值改成空串测试照样绿（变异实测）。
     // 注意：class 与插值之间隔着 @click / :title 和一个 '>'，光用 [^>]* 跨不过标签闭合。
-    expect(rb, '右栏缺「我所在房间」chip').toMatch(/class="wg-loc"[^>]*>\s*\{\{ myRoomLabel \}\}/);
+expect(rb, '右栏缺「我所在房间」chip').toMatch(/class="wg-loc"[\s\S]{0,160}?\{\{ myRoomLabel \}\}/);
     // 两处必须用同一个格式化函数，否则标签口径会分叉
     // 同上：断言到完整 return 表达式，防止「存在但未返回」。
     expect(rb, '右栏应复用 locLabelFull（完整 return）')
