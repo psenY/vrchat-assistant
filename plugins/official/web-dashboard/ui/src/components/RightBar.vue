@@ -222,7 +222,7 @@ async function submitStatus() {
 
     <!-- 收藏好友为 0 时整个分组隐藏（用户要求） -->
     <div v-if="favorites.length" class="rb-sec">
-      <div class="rb-sec-head"><span>收藏好友</span><span class="rb-cnt">{{ favorites.length }}</span></div>
+      <div class="rb-sec-head"><h3>收藏好友</h3><span class="rb-cnt">{{ favorites.length }}</span></div>
       <div class="rb-groups">
         <div v-for="f in favorites" :key="f.userId" class="rb-friend" @click="openUser(f.userId)">
           <Avatar :image="avatarOf(f)" shape="circle" size="small" :label="avatarLabel(avatarOf(f), f.displayName)" />
@@ -237,7 +237,7 @@ async function submitStatus() {
     <!-- 最近一起玩：7 天内同屏过的好友（含离线），默认前 8，可展开全部；区头可折叠 -->
     <div v-if="coShown.length" class="rb-sec">
       <div class="rb-sec-head rb-sec-toggle" title="折叠 / 展开" v-clickable="(e) => (coSecOpen = !coSecOpen)" >
-        <span>最近一起玩</span><span class="rb-cnt">{{ (store.coPlay || []).length }}</span>
+        <h3>最近一起玩</h3><span class="rb-cnt">{{ (store.coPlay || []).length }}</span>
         <i class="pi co-arrow" :class="coSecOpen ? 'pi-chevron-up' : 'pi-chevron-down'"></i>
       </div>
       <div v-if="coSecOpen" class="rb-groups">
@@ -259,7 +259,7 @@ async function submitStatus() {
            生产实测 41 个离线好友，占右栏总高度的绝大部分 —— 想快点看到在线的人被一整屏离线名单挡住。
            key 用 'offline'，与好友页同一语义（两处状态各自独立，不共享，避免互相干扰）。 -->
       <div class="rb-sec-head rb-sec-toggle" title="折叠 / 展开" v-clickable="(e) => (toggleGroup('offline'))" >
-        <span>离线好友</span><span class="rb-cnt">{{ offline.length }}</span>
+        <h3>离线好友</h3><span class="rb-cnt">{{ offline.length }}</span>
         <i class="pi" :class="isCollapsed('offline') ? 'pi-chevron-down' : 'pi-chevron-up'"></i>
       </div>
       <div v-if="!offline.length" class="rb-empty">暂无离线好友</div>
@@ -368,6 +368,8 @@ async function submitStatus() {
 .rs-clear:hover { color: var(--text); }
 .rb-sec { margin-top: 10px; }
 .rb-sec-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.4px; padding: 2px 2px 6px; }
+/* 2026-11-24：区段标题改成 h3 后要压掉浏览器默认外边距，否则每段多出约 13px 空隙 */
+.rb-sec-head h3 { margin: 0; font: inherit; color: inherit; }
 .rb-cnt { font-size: 10px; background: var(--surface-3); padding: 0 6px; border-radius: 8px; }
 /* 最近一起玩：区头可折叠 + 展开更多 */
 .rb-sec-toggle { cursor: pointer; user-select: none; border-radius: 6px; }
