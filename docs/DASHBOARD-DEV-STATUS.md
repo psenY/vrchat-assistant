@@ -65,6 +65,8 @@ SSE 实时插入实测（本地构建，Chromium）：服务端在第 6 秒推�
 
 中文占位符此前是空承诺（实测发现）：MCP 工具文档（core/tools/misc.js 的 get/set_dynamic_status）一直声称支持 {总在线} / {web在线} / {非web在线}，但 core/status-sync.js 的 render 只替换英文名 ⇒ 用户按文档写中文占位符，状态文字里会原样留下 {总在线}。已在 render 里补上三个中文别名（先替换较长的中文名），并在 test/status-sync-template.test.mjs 增加对应断言。
 
+错误态护栏从手工名单升级为自动发现（本轮）：原 FIXED 名单登记 13 个组件，而实际声明 loadErr 的有 20 个 —— 漏掉的 6 个（AvatarDialog / AnnouncementsView / EventsView / GroupsView / ModerationView / XWorldsView）永远不会被这套判据检查。新增自动发现断言：凡脚本里有 loadErr，模板就必须用到它；独立复核 20 个组件全部通过。变异自证：把 AnnouncementsView 模板里全部 loadErr 替换掉 → 判据变红（只替换第一个时仍绿，因为模板里有两处引用）。
+
 工具名护栏从 4 个硬编码名升级为全量动态提取（本轮）：原判据只列了 rate_world / mark_world_visited / get_weekly_report / scan_new_worlds 四个名字，而后端实际声明 43 个带下划线的工具名 —— 换个名字写进模板就漏。改为从 core/tools 与 plugins 源码里正则提取全部工具名再扫模板；用「兜底名单里没有」的 get_companions 做变异，判据立即变红，证明动态提取确实生效。全量扫描结果：43 个名字在前端模板中出现 0 次。\n\n界面提示的可操作化（实测发现）：推荐页空态原文写「可先 rate_world / mark_world_visited 积累反馈」——那两个是后端工具名，界面上并没有叫这个名字的按钮（实际是「喜欢」和「标记已逛」），用户照着提示在页面上找不到任何可点的东西。已改为描述实际动作，并由 no-tool-names-in-ui.test.js 禁止模板里出现工具名。
 
 空态提示里的页面名与侧栏一致（实测发现）：收藏页空态原文写「在 Worlds 页点 ☆ 收藏」、模型空态写「在 Avatars 页点 ☆ 收藏」，而侧栏里这两页分别叫「足迹」「模型」——用户按提示找不到页面。已改为「在「足迹」页」「在「模型」页」，模型空态同时补了「去「模型」页」按钮。图表页标题的「Top」「UTC 小时」也改为「活跃好友排行」「世界时 UTC」。

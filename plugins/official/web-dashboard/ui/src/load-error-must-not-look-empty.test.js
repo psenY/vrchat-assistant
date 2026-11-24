@@ -25,7 +25,7 @@
 // 第 172 轮修了 WorldsView / NotificationsView / AvatarsView；
 
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -50,6 +50,18 @@ const FIXED = [
   ['views/RecommendView.vue', 'loadErr'],
 ];
 
+
+function allVueFiles(dir = SRC, out = []) {
+  for (const n of readdirSync(dir)) {
+    const p = path.join(dir, n);
+    if (statSync(p).isDirectory()) {
+      if (n !== 'node_modules') allVueFiles(p, out);
+    } else if (n.endsWith('.vue') && !n.includes('.test.')) {
+      out.push(path.relative(SRC, p));
+    }
+  }
+  return out;
+}
 describe('加载失败不得伪装成空态', () => {
   for (const [rel, marker] of FIXED) {
     it(rel + ' 有持久错误态且在空态之前', () => {
@@ -68,4 +80,25 @@ describe('加载失败不得伪装成空态', () => {
       // ④ 该分支必须早于它管辖的那个空态（用该文件自己的空态文案做锚点）
     });
   }
+});
+// 2026-11-24：FIXED 名单是手工维护的（登记 13 个），而实际有 loadErr 的组件 19 个 ——
+// 漏掉的 6 个（AvatarDialog / AnnouncementsView / EventsView / GroupsView / ModerationView /
+// XWorldsView）永远修不到。改为自动发现：凡脚本里有 loadErr，模板就必须用到它。
+describe('错误态覆盖自动发现', () => {
+  it('凡声明 loadErr 的组件，模板里必须用到它', () => {
+    const offenders = [];
+    let checked = 0;
+    for (const rel of allVueFiles()) {
+      const s = readFileSync(path.join(SRC, rel), 'utf8');
+      if (!s.includes('loadErr')) continue;
+      const i = s.indexOf('<template>');
+      if (i < 0) continue;
+      checked += 1;
+      if (!/loadErr/.test(s.slice(i))) {
+        offenders.push(rel + ' :: 脚本有 loadErr 但模板没用（失败永远不显示）');
+      }
+    }
+    expect(checked, '扫到的组件数异常少 ⇒ 判据失效').toBeGreaterThanOrEqual(15);
+    expect(offenders, offenders.join(String.fromCharCode(10))).toEqual([]);
+  });
 });
