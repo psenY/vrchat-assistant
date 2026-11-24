@@ -29,6 +29,8 @@
 
 「房间玩家」的复制链接按钮此前调用了未导入的 toast，点一下就会抛 `toast is not defined`；已补导入并有组件用例覆盖。
 
+生产数据下的运行时错误扫描（真实后端，21 个视图 + 用户弹窗 9 个标签页）：注入 window error / unhandledrejection 监听后逐视图切换，未捕获任何错误，也没有渲染错误边界被触发；用户弹窗逐个标签切换（信息 / 共同好友 / 共同群组 / 群组 / 创建的世界 / 收藏的世界 / 创建的模型 / 活动记录 / 原始 JSON）同样零错误。注意生产容器仍是旧产物，活动页看不到本轮新增的同屏摘要（pairSum=null），属未部署而非缺陷。
+
 后端有能力但界面缺位（交叉核对发现）：/api/dashboard/pair-screen 后端早已实现（→ get_friend_pair_screen，返回 matchCount / totalMinutes / worlds），新版前端从未调用 ⇒ 用户详情「活动记录」看不到「最近 30 天同屏多少次」。已接回：活动页并行拉取，有数据时在列表上方显示一行摘要（次数 + 总时长 + 前三个世界），失败静默不阻塞活动列表。
 
 群组邀请接受必然失败（源码交叉核对发现）：/api/dashboard/notifications/group-join 后端早已实现，前端从未调用。根因在 kindOf 的判定顺序 —— "groupinvite" 含 "invite"，先命中邀请分支被当成房间邀请，接受时打到 /invite/{id}/response（房间邀请端点）必然失败。已把群组判断提到邀请之前、新增 groupInvite 类型与筛选项、act() 按类型三分支（房间邀请 / 群组邀请 / 其它）。
