@@ -302,7 +302,7 @@ async function refresh() {
     </header>
 
     <div class="app-body">
-      <nav class="nav-rail">
+      <nav class="nav-rail" aria-label="主导航">
         <template v-for="gr in NAV_GROUPS" :key="'r-' + gr.g">
           <div class="rail-group">{{ gr.g }}</div>
           <button v-for="item in gr.items" :key="item.view" class="nav-item" :class="{ active: store.view === item.view }" :aria-current="store.view === item.view ? 'page' : undefined" @click="setView(item.view)">
@@ -377,7 +377,7 @@ async function refresh() {
         </template>
       </main>
 
-      <aside v-if="!store.isMobile" class="rightbar">
+      <aside v-if="!store.isMobile" class="rightbar" aria-label="好友侧栏">
         <RightBar />
       </aside>
     </div>
@@ -401,7 +401,7 @@ async function refresh() {
     </footer>
 
     <!-- 移动端底部导航 -->
-    <div v-if="store.isMobile" class="mobile-tabbar">
+    <nav v-if="store.isMobile" class="mobile-tabbar" aria-label="底部导航">
       <!-- 2026-11-17 第 137 轮：补徽标。桌面 nav-item 有未读数 / 「新」标记，
            而移动端底栏此前只有图标 + 文字 ⇒ 移动用户看不到「有未读通知」这个信息，
            必须点进通知页才知道。这里与桌面同源（store.notifCount / store.annHasNew）。 -->
@@ -418,7 +418,7 @@ async function refresh() {
         <i class="pi pi-th-large"></i>
         <span>更多</span>
       </button>
-    </div>
+    </nav>
 
     <!-- 移动端导航抽屉 -->
     <Drawer v-model:visible="store.navOpen" position="left" header="导航">

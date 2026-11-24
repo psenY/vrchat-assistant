@@ -35,15 +35,22 @@ describe('移动端底栏徽标', () => {
     const start = app.indexOf('class="mobile-tabbar"');
     expect(start, '找不到 mobile-tabbar').toBeGreaterThan(-1);
     // ⚠️ 不能用 indexOf('</div>') 截断 —— 内层还有 </div>，会切在错误位置。
-    // 改为花括号/标签配对：从 mobile-tabbar 的 <div 起，找它对应的 </div>。
+    // 2026-11-24：底栏容器由 <div> 改成 <nav>（地标语义），配对逻辑随之按实际标签名算，
+    // 否则 </nav> 永远不会被认作结束 ⇒ 块会吞到文件末尾。
+    const openTag = app.lastIndexOf('<', start);
+    const tagName = /^<([a-zA-Z]+)/.exec(app.slice(openTag, start))[1];
     let i = app.indexOf('>', start) + 1;
     let depth = 1;
+    const reOpen = new RegExp('<' + tagName + '\\b', 'g');
+    const reClose = new RegExp('</' + tagName + '>', 'g');
     while (i < app.length && depth > 0) {
-      const open = app.indexOf('<div', i);
-      const close = app.indexOf('</div>', i);
-      if (close < 0) break;
-      if (open >= 0 && open < close) { depth += 1; i = open + 4; }
-      else { depth -= 1; i = close + 6; }
+      reOpen.lastIndex = i;
+      reClose.lastIndex = i;
+      const o = reOpen.exec(app);
+      const c = reClose.exec(app);
+      if (!c) break;
+      if (o && o.index < c.index) { depth += 1; i = o.index + tagName.length + 1; }
+      else { depth -= 1; i = c.index + tagName.length + 3; }
     }
     const block = app.slice(start, i);
     expect(block.length, '块异常偏小 ⇒ 判据失效').toBeGreaterThan(200);
@@ -51,7 +58,10 @@ describe('移动端底栏徽标', () => {
     // 不剥会导致「把徽标删了但注释还在」照样通过（变异实测抓到）。
     const code = block.replace(/<!--[\s\S]*?-->/g, '');
     expect(code.length, '剥注释后块异常偏小 ⇒ 判据失效').toBeGreaterThan(200);
-    expect(code, '移动端底栏缺未读数徽标').toMatch(/store\.notifCount/);
+    // 2026-11-24：原先只断言块里出现 store.notifCount —— 但把 v-if 改成 false 后，
+    // 徽标内部的 {{ store.notifCount }} 插值仍在，判据照样通过（变异实测 caught: False）。
+    // 改为钉住徽标**显示条件**本身，而不只是令牌出现过。
+    expect(code, '移动端底栏缺未读数徽标（显示条件不见了）').toMatch(/v-if="m\.view === 'notifications' && store\.notifCount"/);
     // 2026-11-17 第 145 轮修正：原判据还要求底栏有 annHasNew，但 mobileTabs 只有
     // feed/friends/notifications/favorites 四项，**没有 announcements** ⇒ 那个分支是死代码。
     // 公告只能从「更多」抽屉到达，抽屉用的是桌面同款 nav-item 模板（已有徽标）。

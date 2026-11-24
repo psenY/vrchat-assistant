@@ -29,6 +29,8 @@
 
 「房间玩家」的复制链接按钮此前调用了未导入的 toast，点一下就会抛 `toast is not defined`；已补导入并有组件用例覆盖。
 
+地标区域实测（本地构建，Chromium）：桌面 `main` + `nav[aria-label=主导航]`（23 个按钮）+ `aside[aria-label=好友侧栏]`；移动 390px 下同时存在 `nav[aria-label=主导航]` 与 `nav[aria-label=底部导航]`（5 个按钮），根元素溢出 0。移动底栏原先是无名 `div`，读屏会出现两个「导航区域」无法区分。
+
 弹窗可访问名实测（本地构建，Chromium）：用 `#header` 插槽替换头部的 UserDialog / WorldDialog，`aria-labelledby` 原本指向 `.p-dialog-header` 的 id，但插槽替换后那个 id 落不到任何元素（实测 `pv_id_13_header` 对应的 header 元素 id 为空 ⇒ 读屏只报「对话框」）。现两处都显式指定 `aria-labelledby` 指向真实名字元素，复测用户弹窗的可及名解析为「示例用户」（resolved=true）。
 
 焦点环粗细实测（本地构建，Chromium，真实 Tab 采样）：修复前 PrimeVue 按钮是 1px、导航按钮是 2px；补 `html:root .p-button:focus-visible` 后连续 10 次 Tab 采样的 outlineWidth 全为 2px（skip-link、4 个工具按钮、5 个导航项）。根因是 Aura preset 里同名规则的注入顺序在本文件之后。
