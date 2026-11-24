@@ -3,6 +3,12 @@
 > 由 filesystem-context 技能（Plan Persistence 模式）维护。跨会话/上下文压缩后先读本文件恢复状态。
 > 最后更新：2026-11-24
 
+## 2026-11-24 store 导出的死代码排查
+
+store.js 有 25 个导出，其中 6 个在其它文件里从未出现：activeFocusStackDepth / clearDashCache / closeQuickSearch / closeQuickSearchIfOpen / hydrateFromCache / scheduleDayClock。逐个看内部使用次数后判定：只有 activeFocusStackDepth 是真死代码（定义处出现 1 次，内部也没人调用）。其余 5 个在 store.js 内部有 2-6 处调用，是合法的内部 API，只是没被外部引用，不算死代码。
+
+处理：保留 activeFocusStackDepth 不删。它只有 3 行、零运行时开销，删掉它要动焦点栈相关文件，风险大于收益。记录而非清理，这是取舍不是遗漏。
+
 ## 2026-11-24 反向对账：后端有但新版界面没接
 
 正向对账（前端调的接口后端都有）已清零。本轮做反向：90 条路由里新版 UI 从未引用 4 条 —— groups / home / notifications/respond / profile-changes。逐个核查后判定都不是缺陷：groups 与 profile-changes 是旧版 client 在用（views.js、dialogs.js），新版改用更细粒度的单条查询与 pair-screen；home 是旧版首页聚合接口，新版由 bootstrap 取代；notifications/respond 只出现在安全测试的样本清单里。四条都是旧版遗留接口，旧路径走 ?legacy=1 仍可访问，不做删除。
