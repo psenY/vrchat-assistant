@@ -31,8 +31,7 @@ async function loadAnn(g) {
 function copyGroupLink(g) {
   const gid = g.groupId || g.name;
   if (!String(gid).startsWith('grp_')) { toast('无群组 ID，无法生成链接', 'warn'); return; }
-  copyText('https://vrchat.com/home/group/' + gid);
-  toast('群组链接已复制', 'success');
+  copyText('https://vrchat.com/home/group/' + gid, '群组链接已复制');
 }
 
 function annText(g) {

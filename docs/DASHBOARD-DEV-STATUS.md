@@ -3,6 +3,21 @@
 > 由 filesystem-context 技能（Plan Persistence 模式）维护。跨会话/上下文压缩后先读本文件恢复状态。
 > 最后更新：2026-11-24
 
+## 2026-11-24 复制失败时同时弹成败两条提示（源码审查发现）
+
+`copyText()` 内部已经处理三种失败（空值 / clipboard 拒绝 / execCommand 不支持）并弹「复制失败：…」。但四个调用方在它后面又自己 `toast('…已复制', 'success')`：
+
+| 位置 | 文案 |
+| --- | --- |
+| PlayersView.copyPlayerLink | 玩家链接已复制 |
+| AnnouncementsView.copyAnnouncement | 公告已复制 |
+| BoothView 导收藏 | 已复制 N 条收藏清单 |
+| GroupsView.copyGroupLink | 群组链接已复制 |
+
+复制失败时用户会**同时看到两条相反的提示**——先「复制失败：浏览器拒绝访问剪贴板」，紧接着「玩家链接已复制」。后者是假的。
+
+修法：`copyText(t, okMsg)` 接受可选成功文案，成功路径统一由它弹；四处调用改为传文案、不再自己 toast。判据 players-copy-link 同步更新为「只调用一次 copyText 且不调用 toast」。
+
 ## 2026-11-24 右栏遗留问题的复现尝试（未复现）
 
 上一轮记录「残缺对象夹具同时也会让右栏崩，这一条还没定位完」。本轮做了两次定向复现：尝试 1 是好友对象只给 userId 与 displayName，去掉 location / worldId / platform / isOnline，结果页面不崩、该好友也没出现在任何分组；尝试 2 是给四个特殊位置值 traveling / private / offline / local（代码注释提过这些值曾以英文裸值上屏），结果页面不崩，且整页搜索这四个英文词零命中，说明特殊值确实被映射成中文标签。

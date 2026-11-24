@@ -84,8 +84,7 @@ const filtered = computed(() => {
 
 function copyAnnouncement(a) {
   const head = [a.groupName, a.title].filter(Boolean).join(' · ');
-  copyText((head ? head + '\n' : '') + (a.text || ''));
-  toast('公告已复制', 'success');
+  copyText((head ? head + '\n' : '') + (a.text || ''), '公告已复制');
 }
 function toggle(a) {
   expanded.value = expanded.value === a.eventId ? '' : a.eventId;

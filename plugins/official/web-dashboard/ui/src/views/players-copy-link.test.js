@@ -32,8 +32,12 @@ describe('房间玩家的复制链接', () => {
     const w = mountWith([player()]);
     await flushPromises();
     await w.get('.pl-copy').trigger('click');
-    expect(copyText).toHaveBeenCalledExactlyOnceWith('https://vrchat.com/home/user/usr_01234567-0123-4123-8123-0123456789ab');
-    expect(toast).toHaveBeenCalledWith('玩家链接已复制', 'success');
+    // 2026-11-24：成功文案改由 copyText 第二参数承载，视图不再自己 toast
+    expect(copyText).toHaveBeenCalledExactlyOnceWith(
+      'https://vrchat.com/home/user/usr_01234567-0123-4123-8123-0123456789ab',
+      '玩家链接已复制',
+    );
+    expect(toast).not.toHaveBeenCalled();
     w.unmount();
   });
 

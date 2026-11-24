@@ -277,7 +277,12 @@ export const openPreview = (url) => {
 // 而全仓 22 处调用**没有一处**在之后 toast ⇒ 用户点「复制 ID」后，
 // 如果复制失败（无 HTTPS、权限被拒、非安全上下文），他以为复制了，粘贴出来是旧内容。
 // 改为：内部统一 toast，调用点无需改动。
-export function copyText(t) {
+// 2026-11-24：加可选成功文案。原来四个调用方（玩家链接 / 公告 / 收藏清单 /
+// 群组链接）在 copyText 之后又自己 toast('…已复制', 'success') —— 复制失败时
+// copyText 已经弹了「复制失败：…」，调用方紧跟着再弹「XX 已复制」，
+// 用户同时看到两条相反的提示。现在文案在同一条路径上给出，成败只会有一个。
+export function copyText(t, okMsg) {
+  const okText = okMsg || '已复制';
   const fail = (why) => {
     try { toast('复制失败：' + why, 'error'); } catch { /* toast 不可用时静默 */ }
     return false;
@@ -285,7 +290,7 @@ export function copyText(t) {
   if (!t) return fail('内容为空');
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(t).then(() => {
-      try { toast('已复制', 'success'); } catch { /* 忽略 */ }
+      try { toast(okText, 'success'); } catch { /* 忽略 */ }
     }).catch((e) => fail((e && e.message) || '浏览器拒绝访问剪贴板（需 HTTPS 或已授权）'));
     return true;   // 异步结果由 toast 呈现
   }
@@ -299,7 +304,7 @@ export function copyText(t) {
   try { ok = document.execCommand('copy'); } catch { ok = false; }
   ta.remove();
   if (!ok) return fail('当前环境不支持剪贴板');
-  try { toast('已复制', 'success'); } catch { /* 忽略 */ }
+  try { toast(okText, 'success'); } catch { /* 忽略 */ }
   return true;
 }
 

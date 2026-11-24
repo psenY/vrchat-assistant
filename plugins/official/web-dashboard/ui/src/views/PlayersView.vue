@@ -39,8 +39,7 @@ let timer = null;
 function copyPlayerLink(p) {
   const uid = p.userId;
   if (!String(uid).startsWith('usr_')) { toast('无用户 ID', 'warn'); return; }
-  copyText('https://vrchat.com/home/user/' + uid);
-  toast('玩家链接已复制', 'success');
+  copyText('https://vrchat.com/home/user/' + uid, '玩家链接已复制');
 }
 
 onMounted(() => {

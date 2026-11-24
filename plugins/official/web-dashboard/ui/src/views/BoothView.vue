@@ -105,8 +105,7 @@ function exportFavs() {
     const price = v.price ? ' ' + v.price : '';
     return (v.name || id) + price + (v.url ? ' ' + v.url : '');
   });
-  copyText(lines.join('\n'));
-  toast('已复制 ' + favs.value.size + ' 条收藏清单', 'success');
+  copyText(lines.join('\n'), '已复制 ' + favs.value.size + ' 条收藏清单');
 }
 
 function searchTag(tag) {
