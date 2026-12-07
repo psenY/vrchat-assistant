@@ -1424,15 +1424,35 @@ export function registerDashboardServices(loader, ctx) {
         } catch { /* 好友查询失败不影响实例 */ }
         const instOwnerCache = new Map();
         const IO_TTL = 5 * 60 * 1000;
+        // ★ 2026-12-07：并发闸（最多 6 个同时在飞）。
+        //   起因：上面那句「并行拉取（不走全局限流）」原先是安全的——只有
+        //   private/friends 这类实例会走到 /instances 回源。本次改动让 public
+        //   实例也回源（4.2 起 public 可带 owner，需要 instanceName），热门世界
+        //   可能同时挂着几十个 public 实例 ⇒ 几十个并发请求打出去有触发限流的风险。
+        //   这里加一个简单的信号量把并发压到 6，其余排队；
+        //   单个请求本身仍有 8s 超时，整体最坏等待可控。
+        const IO_MAX = 6;
+        let _ioActive = 0;
+        const _ioWaiters = [];
+        const _ioAcquire = () => {
+          if (_ioActive < IO_MAX) { _ioActive++; return Promise.resolve(); }
+          return new Promise((res) => _ioWaiters.push(res));
+        };
+        const _ioRelease = () => {
+          const next = _ioWaiters.shift();
+          if (next) next();          // 名额直接转交，不先减再加
+          else _ioActive--;
+        };
         const fetchInstApi = async (path) => {
           if (!ctx.api) return null;
+          await _ioAcquire();
           try {
             const rr = await Promise.race([
               ctx.api._request('GET', path),
               new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000)),
             ]);
             return rr.status === 200 && rr.data ? rr.data : null;
-          } catch { return null; }
+          } catch { return null; } finally { _ioRelease(); }
         };
         const ownerFor = async (p, loc) => {
           const key = p.type === 'group' ? 'g:' + p.ownerId : 'i:' + worldId + ':' + loc;
@@ -1444,8 +1464,26 @@ export function registerDashboardServices(loader, ctx) {
               const g = await fetchInstApi(`/groups/${p.ownerId}`);
               v = { kind: 'group', id: p.ownerId, name: (g && (g.name || g.displayName)) || '', avatar: (g && (g.iconUrl || g.$thumbnailUrl)) || '' };
             } else if (p.ownerId) {
+              // ★ 2026-12-07 修：这里原来只查好友表就 return，导致两个后果。
+              //   起因是 VRChat 2026.4.2 的 Public Instance Ownership——
+              //   public 实例第一次可以带 owner（location 形如 `~public(usr_xxx)`），
+              //   于是 `p.ownerId` 不再只对 private/friends 有值，public 也会命中本分支。
+              //   而 instanceName 只在下方的 else 分支里赋值 ⇒ 4.2 新开放的「实例自定义名」
+              //   在 WorldDialog 上整行消失（前端 WorldDialog.vue:439 的 v-if 恒不成立）。
+              //   现在改成：先查好友表拿名字，但仍回源 /instances 补 instanceName
+              //   （好友表里没有这个字段）。回源失败不影响好友表那部分。
               const f = friendMap[p.ownerId];
-              v = { kind: 'user', id: p.ownerId, name: f ? f.name : '', avatar: f ? f.avatar : '' };
+              const d = await fetchInstApi(`/instances/${worldId}:${loc}`);
+              v = {
+                kind: 'user', id: p.ownerId,
+                // 名字优先用好友表的（更准），回落到实例详情的 displayName
+                name: (f ? f.name : (d && d.displayName) || ''),
+                // 头像优先用好友表的，回落到缩略图
+                avatar: f ? f.avatar
+                  : avatarThumb((d && (d.currentAvatarThumbnailImageUrl || d.currentAvatarImageUrl)) || ''),
+                // 实例标题（VRChat+ 实例自定义名）；public 实例 4.2 起也可能有
+                instanceName: (d && (d.displayName || d.name)) || '',
+              };
             } else {
               const d = await fetchInstApi(`/instances/${worldId}:${loc}`);
               const uid = d && d.ownerId ? d.ownerId : '';
@@ -1453,6 +1491,12 @@ export function registerDashboardServices(loader, ctx) {
                 const f = friendMap[uid];
                 v = {
                   kind: 'user', id: uid,
+                  // 名字：好友表优先。查不到时用实例详情的 displayName 兜底。
+                  // ★ 注意语义：spec 里 Instance.displayName 是「实例自定义名」，
+                  //   不是用户名。拿它当人名回落只是「有比没有好」的兜底，
+                  //   前端若显示成用户名会有点怪——但因为同时有 instanceName 字段，
+                  //   消费方可以优先展示 instanceName，所以这里保持兜底不删
+                  //   （删了会让 public 实例的 owner 完全没名字，比偶尔显示实例名更差）。
                   name: f ? f.name : (d.displayName || ''),
                   avatar: f ? f.avatar : avatarThumb(d.currentAvatarThumbnailImageUrl || d.currentAvatarImageUrl || ''),
                   // 实例标题（VRChat+ 实例自定义名，如"#我俩岁了我告老师了"）
