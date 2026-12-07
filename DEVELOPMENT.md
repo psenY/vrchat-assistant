@@ -159,6 +159,42 @@ PR 由 AI Agent 编写提交（人类只提出需求、不直接编码）。以�
 - 采集的数据仅用于个人监控与分析，代码不得把数据上传到任何第三方服务。
 - 不得在公开代码 / 文档 / 示例中夹带任何真实用户（作者本人除外）的隐私信息。
 
+### 4.x 凭据文件的权限：`mode` 只对**新建**对象生效
+
+本工具会持久化几类凭据（VRChat 登录 cookie、账号密码、IMAP 授权码等），
+这些文件**必须只有属主可读**（600），所在目录 700。
+
+**关键坑（已在本仓踩过）**：`writeFileSync` / `createWriteStream` 的 `mode`
+**只对「本次新建」的文件生效**。已存在的旧文件（旧版本建出来的 644）不会变 ——
+所以「只加 mode」等于没修。
+
+正确写法（两条都要）：
+```js
+writeFileSync(p, data, { mode: 0o600 });
+try { chmodSync(p, 0o600); } catch {}   // ← 管已存在的旧文件
+```
+
+同理，目录：
+```js
+mkdirSync(dir, { recursive: true, mode: 0o700 });
+try { chmodSync(dir, 0o700); } catch {} // ← 管已存在的旧目录
+```
+
+**落盘后应回读校验**，而不是假定成功：
+```js
+const m = statSync(p).mode & 0o777;
+if (m & 0o077) console.warn('[auth] 权限仍为 %s，未能收紧：%s', m.toString(8), p);
+```
+（`cookie-file-permissions.test.mjs` 已覆盖此行为）
+
+**已知的失败场景**（实测）：当 cookie 文件属主不是当前进程用户、
+或目录只读时，`chmod` 与 `write` 会**同时失败**。此时若静默吞掉，
+调用方会以为保存成功、实际文件还是旧值 —— 下次用它认证会 401 而毫无线索。
+所以兜底分支必须保留校验与告警。
+
+**不要**在 catch 分支里退回「不带 mode 的写」（`writeFileSync(p, d)`）——
+那等于降级到零保护，且按 umask 又得 644。
+
 ## 5. 代码规范
 
 - **语言**：JavaScript，ESM（`package.json` 中 `"type": "module"`）。
