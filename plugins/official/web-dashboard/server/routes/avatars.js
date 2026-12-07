@@ -105,6 +105,63 @@ export async function loadAvatarName(api, avatarId) {
   }
 }
 
+/**
+ * 把一个 `GET /auth/user/playermoderations` 条目映射成前端期望的形状：
+ *   { userId, displayName, status, trustLevel, avatarImageUrl }
+ * （ModerationView.vue 按这些字段渲染行：头像回退、信任色点、状态文案、解除按 userId+type）。
+ *
+ * ⚠️ 字段名待实测确认：本仓没有任何真实账号对 playermoderations 的字段做过实测采样
+ * （旧端点 404 时屏蔽列表必然是空的）。已知/社区观察到的形状通常是
+ * `{ created, id, type, targetUserId, targetDisplayName, ... }`——注意它是
+ * **playerModeration 记录**（谁在什么时候被 block/mute），不是完整的 User 对象，
+ * 因此取不到 status / trustLevel / 头像。故这里按候选字段名依次尝试并**只保留真值**，
+ * 缺失就留空串（前端已有 `x.displayName || x.userId`、`avatarLabel(...)` 兜底），
+ * 绝不用 `user.id` 之类的旧端点字段名硬取（那会把真实记录也变成 undefined）。
+ *
+ * @param {any} m playermoderations 单项
+ * @returns {{userId:string,displayName:string,status:string,trustLevel:string,avatarImageUrl:string}|null}
+ *   拿不到 userId 的脏条目返回 null（由调用方过滤，避免渲染出无法解除的空行）
+ */
+function normalizePlayerModeration(m) {
+  if (!m || typeof m !== 'object') return null;
+  // 候选字段名依次尝试（每个都可能是 undefined / 空串 / 非字符串）
+  const pick = (...candidates) => {
+    for (const c of candidates) {
+      if (typeof c === 'string' && c) return c;
+    }
+    return '';
+  };
+  const userId = pick(m.targetUserId, m.moderated, m.userId, m.targetId);
+  if (!userId) return null;   // 脏条目：无目标用户 ⇒ 不可解除，不渲染
+  return {
+    userId,
+    displayName: pick(m.targetDisplayName, m.displayName, m.moderatedDisplayName, m.targetUserName),
+    // 下面三项是完整 User 对象才有的字段；playerModeration 记录通常不带 ⇒ 防御性取值，缺失留空
+    status: pick(m.targetStatus, m.status),
+    trustLevel: pick(m.targetTrustLevel, m.trustLevel),
+    avatarImageUrl: pick(
+      m.targetAvatarImageUrl,
+      m.currentAvatarImageUrl,
+      m.currentAvatarThumbnailImageUrl,
+      m.avatarImageUrl,
+    ),
+  };
+}
+
+/**
+ * 从 playermoderations 记录里推断 type 是否匹配查询参数。
+ * VRChat 服务端按理已按 `?type=` 过滤，但旧端点曾静默忽略过滤参数 ⇒ 拿不到就全量返回，
+ * 于是屏蔽页会把静音的人当屏蔽的人、点「解除」发错 type。这里做一次客户端侧兜底过滤：
+ * 有 `type` 字段才判，无该字段（未知形状）一律放行（宁可多显示也不吞数据）。
+ * @param {any} m
+ * @param {'block'|'mute'} want
+ */
+function matchesModerationType(m, want) {
+  const t = m && typeof m.type === 'string' ? m.type.toLowerCase() : '';
+  if (!t) return true;
+  return t === want;
+}
+
 export function registerAvatarRoutes(api, dashboardState) {
   api.http.registerRoute({
     method: 'GET',
@@ -112,20 +169,21 @@ export function registerAvatarRoutes(api, dashboardState) {
     handler: async (_req, res) => {
       const cached = getCached(dashboardState, 'moderation');
       if (cached) return sendJson(res, cached);
+      // 2026-12-07：数据源从 `/auth/user/blocked` + `/auth/user/muted` 改为
+      // `GET /auth/user/playermoderations?type=block|mute`。
+      // 旧端点（blocked / muted）在社区 VRChat API 规范 v1.23.0 的 245 条 path 里不存在，
+      // 实测稳定 404（UI 侧注释 ModerationView.vue:16-20 与 ui/src/null-vs-empty.test.js:7 早已记录），
+      // 但后端数据源一直没跟着改 ⇒ 屏蔽页永远显示「暂无屏蔽记录」（把 404 说成「你没屏蔽人」）。
       const [blocked, muted] = await Promise.allSettled([
-        api.vrchat.fetch('/auth/user/blocked'),
-        api.vrchat.fetch('/auth/user/muted'),
+        api.vrchat.fetch('/auth/user/playermoderations?type=block'),
+        api.vrchat.fetch('/auth/user/playermoderations?type=mute'),
       ]);
-      const normalize = (arr) => (Array.isArray(arr) ? arr.map(user => ({
-        userId: user.id,
-        displayName: user.displayName,
-        status: user.status || '',
-        trustLevel: user.trustLevel || '',
-        avatarImageUrl: user.currentAvatarImageUrl || user.currentAvatarThumbnailImageUrl || '',
-      })) : []);
+      const normalize = (arr, want) => (Array.isArray(arr)
+        ? arr.filter((m) => matchesModerationType(m, want)).map(normalizePlayerModeration).filter(Boolean)
+        : []);
       const payload = {
-        blocked: blocked.status === 'fulfilled' ? normalize(blocked.value) : null,
-        muted: muted.status === 'fulfilled' ? normalize(muted.value) : null,
+        blocked: blocked.status === 'fulfilled' ? normalize(blocked.value, 'block') : null,
+        muted: muted.status === 'fulfilled' ? normalize(muted.value, 'mute') : null,
       };
       setCached(dashboardState, 'moderation', payload);
       sendJson(res, payload);

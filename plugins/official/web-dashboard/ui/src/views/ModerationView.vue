@@ -17,6 +17,9 @@ const acting = ref('');
 // 实测 /auth/user/blocked 与 /auth/user/muted 稳定 404（VRChat 已改端点），
 // 而前端 (r && r.blocked) || [] 把 null 变成 [] ⇒ 界面显示「暂无屏蔽记录」，
 // 把「接口不可用」说成「你没有屏蔽任何人」。
+// 2026-12-07：后端数据源已改为 GET /auth/user/playermoderations?type=block|mute
+// （server/routes/avatars.js），不再请求那两个 404 端点。此处 null/undefined 判据保留——
+// 上游仍可能整体失败（限流/网络/401），此时必须继续走错误态而不是空态。
 const loadErr = ref('');
 
 const list = computed(() => (tab.value === 'blocked' ? blocked.value : muted.value));

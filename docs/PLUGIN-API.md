@@ -136,6 +136,18 @@ const res  = await api.vrchat.fetch("/worlds/wrld_xxx/favorites", { method: "POS
 - 只准访问 VRChat API 域，外网请求请用 Node 自带 fetch（不经过本方法，见 §7 网络约定）。
 - **凭据不可达声明**：经 `api.vrchat.fetch` 调用时插件对凭据无感知（由核心统一注入）；凭据本体已加密入核心表、无明文文件，插件无法读取明文。但插件**本体拥有宿主进程的文件/网络能力**，因此「凭据不可达」依赖 §7 的静态/运行时防护与信任模型。v1 明确：**仅安装可信插件；社区索引插件须经审核方可收录**。
 
+`api.vrchat` 除通用 `fetch` 外的**专用方法**（均为便利封装，内部复用 `fetch` ⇒ 限流仍只有一层，插件无需也不得再自行限流）：
+
+| 方法 | 语义 | 底层 |
+|------|------|------|
+| `unplayerModerate(userId, type)` | 解除玩家**屏蔽 / 静音**（`type` 只接受 `'block'` / `'mute'`；`userId` 必须 `usr_` 前缀，否则本地拒绝） | `PUT /auth/user/unplayermoderate`，body `{ moderated: userId, type }` |
+| `uploadImageFile(buffer, filename, params)` | 上传图片文件 | 同名客户端方法 |
+| `uploadPrint(buffer, filename, { note, timestamp })` | 上传相册照片 | 同名客户端方法 |
+| `uploadGalleryImage(buffer, filename)` | 上传画廊图片 | 同名客户端方法 |
+| `download(url)` | 下载文件 | `downloadFile` |
+
+- **屏蔽/静音列表的读取**走通用 `fetch`：`GET /auth/user/playermoderations?type=block|mute`。⚠️ `/auth/user/blocked` 与 `/auth/user/muted` **不存在**（社区规范 v1.23.0 的 245 条 path 无此二者，实测稳定 404）；`playermoderations` 返回的是**记录**（形如 `{ id, type, created, targetUserId, targetDisplayName }`），不是完整 User 对象 ⇒ 不要指望 `status` / `trustLevel` / 头像字段。
+
 ### 4.4 api.log(message) — 统一日志
 
 ```js
@@ -302,6 +314,7 @@ export default function register(api) {
 
 ## Changelog
 
+- **v1.3.1 (2026-12-07)**：§4.3 补 `api.vrchat` 的专用方法表（`unplayerModerate` / `uploadImageFile` / `uploadPrint` / `uploadGalleryImage` / `download`，此前只在实现里存在、契约正文从未列出）；明确「专用方法是 `fetch` 的便利封装、限流只有一层」，并记录屏蔽/静音列表的正确端点为 `GET /auth/user/playermoderations?type=block|mute`（`/auth/user/blocked` 与 `/auth/user/muted` 实测 404）。API 面数量不变（无新增 §4 小节）。
 - **v1.3 (2026-09-13)**：新增 §4.7 `api.extLog`（外部服务调用留痕：`failure`/`fallback`/`success`，失败与降级同步写 `ops_log(kind='ext')`）与 §4.8 `api.health(obj)`（运行态上报 `/health.extras.<pluginName>`，键空间按插件名隔离、卸载/热重载/失败回滚均自动清理）；§4 计数同步为 **8 个 API**（计数以 §4 为准）；核心 `[api]`/`[ext]` 留痕规范见 `AGENTS.md` 环境变量清单末条。
 - **v1.2 (2026-09-05)**：放开插件第三方库限制，落地「插件自带 package.json」依赖机制。
 - **v1.0 (2026-08-23)**：初始契约（registerTool / db / vrchat.fetch / log / tools.call 共 5 个 API）。

@@ -23,7 +23,7 @@
 | 7 | 群组通知点不开 | 50 条通知里 39 条有 `groupId`，`notiGroupId` 一条都没有 |
 | 8 | 历史通知同样点不开 | 历史 50 条 `clickable=0` |
 | 9 | 离线好友在右栏丢世界名 | 41 个离线好友里 14 个仍有 `worldName` |
-| 10 | 屏蔽管理把「接口不可用」说成「你没屏蔽人」| `/auth/user/blocked` 与 `muted` 稳定 404 |
+| 10 | 屏蔽管理把「接口不可用」说成「你没屏蔽人」| `/auth/user/blocked` 与 `muted` 稳定 404（**2026-12-07 后端数据源已改为 `playermoderations?type=block|mute`**，解除屏蔽所调的 `api.vrchat.unplayerModerate` 一并补上） |
 | 11 | 收藏页加载失败显示成「暂无收藏」| 世界收藏实测 `signal timed out` |
 | 12 | 离线组是唯一不可折叠的组 | 41 个离线好友占满 3-4 屏 |
 | 13 | **连续切换视图后永久白屏** | 切换 3 次后 `.main-viewport` 变 0 节点，等 10s 不恢复 |

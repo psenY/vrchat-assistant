@@ -713,7 +713,7 @@ function buildDbNamespace({ pluginName, prefix, ctx }) {
 
 /** 构建 VRChat API 调用对象 */
 function buildVrchatApi({ ctx, log }) {
-  return {
+  const vrchat = {
     async fetch(path, options = {}) {
       const method = options.method || 'GET';
       const body = options.body ?? null;
@@ -763,5 +763,36 @@ function buildVrchatApi({ ctx, log }) {
       if (!ctx.rateLimiter) throw new Error('限流器尚未初始化');
       return ctx.rateLimiter.execute(() => ctx.api.downloadFile(url));
     },
+
+    /**
+     * 解除玩家屏蔽/静音：PUT /auth/user/unplayermoderate，body `{ moderated: userId, type }`。
+     *
+     * 2026-12-07：此前 `web-dashboard` 的 `POST /api/dashboard/moderation/delete`
+     * （plugins/official/web-dashboard/server/routes/avatars.js）直接调 `api.vrchat.unplayerModerate(...)`，
+     * 而本对象从未提供该方法 ⇒ 点「解除屏蔽」必然抛 `TypeError: ... is not a function`。
+     *
+     * 限流只走一层：复用上面的 `vrchat.fetch`（它内部已 `ctx.rateLimiter.execute`），
+     * 本方法**不再**自己包 execute（嵌套限流会把任务排在队尾自锁——DEVELOPMENT.md §5
+     * 「限流不要嵌套」的 2026-08-09 真实死锁事故）。
+     *
+     * @param {string} userId 目标 userId（VRChat 侧字段名是 `moderated`）
+     * @param {'block'|'mute'} type 与 `/auth/user/playermoderations?type=` 同一取值域
+     * @returns {Promise<any>} 成功时的响应体（VRChat 该端点非 2xx 抛带 status 的错误，由调用方处理）
+     */
+    async unplayerModerate(userId, type) {
+      const uid = typeof userId === 'string' ? userId.trim() : '';
+      // 参数守门：VRChat 的 `type` 只认 block / mute（其它值会打到未定义行为，别指望服务端报清楚）
+      if (!uid || !uid.startsWith('usr_')) {
+        throw new Error("api.vrchat.unplayerModerate: userId 必须以 'usr_' 开头");
+      }
+      if (type !== 'block' && type !== 'mute') {
+        throw new Error("api.vrchat.unplayerModerate: type 只能是 'block' 或 'mute'");
+      }
+      return vrchat.fetch('/auth/user/unplayermoderate', {
+        method: 'PUT',
+        body: { moderated: uid, type },
+      });
+    },
   };
+  return vrchat;
 }

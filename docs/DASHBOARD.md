@@ -66,7 +66,8 @@ Authorization: Bearer <VRC_MONITOR_AUTH_TOKEN>
 | `POST /api/dashboard/tracked/refresh` | 手动触发非好友资料刷新（fire-and-forget，立即返回） |
 | `GET /api/dashboard/weekly-report?days=7` | 周报（复用 `get_weekly_report` 工具：活跃概况/每日足迹/世界Top/同屏伙伴/群组活动/上线规律） |
 | `GET /api/dashboard/x-worlds?limit=50` | X 博主推荐世界（本地 x_world_recommendations 表 + 博主清单） |
-| `POST /api/dashboard/moderation/delete` | 解除屏蔽/静音（`unplayerModerate`，按 userId+type；安全模式下拦截） |
+| `GET /api/dashboard/moderation` | 屏蔽/静音列表（后端 30 分钟缓存）。数据源 `GET /auth/user/playermoderations?type=block|mute`，映射为 `{userId, displayName, status, trustLevel, avatarImageUrl}`；上游失败时对应字段返回 **`null`**（≠ `[]`，前端据此走错误态而非「暂无记录」） |
+| `POST /api/dashboard/moderation/delete` | 解除屏蔽/静音（`api.vrchat.unplayerModerate(userId, type)` ⇒ `PUT /auth/user/unplayermoderate {moderated, type}`，按 userId+type；安全模式下拦截） |
 | `POST /api/dashboard/world/rate` | 世界推荐反馈：评分（`rate_world` 1/-1/0，影响推荐引擎） |
 | `POST /api/dashboard/world/visited` | 标记世界已逛（`mark_world_visited`，减少后续推荐） |
 | `POST /api/dashboard/x-creators` | 添加 X 博主（`x_add_creator`） |
