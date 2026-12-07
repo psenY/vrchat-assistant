@@ -21,6 +21,28 @@ const log = getLogger('event');
  *   空串在调用方会被当成"新值是空的"，与旧值 diff 出【空图的「更换模型」事件】、
  *   并在 upsert 里把模型图基线清空。undefined 表示"这条载荷没带模型信息"⇒ 调用方保持原值。
  */
+/**
+ * 从 WS 事件的 content 里挑出「用户资料对象」。
+ * 抽成纯函数是为了能单测——这段兜底本身就是防「载荷结构变了导致整类事件静默归零」，
+ * 必须有测试钉住它，否则下次再改就不知对错了。
+ *
+ * 候选顺序：content.user（VRChat 现状）→ content.profile（怀疑的新位置）
+ *          → content 自身（若它一级就带 id，说明整个 content 就是 user 对象）
+ * 都拿不到返回 null；调用方负责在 friend-update 场景记一条 WARN，
+ * 让「载荷结构变了」这件事可见，而不是静默跳过 diff。
+ */
+export function pickUserPayload(event) {
+  const c = event && event.content;
+  // ★ typeof [] === 'object'，数组会被误当作用户对象（实测断言发现），
+  //   所以要显式排除数组。同理排除 null（typeof null === 'object'）。
+  const isPlainObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  if (!isPlainObj(c)) return null;
+  if (isPlainObj(c.user)) return c.user;
+  if (isPlainObj(c.profile)) return c.profile;
+  if (typeof c.id === 'string' && c.id) return c;
+  return null;
+}
+
 export function avatarImageUrlFromUser(user) {
   const u = user || {};
   if (String(u.bannerType || '') === 'avatarBanner') {
@@ -386,7 +408,29 @@ export class EventPipeline {
     // 与 friends 表当前快照 diff，变化写入 events（type 与 VRCX 迁移脚本一致：
     // 顶层 friend-update + content_json.type=avatar/status/bio/user_icon/pronouns）。
     // 无历史快照（首次采集）或字段无基线值时只初始化，不误报变更。
-    const userObj = event.content && event.content.user ? event.content.user : null;
+    //
+    // ★ 2026-12-07：加兜底 + 缺失可见化。
+    //   风险来源：VRChat 2026.4.1 改过 WebSocket（官方原文「Improved websocket
+    //   connection stability」，并新增了 WS 事件调试页），存在「把 user 载荷挪到
+    //   别的位置」的可能。而这里原来只认 content.user —— 一旦挪位，userObj 为 null，
+    //   diff 整段跳过，于是「换模型 / 改简介 / 改状态」整类事件静默归零：
+    //   界面不报错、日志不报错，只是永远不再产生这类事件（最坏的一种失效）。
+    //   处理：按 ws-manager.js:269-270 已有的同类兜底写法，多认几个候选位置；
+    //   全都拿不到时留一条 WARN，让「载荷结构变了」这件事本身可见。
+    //   候选顺序：content.user（现状）→ content.profile → content（本身即 user 对象）。
+    //   注意：content 本身作为候选时必须确认它像 user（有 id），否则会把事件元数据
+    //   当成用户资料，反而制造假变更。
+    const userObj = pickUserPayload(event);
+    if (!userObj && event.type === 'friend-update') {
+      // 仅对 friend-update 报警：这条依赖 user 载荷做 diff，缺了就整类事件归零。
+      // 其它类型（friend-online/location 等）本来就不走这段，不该刷这条日志。
+      // 用 once-per-tag 去重，避免高峰时每帧一条把日志淹掉。
+      if (!this._warnedNoUserPayload) {
+        this._warnedNoUserPayload = true;
+        log.warn('[ws] friend-update 缺 user 载荷（已尝试 content.user / content.profile / content 自身），'
+          + '本次及后续同类事件的资料 diff 将跳过；若 VRChat 改了载荷结构需更新 core/event-pipeline.js');
+      }
+    }
     if (userObj) {
       // trust 在此层计算：diff 与最终 upsertFriend 都用（tags 优先，见 friend-refresh.js 头注释）
       // 用户 2026-09-22 报「信任等级 … 天天刷」根因：WS 的 user 载荷**可能缺 tags**，
