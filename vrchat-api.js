@@ -10,7 +10,7 @@
  */
 import http from 'node:http';
 import https from 'node:https';
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, chmodSync } from 'node:fs';
 import { recordOpsLog } from './core/ops-log.js';
 import { getLogger } from './core/logger.js';
 
@@ -159,7 +159,18 @@ export class VrchatApiClient {
   saveCookieToFile(path) {
     this._cookiePath = path || this._cookiePath;
     if (this._cookiePath) {
-      writeFileSync(this._cookiePath, this.authCookie);
+      // ★ 2026-12-07：写认证 cookie 必须 0600。
+      //   authCookie 是 VRChat 的有效登录凭据（拿着它就能冒充账号），
+      //   而原来 writeFileSync 不带 mode ⇒ 按 umask（通常 022）得 644，
+      //   本机其它用户可读。实测默认路径是 <repo>/data/auth_cookie.txt。
+      //   这里显式指定 mode；对已存在的旧文件也补一次 chmod 收紧。
+      try {
+        writeFileSync(this._cookiePath, this.authCookie, { mode: 0o600 });
+        chmodSync(this._cookiePath, 0o600);
+      } catch {
+        // 权限收紧失败不阻断登录流程：cookie 能写就行，安全降级优于功能中断
+        writeFileSync(this._cookiePath, this.authCookie);
+      }
     }
   }
 
