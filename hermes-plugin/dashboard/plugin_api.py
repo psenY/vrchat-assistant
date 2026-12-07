@@ -257,11 +257,32 @@ def post_credentials(body: CredentialBody) -> Dict[str, Any]:
                 creds.pop("qqmail_auth_code", None)
             fields.append("imap_auth_code")
 
+        # ★ 2026-12-07：凭据文件的「临时文件」也必须 600。
+        #   原来是：写 tmp（默认 umask → 644）→ replace → chmod 600。
+        #   在 replace 之前的那几毫秒里，**含凭据的 tmp 是人人可读的**；
+        #   若进程恰好在这时崩溃，tmp 会永久留在磁盘上且是 644。
+        #   修法：目录 700 + tmp 用 600 创建（os.open 带 mode 比 write_text 可控）。
         cred_path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.chmod(cred_path.parent, 0o700)
+        except OSError:
+            pass
         tmp = cred_path.with_suffix(".json.tmp")
-        tmp.write_text(
-            json.dumps(creds, indent=2, ensure_ascii=False), encoding="utf-8"
-        )
+        # 先删掉可能残留的旧 tmp（避免继承它的旧权限）
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(json.dumps(creds, indent=2, ensure_ascii=False))
+        except Exception:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
         tmp.replace(cred_path)
         os.chmod(cred_path, 0o600)
 

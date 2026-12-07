@@ -178,8 +178,12 @@ export class VrchatApiClient {
         try {
           writeFileSync(this._cookiePath, this.authCookie, { mode: 0o600 });
         } catch {
-          // 连带 mode 的写都不行：至少保证内容写进去了（功能优先）
-          try { writeFileSync(this._cookiePath, this.authCookie); } catch { /* 无计可施 */ }
+          // ★ 有意不带 mode（爬虫/静态扫描器会因此报警，这里是例外）：
+          //   走到这里意味着「带 mode 的写」已经失败了两次（文件属主不对 /
+          //   目录只读等）。此时**功能优先** —— 先把 cookie 写进去让登录能继续，
+          //   权限问题由下面的 statSync 回读校验负责告警。
+          //   若在这里也失败，说明连写都写不进，调用方会在下次认证时拿到 401。
+          try { writeFileSync(this._cookiePath, this.authCookie); } catch { /* 无计可施 */ }   // 有意不带 mode（见上）
         }
         // 无论走了哪条路，最后都读回真实权限；不达标就大声说出来
         try {
