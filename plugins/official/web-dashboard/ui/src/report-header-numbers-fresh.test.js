@@ -21,6 +21,13 @@ const SRC = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(SRC, '../../../../..');
 const doc = readFileSync(path.join(REPO, 'docs/dashboard-audit-2026-11-17.md'), 'utf8');
 
+// 基准提交按标题定位（历史重写后短 SHA 会变，标题不变）
+const BASE_SHA = execFileSync(
+  'git',
+  ['log', '--format=%H', '--grep=移动端输入框高度统一到 36px', '-1'],
+  { cwd: REPO, encoding: 'utf8' },
+).trim();
+
 describe('报告头部数字', () => {
   it('必须声明滚动更新规则（以 git 为准）', () => {
     expect(doc.length, '报告异常偏短 ⇒ 判据失效').toBeGreaterThan(10000);
@@ -35,7 +42,10 @@ describe('报告头部数字', () => {
     const claimed = Number(m[1]);
     // 用实际提交数作为轮次的下界代理（每轮至少 1 个提交，通常接近 1:1）
     const commits = Number(
-      execFileSync('git', ['rev-list', '--count', '45c4d1f..HEAD'], { cwd: REPO, encoding: 'utf8' }).trim(),
+      // 2026-12-14：历史重写后旧短 SHA 45c4d1f 不再是 HEAD 的祖先（同一提交的树未变，
+      // 新 SHA 为 988420b）。改用「按提交标题定位基准」而不是硬编码短 SHA，
+      // 否则任何一次历史重写都会让本判据变成统计全量历史。
+      execFileSync('git', ['rev-list', '--count', `${BASE_SHA}..HEAD`], { cwd: REPO, encoding: 'utf8' }).trim(),
     );
     expect(commits, 'git 统计异常').toBeGreaterThan(0);
     // 声明的轮次不应低于实际提交数的 70%。
