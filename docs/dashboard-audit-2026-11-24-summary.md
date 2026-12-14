@@ -142,3 +142,12 @@ ssh root@172.17.0.1 "docker restart vrchat-assistant"
 ```
 
 第 3 步按既定规矩必须经她同意。回滚把 `/tmp/index.old.html` 拷回并重启即可。
+
+## 2026-12-15 合并后协议完成记录
+
+- 备份分支：`backup/pre-merge-20261214-193339-upstream`（合并前 HEAD `c356339`）。
+- 上游：`82b1d55`；本地合并后 HEAD `8fa59e5`。分支差异：领先 714、落后 0。
+- 合并期间 6 个文件冲突，协议先保留本地，再对冲突文件逐项做 `--numstat`；`docs/history/2026-11.md` 与 `friend-groups.test.js` 因删除远大于增加而按协议改取上游，其余 4 个保留本地：`RightBar.vue` / `useFriendGroups.js` / `utils.test.js` / `FriendsView.vue`。本地差异核对脚本 11 项全部 OK。
+- 额外失败：`view-loc-from.test.js` 把右栏新增的合法「我所在房间」chip（来源 `store.me.location`）错当成组房间 chip 并报另一间房。已把判据缩窄到组上下文 `g.*`，并做 mutation 验证后提交 `8fa59e5`。
+- 全量验证：根 `npm test` 591/591；UI 828/828，UTC / Asia+8 / America/New_York 三时区全绿；`test-registry` 128 tools PASS；`git diff --check` 干净。
+- Push：当前 Git Forge 项目无授权账号（`accountIds=[]`），按配置未推送；Origin 仍落后本地 714 提交。
