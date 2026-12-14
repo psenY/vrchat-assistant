@@ -151,3 +151,31 @@ ssh root@172.17.0.1 "docker restart vrchat-assistant"
 - 额外失败：`view-loc-from.test.js` 把右栏新增的合法「我所在房间」chip（来源 `store.me.location`）错当成组房间 chip 并报另一间房。已把判据缩窄到组上下文 `g.*`，并做 mutation 验证后提交 `8fa59e5`。
 - 全量验证：根 `npm test` 591/591；UI 828/828，UTC / Asia+8 / America/New_York 三时区全绿；`test-registry` 128 tools PASS；`git diff --check` 干净。
 - Push：**已完成**（2026-12-14）。用 gh 已存 token 经内联 credential helper 推送 `33bbded..7c0994b main -> main`；远端 sha 核对 `git ls-remote origin main` = 本地 `HEAD` = `7c0994bb`，ahead/behind `0 0`。Git Forge 项目仍无挂载账号（`accountIds=[]`），这次是绕过它用 gh 凭据完成的。
+## 2026-12-15 提交身份修正与历史重写
+
+现象：GitHub 上近期提交只显示 "committed"、没有 Verified，也没挂到 psenY 名下。
+
+根因（GitHub API 实证）：
+
+- 仓库本地 `.git/config` 的 `user.name/user.email` 被写成占位值 `t` / `t@t`；
+- GitHub 对该邮箱返回 `verification.reason = no_user`（邮箱不属于任何账号）；
+- 对照证据：合并提交 `18ba2a9` / `29c1795` 的作者同为 `t@t`，但提交者是 psenY 的 noreply 邮箱，GitHub 判 `verified = true`，说明 SSH 签名密钥本身早已登记，坏的只有身份邮箱。
+
+处理：
+
+1. 仓库本地身份改为 `psenY <81437183+psenY@users.noreply.github.com>`（`git var` 已验证生效）；其它仓库身份本来就是对的，`/root/.gitconfig` 不存在，未受影响。
+2. 按使用者选择「重写 + 强推」：先用 `git filter-branch` 把 65 个 `t@t` 提交改为 psenY，但首轮重写丢掉了签名（GitHub 判 `reason=unsigned`），于是回退到备份、改用 `--commit-filter` 调 `git commit-tree -S` 逐提交重新签名。
+3. 强推使用 `--force-with-lease`，推送前后核对 sha；远端与本地 `97f1487` 一致。
+
+验证：
+
+- `git log --format=%ae | grep -c "^t@t$"` = **0**；
+- 工作树 tree hash 与重写前备份完全相同（`469343ac`），代码零变化；
+- 提交数 1627、合并提交 171，结构未变；
+- 跨历史抽样 12 个 psenY 提交，GitHub 全部 `verified=true`；
+- 仍显示未验证的 7 个（前 60 抽样内）全部是上游其他 agent 的提交（`nixi-agent@local`、`kcm-nixi@foxmail.com`、GitHub 自己的 merge 签名 `unknown_key`），不属于本账号，符合预期；
+- 根套件 591/591、UI 828/828 全绿。
+
+副作用修复：重写使旧短 SHA `45c4d1f` 不再是 HEAD 祖先，`report-header-numbers-fresh.test.js` 硬编码该基点后开始统计全量历史（783 vs 268）而误报。已改为按提交标题定位基准，并做变异自证（换不存在的标题即变红）。
+
+备份：`backup/pre-rewrite-20261214-200715`（重写前 `0e96bbf`），可随时 `git reset --hard` 回退。
