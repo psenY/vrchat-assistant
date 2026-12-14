@@ -16,7 +16,7 @@
  *  - 有 worldId 时位置标签（房间号·实例类型·区域）必须展示，与有无名字解耦
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { isWebOnline } from '../utils.js';
+import { isWebOnline, locLabelFull } from '../utils.js';
 
 const mountGroups = async () => {
   vi.resetModules();
@@ -161,8 +161,15 @@ describe('复审 EMeowAGENT 第 3 轮：offline 桶与 instanceKeyOf', () => {
       F({ worldId: 'none', location: 'offline', worldName: '', platform: 'web', isOnline: true }),
     ]);
     const labels = gs.map((g) => g.label);
-    // 两个桶都可能叫「位置未知」或「网页端在线」，关键是**不允许出现「离线」**
-    expect(labels).not.toContain('离线');
+    // ⚠️ nixi 的变异实验证明第一版断言太弱：原来只写 not.toContain('离线')，
+    // 而 `offline:offline` 桶在**修复前**是「网页在线」而不是「离线」 ⇒ 旧代码同样通过。
+    // 删掉 `|| wid === 'offline:offline'` 半个条件，14/14 依然全绿，护栏名不副实。
+    // 改为钉住精确值：
+    //   · offline:offline 桶必须是「位置未知」（修复前是「网页在线」）
+    //   · none 桶（platform=web 的真网页在线）保持「网页端在线」
+    //   · 两者不得同名（否则 Vue key 冲突 + 视觉上两个组看起来一样）
+    expect(labels, 'offline:offline 桶必须是「位置未知」').toEqual(['位置未知', '网页端在线']);
+    expect(new Set(labels).size, '两个桶不得同名').toBe(2);
   });
 
   // 💡：instanceKeyOf 必须复用 parseLoc，否则 traveling 与已到达会被算成两间房
@@ -187,4 +194,46 @@ describe('复审 EMeowAGENT 第 3 轮：offline 桶与 instanceKeyOf', () => {
   });
 });
 
+
+  // 复审 nixi 💡1：chip 点击目标必须与 loc 显示同源
+  it('组内第一人 location 过期时，locFrom 指向真正带实例串的那个人', () => {
+    const wid = 'wrld_abc';
+    const gs = ctx.g.groupByWorld([
+      F({ worldId: wid, worldName: '水底', location: 'offline' }),                  // 排第一但位置过期
+      F({ worldId: wid, worldName: '水底', location: wid + ':45176~region(jp)' }), // 真正有实例串
+    ]);
+    expect(gs[0].loc, '显示应取到 JP · 45176').toContain('45176');
+    expect(gs[0].locFrom, '点击目标必须与显示同源，不能是 list[0] 的 offline')
+      .toBe(wid + ':45176~region(jp)');
+    expect(gs[0].locFrom).not.toBe('offline');
+  });
+
+
+describe('复审 nixi 第 5 轮：视图层与判据收口', () => {
+  let ctx;
+  beforeEach(async () => { ctx = await mountGroups(); });
+
+  // ⚠️ FriendsView 的组头 chip 与 RightBar 同源（此前只修了 RightBar）
+  it('locFrom 必须让它能打开「显示的那间房」（locLabelFull(locFrom) === loc）', () => {
+    const wid = 'wrld_abc';
+    const gs = ctx.g.groupByWorld([
+      F({ worldId: wid, worldName: '水底', location: 'offline' }),
+      F({ worldId: wid, worldName: '水底', location: wid + ':45176~region(jp)' }),
+    ]);
+    expect(gs[0].loc, '显示').toBeTruthy();
+    // 更强的不变式：点开的那个串解析出来的标签，必须与显示的一致
+    expect(locLabelFull(gs[0].locFrom), 'locFrom 解析结果应与 loc 一致').toBe(gs[0].loc);
+  });
+
+  // 💡 locSource 判据改用 parseLoc 后，traveling: 形态也能取到源
+  it('traveling: 形态的成员也能作为 loc 取源（组头 chip 不再空白）', () => {
+    const wid = 'wrld_abc';
+    const gs = ctx.g.groupByWorld([
+      F({ worldId: wid, worldName: '水底', location: 'offline' }),
+      F({ worldId: wid, worldName: '水底', location: 'traveling:' + wid + ':1' }),
+    ]);
+    expect(gs[0].loc, '传送中也有目的地，组头应显示').toBeTruthy();
+    expect(gs[0].locFrom).toContain('1');
+  });
+});
 });
