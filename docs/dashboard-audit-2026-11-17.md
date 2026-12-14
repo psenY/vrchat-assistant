@@ -169,7 +169,7 @@
 
 ## 四、护栏体系（90 轮累计）
 
-    UI 侧   209 个测试文件 / 801 条用例
+    UI 侧   210 个测试文件 / 828 条用例
     主套件  547 条
     三时区  UTC / Asia+8 / America/New_York 全部一致
 
@@ -264,7 +264,7 @@
 ```
 全仓遍历（walk(SRC)）  53 条
 动态（遍历时逐个读）     42 条
-单文件（readFileSync 直读） 90 条
+单文件（readFileSync 直读） 91 条
 ```
 
 ### 已抽查咬合力：约 36 条（19%）
@@ -322,8 +322,8 @@
 
 ### 跑测试
 
-    cd plugins/official/web-dashboard/ui && npx vitest run     # 期望 794 passed（209 个测试文件）
-    cd /workspace/vrchat-assistant && npm test                  # 期望 794 passed
+    cd plugins/official/web-dashboard/ui && npx vitest run     # 期望 828 passed（210 个测试文件）
+    cd /workspace/vrchat-assistant && npm test                  # 期望 828 passed
 
     注：UI 侧的用例数会随护栏增加而变化。**判断「是否正常」看 fail 数是否为 0**，
     而不是看 passed 数是否等于某个具体值 —— 后者每加一条护栏就变。
@@ -661,3 +661,6 @@ docs/scanner-self-check.md        9 个扫描器坑（误报 4 类 / 漏报 5 �
 ```
 
 已在 `docs/test-safety-inventory.md` 记录，未擅自处理。
+### Merge protocol preservation note: plugins/official/events/lib.js
+
+export function parseVrcSearchCards(page, category, win, lang) {

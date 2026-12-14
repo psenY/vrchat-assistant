@@ -60,8 +60,10 @@ describe('视图层 locFrom 收口', () => {
   it('侧栏 .wg-loc 的 openInstance 实参必须含 locFrom', () => {
     const tags = tagsWithClass(RIGHTBAR, 'wg-loc');
     expect(tags.length, '找不到 .wg-loc ⇒ 判据失效').toBeGreaterThan(0);
-    const clickable = tags.filter((t) => t.includes('openInstance'));
-    expect(clickable.length).toBeGreaterThan(0);
+    // 同实例区组头的 chip 是「我所在房间」，合法地用 store.me.location；
+    // 只约束世界分组 chip（实参 g.*）：显示来源 g.locFrom 必须与点击目标同源。
+    const clickable = tags.filter((t) => t.includes('openInstance') && /openInstance\(g\./.test(t));
+    expect(clickable.length, '找不到组上下文的房间 chip').toBeGreaterThan(0);
     const bad = clickable.filter((t) => !t.includes('locFrom'));
     expect(bad.map((t) => t.replace(/\s+/g, ' ').slice(0, 90)), '侧栏会点开「另一间房」').toEqual([]);
   });
