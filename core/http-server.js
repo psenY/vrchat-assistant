@@ -58,19 +58,25 @@ const DEFAULT_MAX_SESSIONS = 200;
 const DEFAULT_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_MAX_BODY_BYTES = 1_000_000;
 
+function parsePositiveIntEnv(name, fallback) {
+  const raw = process.env[name];
+  if (raw === undefined || raw === '') return fallback;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  const t = Math.trunc(n);
+  return t > 0 ? t : fallback;
+}
+
 function maxSessions() {
-  const v = parseInt(process.env.VRC_MONITOR_MCP_MAX_SESSIONS, 10);
-  return Number.isFinite(v) && v > 0 ? v : DEFAULT_MAX_SESSIONS;
+  return parsePositiveIntEnv('VRC_MONITOR_MCP_MAX_SESSIONS', DEFAULT_MAX_SESSIONS);
 }
 
 function sessionTtlMs() {
-  const v = parseInt(process.env.VRC_MONITOR_MCP_SESSION_TTL_MS, 10);
-  return Number.isFinite(v) && v > 0 ? v : DEFAULT_SESSION_TTL_MS;
+  return parsePositiveIntEnv('VRC_MONITOR_MCP_SESSION_TTL_MS', DEFAULT_SESSION_TTL_MS);
 }
 
 function maxBodyBytes() {
-  const v = parseInt(process.env.VRC_MONITOR_MCP_MAX_BODY_BYTES, 10);
-  return Number.isFinite(v) && v > 0 ? v : DEFAULT_MAX_BODY_BYTES;
+  return parsePositiveIntEnv('VRC_MONITOR_MCP_MAX_BODY_BYTES', DEFAULT_MAX_BODY_BYTES);
 }
 
 function pruneSessions(now = Date.now()) {
@@ -114,6 +120,14 @@ function getOrCreateSession(sessionId) {
   const s = new McpSession();
   sessions.set(s.id, s);
   return s;
+}
+
+export function getMcpSessionCount() {
+  return sessions.size;
+}
+
+export function clearMcpSessions() {
+  sessions.clear();
 }
 
 // ── SSE 响应辅助 ──
@@ -261,7 +275,7 @@ async function handleRequest(req, res) {
     if (res.headersSent) return;
     const errBody = JSON.stringify({
       jsonrpc: '2.0',
-      error: { code: -32000, message: `Request body exceeds ${limit} bytes limit` },
+      error: { code: -32000, message: `Payload Too Large: Request body exceeds ${limit} bytes limit` },
       id: null,
     });
     res.writeHead(413, {
