@@ -60,11 +60,12 @@ describe('未读数缓存', () => {
     expect(staleIdx, '软过期判断必须在 await 之后（等于没缓存）').toBeLessThan(awaitIdx);
   });
 
-  it('失败时若有旧值必须返回旧值（避免徽标闪 0）', () => {
+  it('失败时若有旧值必须返回旧值；无旧值时不得静默返回 count:0', () => {
     const idx = social.indexOf("path: '/api/dashboard/notifications/count'");
     const block = social.slice(idx, idx + 1400);
-    // SWR 下「失败」在 refreshNotifCount 内部静默处理（保留旧值），
-    // 外部只需保证「无旧值时不返回空壳」—— 由 `|| { count: 0 }` 兜底。
-    expect(block, '无旧值兜底缺失').toMatch(/\|\| \{ count: 0 \}/);
+    // 有未硬过期的旧值时返回 notifCountCache.data；无旧值/硬过期失败时返回 error 状态码而非静默 { count: 0 }
+    expect(block, '有有效缓存时应返回 notifCountCache.data').toMatch(/return sendJson\(res,\s*notifCountCache\.data\)/);
+    expect(block, '无旧值失败不得静默返回 { count: 0 }').not.toMatch(/\|\|\s*\{\s*count:\s*0\s*\}/);
+    expect(block, '无旧值失败应返回错误状态与 error 字段').toMatch(/error:.*502/);
   });
 });

@@ -7,6 +7,7 @@ import { openWorld, rememberFocusForModal, restoreFocusAfterModal } from '../sto
 import { toast } from '../toast.js';
 import { confirm } from '../confirm.js';
 import { cleanList } from '../utils/listShapes.js';
+import { createSeqGuard } from '../utils/seq-guard.js';
 
 // 相册（VRChat Plus 照片）：get_prints 工具实时拉取，网格展示 + 点击放大预览
 const tab = ref('prints');           // prints | gallery
@@ -99,28 +100,33 @@ async function onFileChosen(ev) {
   }
 }
 
+const loadGuard = createSeqGuard();
 async function load() {
-  if (loading.value) return;
+  const targetTab = tab.value;
+  const rec = loadGuard.begin(targetTab);
   loading.value = true;
   error.value = '';
   try {
-    if (tab.value === 'prints') {
+    if (targetTab === 'prints') {
       const r = await get('/api/dashboard/prints?limit=100');
+      if (!loadGuard.isCurrent(rec)) return;
       if (r && r.error) throw new Error(r.error);
       prints.value = cleanList((r && r.prints) || []);
       if (!prints.value.length) error.value = '相册为空——VRChat Plus 照片（游戏中拍照）会出现在这里';
     } else {
       const r = await get('/api/dashboard/gallery?limit=100');
+      if (!loadGuard.isCurrent(rec)) return;
       if (r && r.error) throw new Error(r.error);
       gallery.value = cleanList((r && r.images) || []);
       if (!gallery.value.length) error.value = '画廊为空——资料页展示图会出现在这里';
     }
   } catch (e) {
-    if (tab.value === 'prints') prints.value = [];
-    else gallery.value = [];
+    if (!loadGuard.isCurrent(rec)) return;
+    // 失败时保留已有缓存数据，只更新错误态与 toast 提示
     error.value = '加载失败：' + (e.message || e);
+    toast(error.value, 'error');
   } finally {
-    loading.value = false;
+    if (loadGuard.isCurrent(rec)) loading.value = false;
   }
 }
 
@@ -181,8 +187,19 @@ onMounted(load);
       <button v-for="w in worldChips" :key="w.key" class="chip" :class="{ active: worldFilter === w.key }" :aria-pressed="(worldFilter === w.key).toString()" @click="worldFilter = w.key">{{ w.name }}<span class="chip-n">{{ w.n }}</span></button>
     </div>
     <div v-if="loading && !items.length" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
-    <div v-else-if="error && !items.length" class="empty" style="padding:24px">{{ error }}</div>
-    <div v-else class="pr-grid">
+    <div v-else-if="error && !items.length" class="empty" style="padding:24px">
+      {{ error }}
+      <div v-if="error.startsWith('加载失败')" style="margin-top:10px">
+        <span style="font-size:12px;opacity:0.8">请点击重试</span>
+        <Button size="small" icon="pi pi-refresh" label="重试" :loading="loading" @click="load" style="margin-left:8px" />
+      </div>
+    </div>
+    <template v-else>
+      <div v-if="error && error.startsWith('加载失败')" role="status" class="empty" style="padding:10px;margin-bottom:8px">
+        {{ error }}（请点击重试，已保留上次结果）
+        <Button size="small" text icon="pi pi-refresh" label="重试" :loading="loading" @click="load" />
+      </div>
+      <div class="pr-grid">
       <div v-for="p in items" :key="p.printId || p.fileId" class="pr-card">
         <button type="button" class="pr-cardbtn" @click="openPreview(p)">
         <img v-if="p.downloadUrl" :src="imgUrl(p.downloadUrl)" class="pr-img" :alt="fmtNote(p) || '照片'" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
@@ -196,7 +213,8 @@ onMounted(load);
           <i :class="removingId === (p.printId || p.fileId) ? 'pi pi-spin pi-spinner' : 'pi pi-trash'"></i>
         </button>
       </div>
-    </div>
+      </div>
+    </template>
 
     <!-- 预览 -->
     <Dialog v-model:visible="previewOpen" :header="(tab === 'prints' ? '照片' : '图片') + ' · ' + previewDate" :modal="true" :style="{ width: 'min(92vw, 720px)' }" dismissable-mask @hide="closePreview" @after-hide="returnFocus">

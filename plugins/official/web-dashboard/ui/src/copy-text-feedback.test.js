@@ -16,7 +16,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 const toastCalls = [];
 // ⚠️ 必须用**绝对路径**：相对路径 './toast.js' 在 vi.mock 的提升时机下解析基准不同，
 // 实测不生效（store.js 里拿到的是真 toast，而真 toast 的 instance 为 null ⇒ 静默丢弃）。
-vi.mock('/workspace/vrchat-assistant/plugins/official/web-dashboard/ui/src/toast.js', () => ({
+vi.mock('./toast.js', () => ({
   toast: (msg, sev) => { toastCalls.push({ msg, sev }); },
   bindToast: () => {},
 }));

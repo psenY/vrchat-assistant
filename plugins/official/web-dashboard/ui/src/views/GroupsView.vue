@@ -21,9 +21,10 @@ async function loadAnn(g) {
   annLoading.value.add(gid);
   try {
     const r = await get('/api/dashboard/group-announcements?groupId=' + encodeURIComponent(gid) + '&limit=1');
+    if (r && r.error) throw new Error(r.error);
     annMap.value = { ...annMap.value, [gid]: (r && r.announcements && r.announcements[0]) || null };
   } catch {
-    annMap.value = { ...annMap.value, [gid]: null };
+    // 失败时不把 annMap[gid] 写为 null，保留未加载/旧值以便下次点击重试
   } finally {
     annLoading.value.delete(gid);
   }

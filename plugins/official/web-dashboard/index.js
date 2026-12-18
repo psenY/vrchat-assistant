@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseLimit, readJsonBody, sendHtml, sendJson } from './server/http.js';
-import { CACHE_TTLS, createDashboardState, getCached, setCached } from './server/state.js';
+import { CACHE_TTLS, createDashboardState, getCached, setBoundedMap, setCached } from './server/state.js';
 import { safeModeBlockIrreversible } from './server/safe-mode.js';
 import { registerSearchRoutes, userSearchSub } from './server/routes/search.js';
 import { readLoggerEntries, loggerFileInfo } from './server/logger-file.js';
@@ -82,23 +82,29 @@ const groupInfoCache = new Map();
 const groupInstCache = new Map();
 const GROUP_INFO_TTL = 30 * 60_000;
 const GROUP_INST_TTL = 2 * 60_000;
+const GROUP_INFO_MAX = 150;
+const GROUP_INST_MAX = 150;
 
 // 周报缓存：get_weekly_report 同屏匹配较重（~5s），按 days 缓存 5 分钟
 const weeklyCache = new Map();
 const WEEKLY_TTL = 5 * 60_000;
+const WEEKLY_MAX = 32;
 
 // 世界推荐缓存：recommend_worlds 含 PlanetVRC 拉取（首拉 ~11s），按 theme 缓存 15 分钟
 const recCache = new Map();
 const REC_TTL = 15 * 60_000;
+const REC_MAX = 32;
 
 // 我的群组缓存：get_user_groups 约 2 个限流请求，5 分钟
 const groupsCache = new Map();
 const GROUPS_TTL = 5 * 60_000;
+const GROUPS_MAX = 150;
 
 // 社区活动缓存：fetch_community_events 含群组挖掘/外部拉取（首拉 ~48s），按 window 缓存 30 分钟
 // （活动变化不频繁；TTL 过长会错过新增，30min 平衡慢拉频率与新鲜度）
 const evtCache = new Map();
 const EVT_TTL = 30 * 60_000;
+const EVT_MAX = 16;
 const evtInflight = new Map();   // window -> in-flight Promise（去重）
 
 export default function register(api) {
@@ -121,6 +127,8 @@ export default function register(api) {
   const dashboardState = createDashboardState();
   const { homeFavorites: homeFavCache } = dashboardState;
   const HOME_FAV_TTL = CACHE_TTLS.homeFavorites;
+  let disposed = false;
+  const sseClients = new Set();
 
   // 根路径 → /dashboard（裸域名访问不再看到 401 JSON；auth-guard 已豁免 GET/HEAD /）
   const rootRedirect = async (_req, res) => {
@@ -286,12 +294,12 @@ export default function register(api) {
           ]);
           if (info.status === 'fulfilled' && info.value) {
             g = info.value;
-            groupInfoCache.set(groupId, { data: g, at: Date.now() });
+            setBoundedMap(groupInfoCache, groupId, { data: g, at: Date.now() }, GROUP_INFO_MAX, GROUP_INFO_TTL);
           }
           if (inst.status === 'fulfilled') {
             const iv = (inst.value && inst.value.instances) || (Array.isArray(inst.value) ? inst.value : []);
             instances = Array.isArray(iv) ? iv : [];
-            groupInstCache.set(groupId, { data: instances, at: Date.now() });
+            setBoundedMap(groupInstCache, groupId, { data: instances, at: Date.now() }, GROUP_INST_MAX, GROUP_INST_TTL);
           }
         }
         sendJson(res, { ...g, instances });
@@ -563,7 +571,7 @@ export default function register(api) {
         const hit = groupsCache.get(ck);
         if (hit && Date.now() - hit.at < 120000) return sendJson(res, hit.data); // 帖子低频变更，2min 缓存（review #178 💡3）
         const r = await api.consume('dashboard.groupPosts', { groupId, n, offset });
-        groupsCache.set(ck, { at: Date.now(), data: r });
+        setBoundedMap(groupsCache, ck, { at: Date.now(), data: r }, GROUPS_MAX, 120000);
         sendJson(res, r);
       } catch (e) {
         sendJson(res, { ok: false, posts: [], error: String(e.message || e) });
@@ -598,7 +606,7 @@ export default function register(api) {
         const hit = weeklyCache.get(ck);
         if (hit && Date.now() - hit.at < WEEKLY_TTL) return sendJson(res, hit.data);
         const r = await api.tools.call('get_weekly_report', { days });
-        weeklyCache.set(ck, { at: Date.now(), data: r });
+        setBoundedMap(weeklyCache, ck, { at: Date.now(), data: r }, WEEKLY_MAX, WEEKLY_TTL);
         sendJson(res, r);
       } catch (e) {
         sendJson(res, { error: String(e.message || e) });
@@ -969,7 +977,7 @@ export default function register(api) {
         const hit = recCache.get(ck);
         if (hit && Date.now() - hit.at < REC_TTL) return sendJson(res, hit.data);
         const r = await api.tools.call('recommend_worlds', { theme, limit: 10, detail: true });
-        recCache.set(ck, { at: Date.now(), data: r });
+        setBoundedMap(recCache, ck, { at: Date.now(), data: r }, REC_MAX, REC_TTL);
         sendJson(res, r);
       } catch (e) {
         sendJson(res, { error: String(e.message || e), recommended: [] });
@@ -1024,7 +1032,7 @@ export default function register(api) {
         for (const g of groups) {
           if (g.iconUrl) g.iconUrl = imgProxyInline(g.iconUrl);
         }
-        groupsCache.set('mine', { at: Date.now(), data: r });
+        setBoundedMap(groupsCache, 'mine', { at: Date.now(), data: r }, GROUPS_MAX, GROUPS_TTL);
         sendJson(res, r);
       } catch (e) {
         sendJson(res, { groups: [], error: String(e.message || e) });
@@ -1045,7 +1053,7 @@ export default function register(api) {
         for (const g of data.invites) {
           if (g.iconUrl) g.iconUrl = imgProxyInline(g.iconUrl);
         }
-        groupsCache.set('invites', { at: Date.now(), data });
+        setBoundedMap(groupsCache, 'invites', { at: Date.now(), data }, GROUPS_MAX, GROUPS_TTL);
         sendJson(res, data);
       } catch (e) {
         sendJson(res, { invites: [], error: String(e.message || e) });
@@ -1076,7 +1084,7 @@ export default function register(api) {
         evtInflight.set(ck, task);
         try {
           const r = await task;
-          evtCache.set(ck, { at: Date.now(), data: r });
+          setBoundedMap(evtCache, ck, { at: Date.now(), data: r }, EVT_MAX, EVT_TTL);
           sendJson(res, r);
         } finally {
           evtInflight.delete(ck);
@@ -1469,7 +1477,15 @@ export default function register(api) {
     method: 'GET',
     path: '/api/dashboard/stream',
     handler: async (req, res) => {
+      if (disposed || req.destroyed || res.destroyed || res.writableEnded) {
+        try { res.writeHead(503); res.end(); } catch {}
+        return;
+      }
       const bus = await api.consume('dashboard.bus');
+      if (disposed || req.destroyed || res.destroyed || res.writableEnded) {
+        try { res.end(); } catch {}
+        return;
+      }
       res.writeHead(200, {
         'Content-Type': 'text/event-stream; charset=utf-8',
         'Cache-Control': 'no-cache',
@@ -1483,11 +1499,15 @@ export default function register(api) {
       });
       const heartbeat = setInterval(() => { try { res.write(': ping\n\n'); } catch {} }, 15000);
       if (heartbeat.unref) heartbeat.unref();
-      req.on('close', () => {
+      const cleanup = () => {
+        if (!sseClients.delete(cleanup)) return;
         clearInterval(heartbeat);
-        unsubscribe();
+        try { unsubscribe(); } catch {}
         try { res.end(); } catch {}
-      });
+      };
+      sseClients.add(cleanup);
+      req.on('close', cleanup);
+      res.on('close', cleanup);
     },
   });
 
@@ -1534,5 +1554,8 @@ export default function register(api) {
   // 社区活动由路由读库（api.consume('events.listStore')，由 events 插件每日离线刷新落库）；
   // 世界推荐由前端按需触发，路由缓存 + in-flight 去重保留。
 
-  return () => {};
+  return () => {
+    disposed = true;
+    for (const cleanup of [...sseClients]) cleanup();
+  };
 }

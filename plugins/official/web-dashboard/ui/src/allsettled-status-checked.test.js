@@ -29,7 +29,7 @@ let nickMode = 'ok';
 const okFav = { favorites: [{ userId: 'usr_a' }, { userId: 'usr_b' }] };
 const okNick = { nicknames: [{ userId: 'usr_a', nickname: '小A' }] };
 
-vi.mock('/workspace/vrchat-assistant/plugins/official/web-dashboard/ui/src/api.js', () => ({
+vi.mock('./api.js', () => ({
   get: (path) => {
     if (path.includes('favorites?type=friends')) {
       return favMode === 'ok' ? Promise.resolve(okFav) : Promise.reject(new Error('fav failed'));

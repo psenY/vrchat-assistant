@@ -22,6 +22,68 @@ const MAX_CACHE = 120;
 const CACHE_DIR = path.join(__dirname, '..', '..', '..', '..', '..', 'data', 'img-cache');
 const DISK_TTL = 30 * 24 * 60 * 60 * 1000;
 
+const MEM_TTL = 3600 * 1000 * 6;
+const DISK_PRUNE_INTERVAL = 6 * 3600 * 1000;
+let lastPruneAt = 0;
+let pruneInflight = null;
+
+function setMemCache(url, entry) {
+  if (imageCache.has(url)) imageCache.delete(url);
+  while (imageCache.size >= MAX_CACHE) {
+    const firstKey = imageCache.keys().next().value;
+    if (firstKey === undefined) break;
+    imageCache.delete(firstKey);
+  }
+  imageCache.set(url, entry);
+}
+
+export async function pruneDiskCache({ maxAgeMs = DISK_TTL, maxEntries = 2000 } = {}) {
+  if (pruneInflight) return pruneInflight;
+  pruneInflight = (async () => {
+    try {
+      if (!existsSync(CACHE_DIR)) return { removed: 0 };
+      const entries = await fs.readdir(CACHE_DIR, { withFileTypes: true });
+      const now = Date.now();
+      const kept = [];
+      let removed = 0;
+      for (const ent of entries) {
+        if (!ent.isFile()) continue;
+        const p = path.join(CACHE_DIR, ent.name);
+        try {
+          const st = await fs.stat(p);
+          if (now - st.mtimeMs > maxAgeMs) {
+            await fs.unlink(p).catch(() => {});
+            removed++;
+          } else {
+            kept.push({ p, mtimeMs: st.mtimeMs });
+          }
+        } catch {}
+      }
+      if (kept.length > maxEntries) {
+        kept.sort((a, b) => a.mtimeMs - b.mtimeMs);
+        const excess = kept.slice(0, kept.length - maxEntries);
+        for (const item of excess) {
+          await fs.unlink(item.p).catch(() => {});
+          removed++;
+        }
+      }
+      lastPruneAt = Date.now();
+      return { removed };
+    } catch {
+      return { removed: 0 };
+    } finally {
+      pruneInflight = null;
+    }
+  })();
+  return pruneInflight;
+}
+
+function maybePruneDiskCache() {
+  if (Date.now() - lastPruneAt >= DISK_PRUNE_INTERVAL) {
+    pruneDiskCache().catch(() => {});
+  }
+}
+
 function ensureCacheDir() {
   if (!existsSync(CACHE_DIR)) {
     try { mkdirSync(CACHE_DIR, { recursive: true }); } catch {}
@@ -82,7 +144,10 @@ async function readDiskCache(url) {
     const filePath = await findCacheFile(hash);
     if (!filePath) return null;
     const stat = await fs.stat(filePath);
-    if (Date.now() - stat.mtime.getTime() > DISK_TTL) return null;
+    if (Date.now() - stat.mtime.getTime() > DISK_TTL) {
+      fs.unlink(filePath).catch(() => {});
+      return null;
+    }
     const buffer = await fs.readFile(filePath);
     const contentType = contentTypeFromExt(filePath) || detectContentType(buffer);
     return { buffer, contentType, time: stat.mtime.getTime() };
@@ -102,17 +167,31 @@ async function writeDiskCache(url, buffer, contentType) {
       try { await fs.unlink(oldPath); } catch {}
     }
     await fs.writeFile(path.join(CACHE_DIR, fileName), buffer);
+    maybePruneDiskCache();
   } catch {}
 }
 
-// 回源并发限制：首次加载大量图片同时回源易触发 VRChat 限流（429/403）→ 最多 4 个并发，其余排队
+// 回源并发限制：首次加载大量图片同时回源易触发 VRChat 限流（429/403）→ 最多 4 个并发，其余事件排队
 let inflight = 0;
 const MAX_INFLIGHT = 4;
-async function waitSlot() {
-  while (inflight >= MAX_INFLIGHT) await new Promise((r) => setTimeout(r, 120));
-  inflight++;
+const slotWaiters = [];
+function waitSlot() {
+  if (inflight < MAX_INFLIGHT) {
+    inflight++;
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    slotWaiters.push(resolve);
+  });
 }
-function releaseSlot() { inflight--; }
+function releaseSlot() {
+  if (slotWaiters.length > 0) {
+    const next = slotWaiters.shift();
+    next();
+  } else if (inflight > 0) {
+    inflight--;
+  }
+}
 
 const DEFAULT_AVATAR_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 24 24" fill="none" stroke="#6e7d8c" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 1 0-16 0"/></svg>`;
 
@@ -144,32 +223,30 @@ export function registerImageProxyRoutes(api) {
           return res.end('host not allowed');
         }
 
-        // 检查磁盘缓存（持久化，30 天）
-        const diskCached = await readDiskCache(targetUrl);
-        if (diskCached) {
-          // 回填内存缓存，下次更快
-          if (imageCache.size >= MAX_CACHE) {
-            const firstKey = imageCache.keys().next().value;
-            imageCache.delete(firstKey);
-          }
-          imageCache.set(targetUrl, { contentType: diskCached.contentType, buffer: diskCached.buffer, time: diskCached.time });
-          res.writeHead(200, {
-            'Content-Type': diskCached.contentType,
-            'Cache-Control': 'public, max-age=86400, immutable',
-            'Content-Length': diskCached.buffer.length,
-          });
-          return res.end(diskCached.buffer);
-        }
-
-        // 检查内存缓存
+        // 1) 优先检查内存缓存（避免每次都走磁盘 stat/readFile）
         const cached = imageCache.get(targetUrl);
-        if (cached && (Date.now() - cached.time < 3600 * 1000 * 6)) {
+        if (cached && (Date.now() - cached.time < MEM_TTL)) {
+          setMemCache(targetUrl, cached);
           res.writeHead(200, {
             'Content-Type': cached.contentType,
             'Cache-Control': 'public, max-age=86400, immutable',
             'Content-Length': cached.buffer.length,
           });
           return res.end(cached.buffer);
+        }
+        if (cached) imageCache.delete(targetUrl);
+
+        // 2) 检查磁盘缓存（持久化，30 天）
+        const diskCached = await readDiskCache(targetUrl);
+        if (diskCached) {
+          // 回填内存缓存，下次命中内存
+          setMemCache(targetUrl, { contentType: diskCached.contentType, buffer: diskCached.buffer, time: Date.now() });
+          res.writeHead(200, {
+            'Content-Type': diskCached.contentType,
+            'Cache-Control': 'public, max-age=86400, immutable',
+            'Content-Length': diskCached.buffer.length,
+          });
+          return res.end(diskCached.buffer);
         }
 
         // 通过路由器的网络（具备 VRChat 访问能力）拉取图片
@@ -219,11 +296,7 @@ export function registerImageProxyRoutes(api) {
 
         // 写入磁盘缓存（持久化）和内存缓存
         await writeDiskCache(targetUrl, buffer, contentType);
-        if (imageCache.size >= MAX_CACHE) {
-          const firstKey = imageCache.keys().next().value;
-          imageCache.delete(firstKey);
-        }
-        imageCache.set(targetUrl, { contentType, buffer, time: Date.now() });
+        setMemCache(targetUrl, { contentType, buffer, time: Date.now() });
 
         res.writeHead(200, {
           'Content-Type': contentType,

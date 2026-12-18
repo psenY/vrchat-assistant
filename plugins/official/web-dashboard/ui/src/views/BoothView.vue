@@ -5,6 +5,7 @@ import { toast } from '../toast.js';
 import { copyText, rememberFocusForModal, restoreFocusAfterModal } from '../store.js';
 import { usePersistedRef } from '../composables/usePersistedRef.js';
 import { cleanList } from '../utils/listShapes.js';
+import { createSeqGuard } from '../utils/seq-guard.js';
 
 // BOOTH 素材搜索（booth.pm，VRChat 模型/衣装/3D 素材市场）：快速列表 + 点击看详情
 const q = ref('');
@@ -18,31 +19,36 @@ const recent = ref([]);          // 最近搜索（get_booth_searches）
 const favs = ref(new Map());      // 本地收藏（localStorage：id -> {name, price, imageUrl, url}）
 /* 2026-11-17 第 259 轮："只看收藏"筛选持久化（boolean 用 json 存，避免读回字符串 "true"）。 */
 const favFilter = usePersistedRef('bh_onlyfav', false, { json: true });     // 只看收藏
-let seq = 0;
+const searchGuard = createSeqGuard();
+const detailGuard = createSeqGuard();
 let timer = null;
 
 async function search() {
   const query = q.value.trim();
-  const mySeq = ++seq;
-  if (!query) { results.value = null; loadErr.value = ''; return; }
+  if (!query) {
+    searchGuard.begin('');
+    loading.value = false;
+    results.value = null;
+    loadErr.value = '';
+    return;
+  }
+  const rec = searchGuard.begin(query);
   loading.value = true;
   try {
     loadErr.value = '';
     const r = await get('/api/dashboard/booth-search?q=' + encodeURIComponent(query) + '&limit=10');
-    if (mySeq !== seq) return;
+    if (!searchGuard.isCurrent(rec)) return;
     if (r && r.error) throw new Error(r.error);
     results.value = cleanList((r && r.results) || []);
   } catch (e) {
     // 2026-11-17 第 173 轮：除 toast 外还要持久错误态。
-    // results=[] 会让界面显示「无匹配素材，试试其他关键词」——
-    // 把网络失败说成了「你关键词写错了」，用户会去试别的词而不是重试。
-    if (mySeq === seq) {
-      results.value = [];
+    // 不再用 results=[] 覆盖旧结果：保持旧值，loadErr 分支排在空态前并带重试按钮。
+    if (searchGuard.isCurrent(rec)) {
       loadErr.value = String(e.message || e);
       toast('搜索失败：' + (e.message || e), 'error');
     }
   } finally {
-    if (mySeq === seq) loading.value = false;
+    if (searchGuard.isCurrent(rec)) loading.value = false;
   }
 }
 function onInput() {
@@ -131,20 +137,24 @@ function returnFocus() {
 }
 
 async function openDetail(item) {
-  if (detailLoading.value) return;
+  const id = item && item.id;
+  if (!id) return;
+  const rec = detailGuard.begin(String(id));
   // 记住打开前的焦点，关闭详情后归还（@hide 里调用），键盘用户不会掉到 body。
   rememberFocusForModal();
   detailLoading.value = true;
   detail.value = null;
   try {
-    const r = await get('/api/dashboard/booth-item?itemId=' + encodeURIComponent(item.id));
+    const r = await get('/api/dashboard/booth-item?itemId=' + encodeURIComponent(id));
+    if (!detailGuard.isCurrent(rec)) return;
     if (r && r.error) throw new Error(r.error);
     detail.value = r;
     detailOpen.value = true;
   } catch (e) {
+    if (!detailGuard.isCurrent(rec)) return;
     toast('加载详情失败：' + (e.message || e), 'error');
   } finally {
-    detailLoading.value = false;
+    if (detailGuard.isCurrent(rec)) detailLoading.value = false;
   }
 }
 </script>
@@ -171,9 +181,7 @@ async function openDetail(item) {
       <button v-for="(r, i) in recent" :key="i" class="bh-rchip" @click="applyRecent(r)"><i class="pi pi-clock"></i> {{ r }}</button>
       <button class="bh-rchip bh-rclear" title="清空最近搜索" @click="clearRecent"><i class="pi pi-times"></i></button>
     </div>
-    <div v-if="!results" class="bh-hint">输入关键词搜索；点击结果查看详情（收藏数/店铺/标签）。</div>
-
-    <div v-else-if="favFilter && !favItems.length" class="empty" style="padding:24px">
+    <div v-if="favFilter && !favItems.length" class="empty" style="padding:24px">
         <i class="pi pi-star empty-icon" aria-hidden="true"></i>暂无收藏素材——搜索结果点 ⭐ 收藏，离线也能回看</div>
     <div v-else-if="favFilter" class="bh-grid">
       <div v-for="it in favItems" :key="it.id" class="bh-card">
@@ -197,7 +205,9 @@ async function openDetail(item) {
       <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
       搜索失败：{{ loadErr }}
       <div style="margin-top:8px;font-size:12px;opacity:0.8">这不代表没有匹配素材 —— 是请求本身失败了。可重试同一关键词。</div>
+      <div style="margin-top:10px"><Button size="small" icon="pi pi-refresh" label="重试" :loading="loading" @click="search" /></div>
     </div>
+    <div v-else-if="!results" class="bh-hint">输入关键词搜索；点击结果查看详情（收藏数/店铺/标签）。</div>
     <div v-else-if="!results.length" class="empty" style="padding:24px">无匹配素材，试试其他关键词。</div>
     <div v-else class="bh-grid">
       <div v-for="it in results" :key="it.id" class="bh-card">

@@ -22,7 +22,7 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-vi.mock('/workspace/vrchat-assistant/plugins/official/web-dashboard/ui/src/api.js', () => ({
+vi.mock('./api.js', () => ({
   get: () => Promise.resolve({}),
   post: () => Promise.resolve({}),
   openSse: () => {},

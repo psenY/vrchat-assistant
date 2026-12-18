@@ -50,3 +50,23 @@ export function setCached(state, key, data, at = Date.now()) {
   state[key].data = data;
   return data;
 }
+
+/**
+ * 写入有上限的 Map（LRU 顺序：命中/重设移到尾部，超限先清理过期项再从头部淘汰）
+ */
+export function setBoundedMap(map, key, val, max = 200, ttlMs = 0) {
+  if (map.has(key)) map.delete(key);
+  if (ttlMs > 0 && map.size >= max) {
+    const now = Date.now();
+    for (const [k, v] of map) {
+      if (v && typeof v.at === 'number' && now - v.at >= ttlMs) map.delete(k);
+    }
+  }
+  while (map.size >= max) {
+    const oldest = map.keys().next().value;
+    if (oldest === undefined) break;
+    map.delete(oldest);
+  }
+  map.set(key, val);
+  return val;
+}

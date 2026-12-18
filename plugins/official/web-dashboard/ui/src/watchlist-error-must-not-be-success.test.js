@@ -20,7 +20,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 let removeResp = {};
 let addResp = {};
-vi.mock('/workspace/vrchat-assistant/plugins/official/web-dashboard/ui/src/api.js', () => ({
+vi.mock('./api.js', () => ({
   get: () => Promise.resolve({}),
   post: (p) => {
     if (p.includes('watchlist/remove')) return Promise.resolve(removeResp);

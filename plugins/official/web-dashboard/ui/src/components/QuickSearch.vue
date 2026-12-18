@@ -3,6 +3,7 @@ import { toast } from '../toast.js';
 import { ref, watch, computed, onUnmounted } from 'vue';
 import { store, openUser, openWorld, restoreFocusAfterModal } from '../store.js';
 import { get, imgUrl } from '../api.js';
+import { createSeqGuard } from '../utils/seq-guard.js';
 
 const visible = computed({
   get: () => store.quickSearchOpen,
@@ -21,10 +22,14 @@ const q = ref('');
 const local = ref([]);
 const remote = ref([]);
 const searching = ref(false);
+const searchGuard = createSeqGuard();
 let timer = null;
 
 watch(() => store.quickSearchOpen, (v) => {
   if (v) {
+    clearTimeout(timer);
+    searchGuard.begin('');
+    searching.value = false;
     q.value = '';
     local.value = [];
     remote.value = [];
@@ -33,24 +38,36 @@ watch(() => store.quickSearchOpen, (v) => {
 
 watch(q, (v) => {
   clearTimeout(timer);
-  const query = v.trim().toLowerCase();
-  if (!query) { local.value = []; remote.value = []; return; }
+  const raw = v.trim();
+  const query = raw.toLowerCase();
+  if (!query) {
+    searchGuard.begin('');
+    searching.value = false;
+    local.value = [];
+    remote.value = [];
+    return;
+  }
   local.value = (store.friends || []).filter((f) => (f.displayName || '').toLowerCase().includes(query)).slice(0, 8);
+  const rec = searchGuard.begin(raw);
   timer = setTimeout(async () => {
+    if (!searchGuard.isCurrent(rec)) return;
     searching.value = true;
     try {
-      const d = await get(`/api/dashboard/search?q=${encodeURIComponent(v.trim())}&type=users&limit=8`);
+      const d = await get(`/api/dashboard/search?q=${encodeURIComponent(raw)}&type=users&limit=8`);
+      if (!searchGuard.isCurrent(rec)) return;
       remote.value = d.items || d.users || d.results || [];
     } catch (err) {
+      if (!searchGuard.isCurrent(rec)) return;
       // 2026-09-22 彻查：搜索失败不能显示成「无结果」✗ ⇒ 保持旧值 + 如实报错 ✓
       toast('远程搜索失败：' + ((err && err.message) || err), 'error');
+    } finally {
+      if (searchGuard.isCurrent(rec)) searching.value = false;
     }
-    searching.value = false;
   }, 300);
 });
 
 // unload: clear pending debounce so no request fires after the view is gone
-onUnmounted(() => clearTimeout(timer));
+onUnmounted(() => { clearTimeout(timer); searchGuard.begin(''); });
 
 function pick(u) {
   store.quickSearchOpen = false;

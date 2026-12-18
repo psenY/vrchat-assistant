@@ -18,31 +18,41 @@ const loading = ref(false);
 const loadErr = ref('');   // 2026-11-17 第 174 轮：持久错误态
 const tab = ref('ann');
 
-watch(visible, (v) => {
-  if (v && store.groupModal) loadGroup();
+const loadGuard = createSeqGuard();
+watch(() => store.groupModal, (m) => {
+  if (m) loadGroup();
+  else {
+    loadGuard.begin('');
+    loading.value = false;
+  }
 });
 
-const loadGuard = createSeqGuard();
 async function loadGroup() {
   const gid = typeof store.groupModal === 'string' ? store.groupModal : (store.groupModal && store.groupModal.groupId);
   if (!gid) return;
   // 竞态守卫（2026-11-17）：弹窗可切换群组，先发出的请求后返回会把 A 的数据写进 B。
-  // 这里用 Promise.allSettled 并发三路，晚到的整批一起丢弃（不能只判断其中一路）。
+  // 每次切换先重置旧字段，避免切目标时短暂残余上一群组的信息。
+  g.value = {};
+  announcements.value = [];
+  posts.value = [];
+  loadErr.value = '';
+  tab.value = 'ann';
   const rec = loadGuard.begin(gid);
   loading.value = true;
   try {
-    loadErr.value = '';
     // 2026-11-17 第 53 轮：三路此前用 Promise.allSettled —— **都发出去了但都要等最慢的**。
     // 生产实测：group 6.43s、group-announcements 0.003s、group-posts 0.37s。
     // 公告 3ms 就好了，却要等群组信息 6.4s 才显示。
     // 改为各自落位（第 50-52 轮同一条线）：谁先回来谁先渲染，序号校验保留在每条里。
+    const fails = [];
     const land = async (url, assign) => {
       try {
         const v = await get(url);
         if (!loadGuard.isCurrent(rec)) return;   // 已切换到别的群组 ⇒ 丢弃这一路
         // 后端失败可能以 error 字段或 message 报错表达（HTTP 仍是 200）⇒ 不写正常态
         if (v && !v.error && !(v.message && /失败|error|timeout|超时/i.test(String(v.message)))) assign(v);
-      } catch { /* 单路失败保持旧值，不影响另外两路 */ }
+        else if (v && (v.error || v.message)) fails.push(String(v.error || v.message));
+      } catch (e) { fails.push(String((e && e.message) || e)); }
     };
     await Promise.all([
       land(`/api/dashboard/group?groupId=${encodeURIComponent(gid)}`,
@@ -53,12 +63,14 @@ async function loadGroup() {
         (v) => { posts.value = (v && v.posts) || []; }),
     ]);
     if (!loadGuard.isCurrent(rec)) return;
+    if ((!g.value || !g.value.groupId) && fails.length) {
+      loadErr.value = fails[0];
+    }
   } catch (e) {
     // 2026-11-17 第 174 轮：失败要有持久提示。
     // 此前只写最小占位 g={groupId}，界面显示原始 grp_xxx + 空公告/空帖子 ——
     // 用户以为「这个群就是空的」，实际是加载失败。
     if (!loadGuard.isCurrent(rec)) return;
-    g.value = { groupId: gid };
     loadErr.value = String((e && e.message) || e || '加载失败');
   } finally {
     if (loadGuard.isCurrent(rec)) loading.value = false;

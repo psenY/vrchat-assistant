@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { get } from '../api.js';
-import { locLabel, platformLabel, platformIcon, trustColor, statusLabels } from '../utils.js';
+import { locLabel, platformLabel, platformIcon, trustColor, statusLabels, avatarLabel } from '../utils.js';
 import { openUser, openWorld, copyText } from '../store.js';
 import { toast } from '../toast.js';
 
@@ -82,7 +82,7 @@ onUnmounted(() => { if (timer) clearInterval(timer); });
         <button v-for="p in players" :key="p.userId" class="pl-row" @click="openUser(p.userId)">
           <Button v-if="String(p.userId || '').startsWith('usr_')" class="pl-copy" icon="pi pi-link" text size="small" rounded :aria-label="'复制玩家链接 ' + (p.displayName || '')" title="复制玩家链接" @click.stop="copyPlayerLink(p)" />
           <span class="pl-dot" v-bind="trustDot(p.trustLevel)" :title="p.trustLevel || ''"></span>
-          <Avatar :image="p.userIcon || p.avatarUrl || ''" :label="(p.displayName || '?').charAt(0).toUpperCase()" shape="circle" size="normal" />
+          <Avatar :image="p.userIcon || p.avatarUrl || ''" :label="avatarLabel(p.userIcon || p.avatarUrl, p.displayName)" shape="circle" size="normal" />
           <div class="pl-info">
             <b class="pl-name" :title="p.displayName">{{ p.displayName }}</b>
             <small class="pl-sub" :title="p.statusDescription || statusText(p.status) || p.userId">{{ p.statusDescription || statusText(p.status) || p.userId }}</small>

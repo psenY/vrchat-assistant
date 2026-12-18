@@ -365,7 +365,7 @@ export async function loadAnnNewFlag() {
 export async function loadNotifCount() {
   try {
     const r = await get('/api/dashboard/notifications/count');
-    store.notifCount = (r && r.count) || 0;
+    if (r && !r.error && typeof r.count === 'number') store.notifCount = r.count;
   } catch {
     /* 计数加载失败静默（保留旧值） */
   }

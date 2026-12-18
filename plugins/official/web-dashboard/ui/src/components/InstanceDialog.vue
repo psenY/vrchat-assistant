@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { store, closeInstance, openWorld, openUser } from '../store.js';
 import { get } from '../api.js';
 import { parseLoc, instanceLabel, locLabelFull, avatarLabel, trustColor, statusLabels } from '../utils.js';
+import { createSeqGuard } from '../utils/seq-guard.js';
 
 const visible = computed({
   get: () => !!store.instanceModal,
@@ -32,15 +33,23 @@ const inst = computed(() => {
 // 实例详情（房主/容量/在线用户）
 const detail = ref(null);
 const detailLoading = ref(false);
+const detailGuard = createSeqGuard();
 watch(() => store.instanceModal, async (m) => {
   detail.value = null;
-  if (m && m.location) {
-    detailLoading.value = true;
-    try {
-      const d = await get(`/api/dashboard/instance?location=${encodeURIComponent(m.location)}`);
-      if (!d.error) detail.value = d;
-    } catch { /* 保持空 */ }
+  if (!m || !m.location) {
+    detailGuard.begin('');
     detailLoading.value = false;
+    return;
+  }
+  const rec = detailGuard.begin(m.location);
+  detailLoading.value = true;
+  try {
+    const d = await get(`/api/dashboard/instance?location=${encodeURIComponent(m.location)}`);
+    if (!detailGuard.isCurrent(rec)) return;
+    if (!d.error) detail.value = d;
+  } catch { /* 保持空 */ }
+  finally {
+    if (detailGuard.isCurrent(rec)) detailLoading.value = false;
   }
 });
 </script>
@@ -82,7 +91,7 @@ watch(() => store.instanceModal, async (m) => {
       <div v-if="detailLoading" class="inst-empty">加载中…</div>
       <div v-else-if="detail && detail.users && detail.users.length" class="inst-members">
         <div v-for="u in detail.users" :key="u.id" class="inst-member" v-clickable="(e) => (openUser(u.id))" >
-          <Avatar :image="u.avatarUrl" shape="circle" size="small" :label="(u.displayName || '?')[0]" />
+          <Avatar :image="u.avatarUrl" shape="circle" size="small" :label="avatarLabel(u.avatarUrl, u.displayName)" />
           <div class="im-text">
             <b :style="{ color: trustColor(u.trustLevel) }" :title="store.nicknameMap[u.id] || u.displayName || '?'">{{ store.nicknameMap[u.id] || u.displayName || '?' }}</b>
           </div>

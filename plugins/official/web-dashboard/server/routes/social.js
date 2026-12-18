@@ -1,10 +1,11 @@
 import { parseLimit, readJsonBody, sendJson } from '../http.js';
-import { getCached, setCached } from '../state.js';
+import { getCached, setBoundedMap, setCached } from '../state.js';
 
 export function registerSocialRoutes(api, dashboardState) {
   // groups 缓存（VRChat API 限流，用户群组少变：10 分钟 + stale-while-revalidate，对齐 VRCX 本地库思路）
   const groupsCache = new Map();
   const GROUPS_TTL = 10 * 60_000;
+  const GROUPS_CACHE_MAX = 200;
   // 最近一起玩（右侧栏「最近一起玩」区）：get_recent_cooplay 是纯 DB 聚合（周报同屏引擎），
   // 但 7 天窗口逐日查询不轻，缓存 10 分钟避免 30s 自动刷新反复扫库
   api.http.registerRoute({
@@ -84,12 +85,12 @@ export function registerSocialRoutes(api, dashboardState) {
       if (c) {
         // 过期有旧数据：先返回秒开，后台刷新
         sendJson(res, c.data);
-        api.tools.call('get_user_groups', { userId, withDetails: false }).then((d) => groupsCache.set(userId, { at: Date.now(), data: d })).catch(() => {});
+        api.tools.call('get_user_groups', { userId, withDetails: false }).then((d) => setBoundedMap(groupsCache, userId, { at: Date.now(), data: d }, GROUPS_CACHE_MAX, GROUPS_TTL)).catch(() => {});
         return;
       }
       try {
         const d = await api.tools.call('get_user_groups', { userId, withDetails: false });
-        groupsCache.set(userId, { at: Date.now(), data: d });
+        setBoundedMap(groupsCache, userId, { at: Date.now(), data: d }, GROUPS_CACHE_MAX, GROUPS_TTL);
         sendJson(res, d);
       } catch (e) {
         sendJson(res, { error: String(e.message || e) });
@@ -191,6 +192,7 @@ export function registerSocialRoutes(api, dashboardState) {
   const NOTIF_COUNT_HARD_TTL = 600_000;
   let notifCountCache = { at: 0, data: null };
   let notifRefreshing = null;   // 2026-11-17 第 114 轮：存 Promise 而不是 boolean
+  let lastNotifError = '';
   // 为什么改：原来 `if (notifRefreshing) return;` 会让**硬过期路径**的 `await` 立即返回
   // （另一个请求正在刷新时），随后 `sendJson(notifCountCache.data)` 发的是 >10 分钟的陈旧值 ——
   // 而硬过期路径的语义是「必须等新的」。改为存 Promise，后来的调用等同一个 Promise。
@@ -201,7 +203,8 @@ export function registerSocialRoutes(api, dashboardState) {
         const r = await api.vrchat.fetch('/auth/user/notifications?n=50');
         const list = (Array.isArray(r) ? r : []).filter((x) => !x.hidden && !x.seen);
         notifCountCache = { at: Date.now(), data: { count: list.length } };
-      } catch { /* 后台失败静默，保留旧值 */ }
+        lastNotifError = '';
+      } catch (e) { lastNotifError = String((e && e.message) || e || 'fetch failed'); /* 后台失败保留旧值，记录错误供冷缓存报错 */ }
       finally { notifRefreshing = null; }
     })();
     return notifRefreshing;
@@ -221,7 +224,10 @@ export function registerSocialRoutes(api, dashboardState) {
       }
       // 无旧值或硬过期：必须等（首个请求 / 极端陈旧）
       await refreshNotifCount();
-      sendJson(res, notifCountCache.data || { count: 0 });
+      if (notifCountCache.data && Date.now() - notifCountCache.at < NOTIF_COUNT_HARD_TTL) {
+        return sendJson(res, notifCountCache.data);
+      }
+      sendJson(res, { count: null, error: lastNotifError || '获取未读通知数失败' }, 502);
     },
   });
 

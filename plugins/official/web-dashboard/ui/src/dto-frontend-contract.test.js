@@ -21,8 +21,8 @@ import { fileURLToPath } from 'node:url';
 const SRC = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(SRC, '../../../../..');   // 仓库根
 
-const svc = readFileSync(path.join(REPO, 'core/dashboard-services.js'), 'utf8');
-const dlg = readFileSync(path.join(SRC, 'components/UserDialog.vue'), 'utf8');
+const svc = readFileSync(path.join(REPO, 'core/dashboard-services.js'), 'utf8').replace(/\r\n/g, '\n');
+const dlg = readFileSync(path.join(SRC, 'components/UserDialog.vue'), 'utf8').replace(/\r\n/g, '\n');
 
 /** 从 userProfile 服务的 return 对象里取顶层字段名 */
 function backendFields() {

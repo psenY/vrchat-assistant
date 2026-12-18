@@ -1,5 +1,5 @@
 import { parseLimit, readJsonBody, sendJson } from '../http.js';
-import { getCached, setCached } from '../state.js';
+import { getCached, setBoundedMap, setCached } from '../state.js';
 
 // /auth/user 结果缓存：uid 与当前模型短时间内不变，避免每次冷缓存都串行多 1 个限流请求
 let meCache = { at: 0, data: null };
@@ -67,6 +67,7 @@ async function loadAvatarsPayload(api, limit) {
 // avatar 详情缓存（VRChat API 限流，模型详情少变：30 分钟 + stale-while-revalidate，对齐 VRCX 本地库思路）
 const avatarDetailCache = new Map();
 const AVATAR_DETAIL_TTL = 30 * 60_000;
+const AVATAR_DETAIL_MAX = 300;
 async function loadAvatarDetail(api, avatarId) {
   const avatar = await api.vrchat.fetch(`/avatars/${avatarId}`);
   return {
@@ -91,13 +92,13 @@ export async function loadAvatarName(api, avatarId) {
   if (c && Date.now() - c.at < AVATAR_DETAIL_TTL) return c.data.name || '';
   try {
     const d = await loadAvatarDetail(api, avatarId);
-    avatarDetailCache.set(avatarId, { at: Date.now(), data: d });
+    setBoundedMap(avatarDetailCache, avatarId, { at: Date.now(), data: d }, AVATAR_DETAIL_MAX, AVATAR_DETAIL_TTL);
     return d.name || '';
   } catch {
     // 过期有旧数据：秒回旧名 + 后台刷新
     if (c) {
       loadAvatarDetail(api, avatarId)
-        .then((d) => avatarDetailCache.set(avatarId, { at: Date.now(), data: d }))
+        .then((d) => setBoundedMap(avatarDetailCache, avatarId, { at: Date.now(), data: d }, AVATAR_DETAIL_MAX, AVATAR_DETAIL_TTL))
         .catch(() => {});
       return c.data.name || '';
     }
@@ -260,12 +261,12 @@ export function registerAvatarRoutes(api, dashboardState) {
       if (c) {
         // 过期有旧数据：先返回秒开，后台刷新
         sendJson(res, c.data);
-        loadAvatarDetail(api, avatarId).then((d) => avatarDetailCache.set(avatarId, { at: Date.now(), data: d })).catch(() => {});
+        loadAvatarDetail(api, avatarId).then((d) => setBoundedMap(avatarDetailCache, avatarId, { at: Date.now(), data: d }, AVATAR_DETAIL_MAX, AVATAR_DETAIL_TTL)).catch(() => {});
         return;
       }
       try {
         const d = await loadAvatarDetail(api, avatarId);
-        avatarDetailCache.set(avatarId, { at: Date.now(), data: d });
+        setBoundedMap(avatarDetailCache, avatarId, { at: Date.now(), data: d }, AVATAR_DETAIL_MAX, AVATAR_DETAIL_TTL);
         sendJson(res, d);
       } catch (e) {
         sendJson(res, { error: String(e.message || e) });
