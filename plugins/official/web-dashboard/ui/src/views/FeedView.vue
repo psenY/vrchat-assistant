@@ -840,16 +840,20 @@ onUnmounted(() => {
               <span v-if="x.location === 'offline' || x.location === 'offline:offline'" class="fv-pill-dim">网页端在线</span>
               <span v-else-if="x.location === 'traveling'" class="fv-pill-dim">传送中</span>
               <div v-else class="fv-loc-flow">
-                <div v-if="prevLabelOf(x) && (curIsWorld(x) ? prevLabelOf(x) !== x.worldName : true)" class="fv-loc-origin">
-                  <span class="fv-loc-from">从</span>
-                  <span v-if="prevPrivate(x)" class="fv-dim">私人房间</span>
-                  <span v-else-if="x.previousWorldId" class="world-link" :title="x.previousWorldName" v-clickable.stop="() => openWorld(x.previousWorldId)">{{ x.previousWorldName }}</span>
-                  <span v-else class="fv-dim">{{ prevLabelOf(x) }}</span>
-                  <span v-if="prevInstLabel(x)" class="fv-inst t-mono">{{ prevInstLabel(x) }}</span>
+                <template v-if="prevLabelOf(x) && (curIsWorld(x) ? prevLabelOf(x) !== x.worldName : true)">
+                  <div class="fv-world-pill is-origin" :class="{ 'has-no-thumb': prevPrivate(x) || !x.previousWorldImageUrl }">
+                    <img v-if="!prevPrivate(x) && x.previousWorldImageUrl" class="fv-world-pill__thumb" :src="x.previousWorldImageUrl" alt="来源世界缩略图" loading="lazy" @error="hideImg" />
+                    <div class="fv-world-pill__meta">
+                      <span v-if="prevPrivate(x)" class="fv-dim">私人房间</span>
+                      <span v-else-if="x.previousWorldId" class="world-link fv-world-pill__name" :title="x.previousWorldName" v-clickable.stop="() => openWorld(x.previousWorldId)">{{ x.previousWorldName }}</span>
+                      <span v-else class="fv-dim">{{ prevLabelOf(x) }}</span>
+                      <span v-if="prevInstLabel(x)" class="fv-inst t-mono" :title="prevInstLabel(x)" v-clickable.stop="() => x.previousLocation && openInstance(x.previousLocation)">{{ prevInstLabel(x) }}</span>
+                    </div>
+                  </div>
                   <i class="pi pi-arrow-right fv-arr" aria-hidden="true"></i>
-                </div>
+                </template>
 
-                <div class="fv-world-pill">
+                <div class="fv-world-pill" :class="{ 'has-no-thumb': !x.worldImageUrl }">
                   <img v-if="x.worldImageUrl" class="fv-world-pill__thumb" :src="x.worldImageUrl" alt="世界缩略图" loading="lazy" @error="hideImg" />
                   <div class="fv-world-pill__meta">
                     <span v-if="x.worldName" class="world-link fv-world-pill__name" :title="x.worldName" v-clickable.stop="() => openWorld(x.worldId)">{{ x.worldName }}</span>
@@ -904,7 +908,7 @@ onUnmounted(() => {
 
             <!-- Online -->
             <template v-else-if="typeOf(x) === 'online'">
-              <div class="fv-world-pill">
+              <div class="fv-world-pill" :class="{ 'has-no-thumb': !x.worldImageUrl }">
                 <img v-if="x.worldImageUrl" class="fv-world-pill__thumb" :src="x.worldImageUrl" alt="世界缩略图" loading="lazy" @error="hideImg" />
                 <div class="fv-world-pill__meta">
                   <span class="fv-dim">进入</span>
@@ -1245,6 +1249,7 @@ onUnmounted(() => {
   grid-template-columns: 74px 104px 176px minmax(0, 1fr) 20px;
   gap: 10px;
   align-items: center;
+  min-width: 0;
   padding: 9px 14px;
   border-bottom: 1px solid var(--border-soft);
   cursor: pointer;
@@ -1301,6 +1306,7 @@ onUnmounted(() => {
 
 .fv-trow__body {
   min-width: 0;
+  max-width: 100%;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -1335,17 +1341,8 @@ onUnmounted(() => {
   flex-wrap: wrap;
   gap: 6px 8px;
   min-width: 0;
+  max-width: 100%;
 }
-.fv-loc-origin {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 5px;
-  font-size: 12px;
-  color: var(--text-dim);
-  min-width: 0;
-}
-.fv-loc-from { font-size: 11px; color: var(--text-dim); }
 
 .fv-world-pill {
   display: inline-flex;
@@ -1358,6 +1355,13 @@ onUnmounted(() => {
   min-width: 0;
   max-width: 100%;
 }
+.fv-world-pill.has-no-thumb {
+  padding: 4px 10px;
+}
+.fv-world-pill.is-origin {
+  background: var(--surface-2);
+  border-color: var(--border-soft);
+}
 .fv-world-pill__thumb {
   width: 44px;
   height: 33px;
@@ -1367,13 +1371,20 @@ onUnmounted(() => {
   border: 1px solid var(--border-soft);
 }
 .fv-world-pill__meta {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 5px;
   min-width: 0;
+  max-width: 100%;
+  flex: 1 1 auto;
 }
-.fv-world-pill__name { font-size: 12.5px; }
+.fv-world-pill__name {
+  font-size: 12.5px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
 .fv-inst {
   font-size: 10.5px;
   color: var(--text-2);
@@ -1381,6 +1392,8 @@ onUnmounted(() => {
   padding: 1px 6px;
   border-radius: var(--r-xs);
   cursor: pointer;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .fv-status-flow {

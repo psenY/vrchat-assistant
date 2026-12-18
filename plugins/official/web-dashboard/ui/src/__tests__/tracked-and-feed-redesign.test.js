@@ -214,7 +214,9 @@ describe('TrackedView & FeedView redesign', () => {
         displayName: 'Alice',
         trustLevel: 'trusted',
         previousLocation: 'wrld_secret:999~private(usr_owner)',
+        previousWorldId: 'wrld_secret',
         previousWorldName: 'SecretRoomShouldBeHidden',
+        previousWorldImageUrl: 'https://example.com/secret-origin.png',
         worldId: 'wrld_harbor',
         worldName: 'Sunset Harbor',
         worldImageUrl: 'https://example.com/world.png',
@@ -303,6 +305,70 @@ describe('TrackedView & FeedView redesign', () => {
       await settle();
 
       expect(log.urls.some((u) => u.includes('/api/dashboard/events'))).toBe(true);
+    });
+
+    it('renders symmetric origin and destination world pills for non-private worlds and hides private origin world info', async () => {
+      store.friends = [{ userId: 'usr_f1', displayName: 'Alice', isOnline: true }];
+      store.feedEvents = [
+        {
+          eventId: 'ev-loc-public-move',
+          type: 'friend-location',
+          userId: 'usr_f1',
+          displayName: 'Alice',
+          trustLevel: 'trusted',
+          previousLocation: 'wrld_origin:111~public(usr_o)~region(us)',
+          previousWorldId: 'wrld_origin',
+          previousWorldName: 'Origin Meadow',
+          previousWorldImageUrl: 'https://example.com/origin.png',
+          worldId: 'wrld_dest',
+          worldName: 'Destination Lounge',
+          worldImageUrl: 'https://example.com/dest.png',
+          location: 'wrld_dest:222~hidden(usr_f1)~region(jp)',
+          instanceType: 'hidden',
+          region: 'jp',
+          instanceId: '222',
+          source: 'websocket',
+          createdAt: '2026-12-10T13:00:00Z',
+        },
+        ...sampleEvents,
+      ];
+      store.feedHasMore = false;
+      store.feedTotal = 2;
+
+      installFetch({ routes: [] });
+      wrapper = mount(FeedView, mountOptions());
+      await settle();
+
+      const cards = wrapper.findAll('.fv-trow');
+      expect(cards.length).toBe(2);
+
+      // Non-private move: BOTH origin and destination render .fv-world-pill + .fv-world-pill__thumb symmetrically
+      const publicPills = cards[0].findAll('.fv-world-pill');
+      expect(publicPills.length).toBe(2);
+      expect(publicPills[0].classes()).toContain('is-origin');
+      expect(publicPills[0].classes()).not.toContain('has-no-thumb');
+      expect(publicPills[0].find('.fv-world-pill__thumb').attributes('src')).toBe('https://example.com/origin.png');
+      expect(publicPills[0].find('.fv-world-pill__name').text()).toBe('Origin Meadow');
+      expect(publicPills[0].find('.fv-inst').text()).toContain('111');
+
+      expect(publicPills[1].classes()).not.toContain('is-origin');
+      expect(publicPills[1].classes()).not.toContain('has-no-thumb');
+      expect(publicPills[1].find('.fv-world-pill__thumb').attributes('src')).toBe('https://example.com/dest.png');
+      expect(publicPills[1].find('.fv-world-pill__name').text()).toBe('Destination Lounge');
+      expect(publicPills[1].find('.fv-inst').text()).toContain('222');
+
+      // Private origin: renders 私人房间 and hides BOTH previousWorldName and previousWorldImageUrl
+      const privatePills = cards[1].findAll('.fv-world-pill');
+      expect(privatePills.length).toBe(2);
+      expect(privatePills[0].classes()).toContain('is-origin');
+      expect(privatePills[0].classes()).toContain('has-no-thumb');
+      expect(privatePills[0].text()).toContain('私人房间');
+      expect(privatePills[0].text()).not.toContain('SecretRoomShouldBeHidden');
+      expect(privatePills[0].find('.fv-world-pill__thumb').exists()).toBe(false);
+      expect(privatePills[0].html()).not.toContain('secret-origin.png');
+
+      expect(privatePills[1].find('.fv-world-pill__thumb').attributes('src')).toBe('https://example.com/world.png');
+      expect(privatePills[1].find('.fv-world-pill__name').text()).toBe('Sunset Harbor');
     });
   });
 });
