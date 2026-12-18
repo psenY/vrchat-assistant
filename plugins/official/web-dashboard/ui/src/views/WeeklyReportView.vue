@@ -105,13 +105,11 @@ onBeforeUnmount(() => {
   <div class="wr">
     <div class="wr-head">
       <h2><i class="pi pi-calendar-clock"></i> 周报</h2>
-      <span class="wr-count">{{ periodLabel || '我的 VRChat 活动报告' }} · 北京时间</span>
-      <span class="ui-badge-cnt">近 {{ days }} 天</span>
+      <span class="wr-count ui-page-sub">{{ periodLabel || '我的 VRChat 活动报告' }} · 北京时间</span>
+      <div class="ui-seg wr-chips" role="group" aria-label="报告天数">
+        <button v-for="d in [7, 14, 30]" :key="d" type="button" class="ui-seg-btn" :class="{ active: days === d }" :aria-pressed="(days === d).toString()" @click="setDays(d)">近 {{ d }} 天</button>
+      </div>
       <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="load" aria-label="刷新" />
-    </div>
-
-    <div class="ui-seg wr-chips" role="group" aria-label="报告天数">
-      <button v-for="d in [7, 14, 30]" :key="d" type="button" class="ui-seg-btn" :class="{ active: days === d }" :aria-pressed="(days === d).toString()" @click="setDays(d)">近 {{ d }} 天</button>
     </div>
 
     <div v-if="loadErr" class="wr-error" role="status">
@@ -258,9 +256,9 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .wr { padding: 4px; }
-.wr-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-.wr-count { font-size: 11px; color: var(--text-dim); flex: 1; }
-.wr-chips { margin-bottom: 12px; }
+.wr-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.wr-count { flex: 1; min-width: 120px; }
+.wr-chips { margin-bottom: 0; }
 .wr-error { padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); overflow-wrap: anywhere; margin-bottom: 12px; }
 .wr-body { display: flex; flex-direction: column; gap: 14px; }
 .wr-cols { display: grid; grid-template-columns: 1fr; gap: 14px; }
@@ -270,7 +268,7 @@ onBeforeUnmount(() => {
 .sb-link b { font-size: 16px; color: var(--accent); }
 .sb-link small { font-size: 11px; color: var(--text-dim); }
 .sb-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-.wr-sec { min-width: 0; background: var(--surface); border: 1px solid var(--border-soft); border-radius: 10px; padding: 14px 16px; }
+.wr-sec { min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
 .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .sec-title { font-size: 13px; font-weight: 700; margin: 0; }
 .daily-list { display: flex; flex-direction: column; gap: 8px; }
@@ -322,7 +320,6 @@ onBeforeUnmount(() => {
 @media (max-width: 899px) {
   .stat-wide { grid-column: span 1; }
   .ga-row { flex-wrap: wrap; row-gap: 4px; }
-  .wr-head { flex-wrap: wrap; }
   .wr-chips { flex-wrap: wrap; }
 }
 </style>

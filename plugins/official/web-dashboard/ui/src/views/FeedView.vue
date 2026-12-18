@@ -427,6 +427,7 @@ onUnmounted(() => {
 
     <div class="feed-head">
       <h2><i class="pi pi-bolt"></i> 动态</h2>
+      <span class="ui-badge-cnt feed-count" :title="'当前筛选 ' + rows.length + ' / 已加载 ' + store.feedEvents.length + ' / 当前条件下共 ' + store.feedTotal + ' 条'">{{ rows.length }} / {{ store.feedEvents.length }} / {{ store.feedTotal }}</span>
       <Tag v-if="store.feedLoading" value="同步中…" severity="secondary" rounded />
       <!-- 日期+星标在标题行（双端统一）；弹层锚定到点击的按钮 -->
       <span class="vt-actions">
@@ -454,7 +455,6 @@ onUnmounted(() => {
           <i class="pi pi-users"></i><span class="vt-lbl">追踪</span>
         </button>
       </span>
-      <span class="ui-badge-cnt feed-count" :title="'当前筛选 ' + rows.length + ' / 已加载 ' + store.feedEvents.length + ' / 当前条件下共 ' + store.feedTotal + ' 条'">{{ rows.length }} / {{ store.feedEvents.length }} / {{ store.feedTotal }}</span>
     </div>
 
     <!-- 类型筛选横条 + 搜索（所有元素弹性收缩换行） -->
@@ -786,8 +786,9 @@ onUnmounted(() => {
 
 <style scoped>
 .feed-view { padding: 4px; }
-/* 标题行：让 .feed-count 的 margin-left:auto 生效（上游此前没有这条规则 ⇒ 计数贴不到右） */
-.feed-head { display: flex; align-items: center; gap: 6px; }
+/* 标题行：计数紧跟标题，操作按钮组推到右侧 */
+.feed-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.vt-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 
 .feed-toolbar {
   margin-bottom: 12px;
@@ -822,20 +823,20 @@ onUnmounted(() => {
 .ft-search > .pi-search { font-size: 11px; color: var(--text-dim); flex: none; }
 .search-clear { font-size: 10px; color: var(--text-dim); cursor: pointer; padding: 2px; flex: none; }
 .search-clear:hover { color: var(--text); }
-.feed-count { display: inline-block; margin-left: auto; font-variant-numeric: tabular-nums; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.feed-count { display: inline-block; font-variant-numeric: tabular-nums; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vt-lbl { font-size: 11px; }
 @media (max-width: 639px) {
   .vt-lbl { display: none; }
 }
-/* C4 窄窗口：计数保持行内、贴最右（不换行独占） */
-@media (min-width: 900px) and (max-width: 1280px) {
-  .feed-count { flex-basis: auto; margin-left: auto; text-align: right; max-width: 40%; }
+@media (min-width: 900px) {
+  .vt-actions .chip { height: 28px; border-radius: 8px; padding: 0 10px; font-size: 12px; }
 }
 
 /* C4 桌面窄窗口：标题行与工具栏所有元素一起弹性收缩换行，不再只有 chips 独自动 */
 @media (min-width: 900px) and (max-width: 1280px) {
   .feed-head { flex-wrap: wrap; row-gap: 4px; }
-  .vt-actions .chip { padding: 4px 8px; }
+  .feed-count { flex-basis: auto; max-width: 40%; }
+  .vt-actions .chip { padding: 0 8px; }
   .ft-row { row-gap: 6px; }
   .ft-chips { flex-basis: auto; }
   .ft-search { max-width: none; min-width: 140px; flex: 1 1 150px; }
@@ -1102,7 +1103,7 @@ onUnmounted(() => {
 @media (min-width: 900px) {
   .feed-table {
     background: var(--surface);
-    border: 1px solid var(--border-soft);
+    border: 1px solid var(--border);
     border-radius: 10px;
     overflow: clip;
   }
@@ -1132,7 +1133,6 @@ onUnmounted(() => {
 /* 移动端：卡片化 */
 @media (max-width: 899px) {
   .feed-head { flex-wrap: wrap; row-gap: 4px; }
-  .vt-actions { flex-wrap: wrap; }
   .ft-head { display: none; }
   .ft-row { gap: 8px; }
   /* 筛选 chips 移动端尺寸走全局（style.css @media .chip） */

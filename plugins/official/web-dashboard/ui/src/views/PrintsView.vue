@@ -181,17 +181,18 @@ onMounted(load);
   <div class="pr">
     <div class="pr-head">
       <h2><i class="pi pi-images"></i> 媒体</h2>
-      <div class="ui-seg pr-tabs" role="group" aria-label="媒体类型">
-        <button type="button" class="ui-seg-btn" :class="{ active: tab === 'prints' }" :aria-pressed="(tab === 'prints').toString()" @click="switchTab('prints')">相册{{ prints ? ' (' + prints.length + ')' : '' }}</button>
-        <button type="button" class="ui-seg-btn" :class="{ active: tab === 'gallery' }" :aria-pressed="(tab === 'gallery').toString()" @click="switchTab('gallery')">画廊{{ gallery ? ' (' + gallery.length + ')' : '' }}</button>
-      </div>
-      <span class="pr-count">{{ tab === 'prints' ? 'VRChat Plus 照片' : '资料展示图' }}</span>
+      <span v-if="prints || gallery" class="ui-badge-cnt">{{ items.length }} 项</span>
+      <span class="pr-count ui-page-sub">{{ tab === 'prints' ? 'VRChat Plus 照片' : '资料展示图' }}</span>
       <Button size="small" icon="pi pi-upload" :loading="uploading" label="上传" :title="tab === 'prints' ? '上传照片到 VRChat Plus 相册' : '上传图片到 VRChat Plus 画廊'" @click="pickImage" />
       <input ref="fileInput" type="file" accept="image/*" class="hidden-file" aria-hidden="true" @change="onFileChosen" />
       <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="load" aria-label="刷新" />
     </div>
 
     <div class="ui-toolbar">
+      <div class="ui-seg pr-tabs" role="group" aria-label="媒体类型">
+        <button type="button" class="ui-seg-btn" :class="{ active: tab === 'prints' }" :aria-pressed="(tab === 'prints').toString()" @click="switchTab('prints')">相册{{ prints ? ' (' + prints.length + ')' : '' }}</button>
+        <button type="button" class="ui-seg-btn" :class="{ active: tab === 'gallery' }" :aria-pressed="(tab === 'gallery').toString()" @click="switchTab('gallery')">画廊{{ gallery ? ' (' + gallery.length + ')' : '' }}</button>
+      </div>
       <div class="ui-search pr-search">
         <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
         <input v-model="q" class="pr-input" placeholder="过滤备注 / 世界 / ID…" aria-label="过滤媒体" />
@@ -199,7 +200,6 @@ onMounted(load);
           <i class="pi pi-times"></i>
         </button>
       </div>
-      <span v-if="items.length" class="ui-badge-cnt">{{ items.length }} 项</span>
     </div>
 
     <div v-if="tab === 'prints' && worldChips.length" class="ws-chips" role="group" aria-label="按世界筛选">
@@ -275,16 +275,16 @@ onMounted(load);
 .pr-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .pr-tabs { flex: none; }
 .hidden-file { display: none; }
-.pr-search { flex: 1 1 200px; max-width: 320px; }
+.pr-search { flex: 1 1 200px; max-width: 320px; margin-left: auto; }
 .pr-input { flex: 1; min-width: 0; height: 100%; background: transparent; border: none; outline: none; color: var(--text); font-size: 13px; font-family: inherit; }
 /* 2026-11-24：长世界名（无空格）会把 chip 撑出容器 —— flex 子项默认 min-width:auto，
    wrap 也拦不住单条超长内容。给 chip 允许收缩 + 长词折行，320px 下不再越界。 */
 .ws-chips { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; }
 .ws-chips .chip { max-width: 100%; min-width: 0; overflow-wrap: anywhere; white-space: normal; text-align: left; }
 
-.pr-count { font-size: 11px; color: var(--text-dim); flex: 1; }
+.pr-count { flex: 1; min-width: 100px; }
 .pr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
-.pr-card { position: relative; min-width: 0; border: 1px solid var(--border-soft); border-radius: 10px; overflow: hidden; background: var(--surface); cursor: pointer; padding: 0; text-align: left; color: inherit; font-family: inherit; transition: border-color 0.12s; display: flex; flex-direction: column; }
+.pr-card { position: relative; min-width: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface); cursor: pointer; padding: 0; text-align: left; color: inherit; font-family: inherit; transition: border-color 0.12s; display: flex; flex-direction: column; }
 .pr-card:hover { border-color: var(--accent); }
 .pr-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .pr-img { width: 100%; aspect-ratio: 16/10; object-fit: cover; display: block; background: var(--surface-2); transition: transform 0.15s; }
@@ -317,7 +317,7 @@ onMounted(load);
 .pr-pid { font-size: 10px; color: var(--text-dim); }
 
 @media (max-width: 899px) {
-  .pr-search { max-width: none; }
+  .pr-search { max-width: none; margin-left: 0; }
   .pr-grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 6px; }
   .pr-del { width: 34px; height: 34px; font-size: 14px; opacity: 1; }
 }

@@ -86,13 +86,11 @@ onMounted(load);
   <div class="ch">
     <div class="ch-head">
       <h2><i class="pi pi-chart-bar"></i> 图表</h2>
-      <span class="ch-count">活动统计 · 依据本地事件库</span>
-      <span class="ui-badge-cnt">近 {{ days }} 天</span>
+      <span class="ch-count ui-page-sub">活动统计 · 依据本地事件库</span>
+      <div class="ui-seg ch-chips" role="group" aria-label="统计天数">
+        <button v-for="d in [7, 14, 30]" :key="d" type="button" class="ui-seg-btn" :class="{ active: days === d }" :aria-pressed="(days === d).toString()" @click="setDays(d)">近 {{ d }} 天</button>
+      </div>
       <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" aria-label="刷新" @click="load" />
-    </div>
-
-    <div class="ui-seg ch-chips" role="group" aria-label="统计天数">
-      <button v-for="d in [7, 14, 30]" :key="d" type="button" class="ui-seg-btn" :class="{ active: days === d }" :aria-pressed="(days === d).toString()" @click="setDays(d)">近 {{ d }} 天</button>
     </div>
 
     <div v-if="loading && !stats.totalEvents" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
@@ -219,13 +217,13 @@ onMounted(load);
 <style scoped>
 .ch { padding: 4px; }
 .ch-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-.ch-count { font-size: 11px; color: var(--text-dim); flex: 1; }
-.ch-chips { margin-bottom: 12px; overflow-x: auto; scrollbar-width: none; }
+.ch-count { flex: 1; min-width: 120px; }
+.ch-chips { margin-bottom: 0; overflow-x: auto; scrollbar-width: none; }
 .ch-chips::-webkit-scrollbar { display: none; }
 .ch-body { display: flex; flex-direction: column; gap: 14px; }
 .ch-cols { display: grid; grid-template-columns: 1fr; gap: 14px; }
 .kpi-ico { font-size: 11px; color: var(--accent); margin-right: 2px; }
-.chart-sec { min-width: 0; background: var(--surface); border: 1px solid var(--border-soft); border-radius: 10px; padding: 14px 16px; }
+.chart-sec { min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
 .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .sec-title { font-size: 13px; font-weight: 700; margin: 0; }
 .hm-wrap { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }

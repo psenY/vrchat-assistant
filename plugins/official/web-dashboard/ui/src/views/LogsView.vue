@@ -162,65 +162,69 @@ onUnmounted(() => {
   <div class="lv">
     <div class="lv-head">
       <h2><i class="pi pi-history"></i> 服务日志</h2>
-      <span class="lv-count">{{ lvNote }}</span>
       <span v-if="items !== null" class="ui-badge-cnt">{{ shown.length }} 条</span>
+      <span class="lv-count ui-page-sub">{{ lvNote }}</span>
       <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="reload" aria-label="刷新" />
     </div>
 
-    <div class="ui-seg lv-src" role="group" aria-label="日志来源">
-      <button
-        v-for="s in SOURCES"
-        :key="s.v"
-        type="button"
-        class="ui-seg-btn"
-        :class="{ active: src === s.v }"
-        :aria-pressed="(src === s.v).toString()"
-        @click="setSrc(s.v)"
-      >
-        <i class="pi" :class="s.icon" aria-hidden="true"></i>
-        {{ s.l }}
-      </button>
-    </div>
-
-    <div v-if="src === 'db'" class="lv-chips" role="group" aria-label="日志类别筛选">
-      <button v-for="k in KINDS" :key="k.v" class="chip" :class="{ active: kindSel === k.v }" :aria-pressed="(kindSel === k.v).toString()" @click="setKind(k.v)">{{ k.l }}</button>
-    </div>
-
-    <div v-else class="ui-toolbar lv-filebar">
-      <div class="ui-seg lv-lvl-seg" role="group" aria-label="日志级别筛选">
+    <div class="ui-toolbar lv-bar">
+      <div class="ui-seg lv-src" role="group" aria-label="日志来源">
         <button
-          v-for="l in LEVELS_FILTER"
-          :key="l.v"
+          v-for="s in SOURCES"
+          :key="s.v"
           type="button"
           class="ui-seg-btn"
-          :class="{ active: lvlSel === l.v }"
-          :aria-pressed="(lvlSel === l.v).toString()"
-          @click="setLevel(l.v)"
-        >{{ l.l }}</button>
-      </div>
-      <div class="lv-chips" role="group" aria-label="日志来源标签筛选">
-        <button v-for="n in NAMES" :key="n.v" class="chip" :class="{ active: nameSel === n.v }" :aria-pressed="(nameSel === n.v).toString()" @click="setName(n.v)">{{ n.l }}</button>
-      </div>
-      <div class="ui-search lv-search">
-        <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
-        <input
-          v-model="qSel"
-          type="text"
-          class="lv-search-input"
-          placeholder="关键词筛选日志…"
-          aria-label="按关键词筛选日志"
-          @input="onQInput"
-        />
-        <button
-          v-if="qSel"
-          type="button"
-          class="ui-search-clear"
-          aria-label="清空关键词"
-          title="清空"
-          @click="clearQ"
+          :class="{ active: src === s.v }"
+          :aria-pressed="(src === s.v).toString()"
+          @click="setSrc(s.v)"
         >
-          <i class="pi pi-times"></i>
+          <i class="pi" :class="s.icon" aria-hidden="true"></i>
+          {{ s.l }}
         </button>
+      </div>
+
+      <span class="ui-divider" aria-hidden="true"></span>
+
+      <div v-if="src === 'db'" class="lv-chips" role="group" aria-label="日志类别筛选">
+        <button v-for="k in KINDS" :key="k.v" class="chip" :class="{ active: kindSel === k.v }" :aria-pressed="(kindSel === k.v).toString()" @click="setKind(k.v)">{{ k.l }}</button>
+      </div>
+
+      <div v-else class="lv-filebar">
+        <div class="ui-seg lv-lvl-seg" role="group" aria-label="日志级别筛选">
+          <button
+            v-for="l in LEVELS_FILTER"
+            :key="l.v"
+            type="button"
+            class="ui-seg-btn"
+            :class="{ active: lvlSel === l.v }"
+            :aria-pressed="(lvlSel === l.v).toString()"
+            @click="setLevel(l.v)"
+          >{{ l.l }}</button>
+        </div>
+        <div class="lv-chips" role="group" aria-label="日志来源标签筛选">
+          <button v-for="n in NAMES" :key="n.v" class="chip" :class="{ active: nameSel === n.v }" :aria-pressed="(nameSel === n.v).toString()" @click="setName(n.v)">{{ n.l }}</button>
+        </div>
+        <div class="ui-search lv-search">
+          <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
+          <input
+            v-model="qSel"
+            type="text"
+            class="lv-search-input"
+            placeholder="关键词筛选日志…"
+            aria-label="按关键词筛选日志"
+            @input="onQInput"
+          />
+          <button
+            v-if="qSel"
+            type="button"
+            class="ui-search-clear"
+            aria-label="清空关键词"
+            title="清空"
+            @click="clearQ"
+          >
+            <i class="pi pi-times"></i>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -280,13 +284,14 @@ onUnmounted(() => {
 <style scoped>
 .lv { padding: 4px; }
 .lv-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-.lv-count { font-size: 11px; color: var(--text-dim); flex: 1; }
-.lv-src { margin-bottom: 10px; }
+.lv-count { flex: 1; min-width: 120px; }
+.lv-bar { align-items: center; }
+.lv-src { margin-bottom: 0; flex: none; }
+.lv-filebar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1; min-width: 0; }
 .lv-lvl-seg { flex: none; }
-.lv-filebar .lv-chips { margin-bottom: 0; }
-.lv-search { flex: 1 1 180px; max-width: 280px; }
+.lv-search { flex: 1 1 180px; max-width: 280px; margin-left: auto; }
 .lv-search-input { flex: 1; min-width: 0; }
-.lv-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.lv-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 0; }
 .lvhint { font-size: 11px; color: var(--warn); margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
 
 .lv-list {

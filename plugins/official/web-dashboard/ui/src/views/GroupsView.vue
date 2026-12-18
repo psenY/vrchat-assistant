@@ -97,8 +97,7 @@ onMounted(async () => {
     <div class="mg-head">
       <h2><i class="pi pi-sitemap"></i> 我的群组</h2>
       <span v-if="data && Number.isFinite(Number(data.count))" class="ui-badge-cnt">{{ data.count }} 个</span>
-      <!-- 2026-11-24：后端未返回 count 时，原先直接拼出「共 undefined 个」 -->
-      <span class="mg-count">{{ data && Number.isFinite(Number(data.count)) ? '共 ' + data.count + ' 个 · 打开群组详情' : '打开群组详情' }}</span>
+      <span class="mg-count ui-page-sub">已加入的 VRChat 群组 · 点击查看详情与公告</span>
       <div class="ui-search mg-search">
         <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
         <input v-model="q" class="mg-input" placeholder="搜索群组名称 / 短码 / ID…" aria-label="搜索群组" />
@@ -160,11 +159,11 @@ onMounted(async () => {
 <style scoped>
 .mg { padding: 4px; }
 .mg-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-.mg-count { font-size: 11px; color: var(--text-dim); flex: 1; min-width: 120px; }
+.mg-count { flex: 1; min-width: 120px; }
 .mg-search { width: 210px; }
 .mg-input { flex: 1; min-width: 0; height: 100%; background: transparent; border: none; outline: none; color: var(--text); font-size: 13px; font-family: inherit; }
 .mg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
-.mg-row { min-width: 0; display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border-soft); cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; transition: border-color 0.12s; }
+.mg-row { min-width: 0; display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; transition: border-color 0.12s; }
 .mg-invites { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-bottom: 4px; padding-bottom: 10px; border-bottom: 1px dashed var(--border-soft); }
 .mg-inv-head { grid-column: 1 / -1; font-size: 11px; color: var(--text-dim); }
 .mg-invite { border: 1px dashed var(--border); }

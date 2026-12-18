@@ -100,10 +100,8 @@ onMounted(load);
   <div class="ws">
     <div class="ws-head">
       <h2><i class="pi pi-globe"></i> 足迹</h2>
-      <div class="ui-seg ws-sorts" role="group" aria-label="足迹排序">
-        <button v-for="s in SORTS" :key="s.v" type="button" class="ui-seg-btn" :class="{ active: sortBy === s.v }" :aria-pressed="(sortBy === s.v).toString()" @click="setSort(s.v)">{{ s.l }}</button>
-      </div>
-      <span class="ws-count">最近去过的世界</span>
+      <span v-if="worlds" class="ui-badge-cnt">{{ shown.length }} 个</span>
+      <span class="ws-count ui-page-sub">最近去过的世界</span>
       <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="reload" aria-label="刷新" />
     </div>
 
@@ -143,6 +141,9 @@ onMounted(load);
     </div>
 
     <div class="ui-toolbar">
+      <div class="ui-seg ws-sorts" role="group" aria-label="足迹排序">
+        <button v-for="s in SORTS" :key="s.v" type="button" class="ui-seg-btn" :class="{ active: sortBy === s.v }" :aria-pressed="(sortBy === s.v).toString()" @click="setSort(s.v)">{{ s.l }}</button>
+      </div>
       <div class="ws-box">
         <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
         <input v-model="q" placeholder="过滤世界名…" class="ws-input" aria-label="过滤世界名" />
@@ -195,12 +196,12 @@ onMounted(load);
 .ws { padding: 4px; }
 .ws-sorts { flex: none; }
 .ws-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-.ws-count { font-size: 11px; color: var(--text-dim); flex: 1; }
-.ws-box { display: flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 0 10px; height: 34px; flex: 1 1 200px; min-width: 140px; transition: border-color 0.15s, box-shadow 0.15s; }
+.ws-count { flex: 1; }
+.ws-box { display: flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 0 10px; height: 34px; flex: 1 1 200px; max-width: 320px; min-width: 140px; transition: border-color 0.15s, box-shadow 0.15s; }
 .ws-input { flex: 1; min-width: 0; height: 100%; background: transparent; border: none; outline: none; color: var(--text); font-size: 13px; font-family: inherit; }
 
 .ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
-.ws-card { position: relative; min-width: 0; background: var(--surface); border: 1px solid var(--border-soft); border-radius: 10px; overflow: hidden; cursor: pointer; transition: border-color 0.12s; display: flex; flex-direction: column; }
+.ws-card { position: relative; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; cursor: pointer; transition: border-color 0.12s; display: flex; flex-direction: column; }
 .ws-card:hover { border-color: var(--accent); }
 .ws-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ws-imgwrap { position: relative; }
@@ -224,6 +225,7 @@ onMounted(load);
 .ws-note { font-size: 10px; color: var(--accent); opacity: 0.9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; display: block; }
 
 @media (max-width: 899px) {
+  .ws-box { max-width: none; height: 36px; }
   .ws-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
   .ws-img { height: 76px; }
 }
@@ -237,7 +239,7 @@ onMounted(load);
 .fws-spacer { flex: 1; }
 .fws-days { flex: none; }
 .fws-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(216px, 1fr)); gap: 8px; }
-.fws-row { min-width: 0; display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border-soft); cursor: pointer; transition: border-color 0.12s; }
+.fws-row { min-width: 0; display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); cursor: pointer; transition: border-color 0.12s; }
 .fws-row:hover { border-color: var(--accent); }
 .fws-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fws-rank { flex: none; min-width: 22px; font-size: 11px; font-weight: 700; color: var(--text-dim); text-align: center; }

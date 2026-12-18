@@ -104,7 +104,7 @@ onMounted(load);
     <div class="av-head">
       <h2><i class="pi pi-user-edit"></i> 我的模型</h2>
       <span class="ui-badge-cnt">{{ (tab === 'my' ? myAvatars : favAvatars).length }} 个</span>
-      <span class="av-count">上传与收藏 · 后端 30 分钟缓存</span>
+      <span class="av-count ui-page-sub">上传与收藏 · 后端 30 分钟缓存</span>
       <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="load" aria-label="刷新" />
     </div>
 
@@ -163,7 +163,7 @@ onMounted(load);
 <style scoped>
 .av { padding: 4px; }
 .av-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-.av-count { font-size: 11px; color: var(--text-dim); flex: 1; min-width: 120px; }
+.av-count { flex: 1; min-width: 120px; }
 .av-search { flex: 1 1 180px; max-width: 280px; margin-left: auto; }
 .av-input { flex: 1; min-width: 0; height: 100%; background: transparent; border: none; outline: none; color: var(--text); font-size: 13px; font-family: inherit; }
 /* 2026-11-17 第 76 轮：补 overflow-x。此前只有 flex + nowrap，标签一多就会溢出到视口外
@@ -172,7 +172,7 @@ onMounted(load);
 .av-chips::-webkit-scrollbar { display: none; }
 
 .av-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-.av-card { position: relative; min-width: 0; border: 1px solid var(--border-soft); border-radius: 10px; overflow: hidden; background: var(--surface); cursor: pointer; padding: 0; text-align: left; color: inherit; font-family: inherit; transition: border-color 0.12s; }
+.av-card { position: relative; min-width: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface); cursor: pointer; padding: 0; text-align: left; color: inherit; font-family: inherit; transition: border-color 0.12s; }
 .av-card:hover { border-color: var(--accent); }
 .av-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .av-cover-wrap { position: relative; width: 100%; }

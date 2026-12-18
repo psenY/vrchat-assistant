@@ -170,7 +170,7 @@ onMounted(load);
   <div class="set">
     <div class="set-head page-head">
       <h2><i class="pi pi-cog"></i> 设置</h2>
-      <span class="set-head-sub">外观配色与动态状态配置</span>
+      <span class="set-head-sub ui-page-sub">外观配色与动态状态配置</span>
     </div>
 
     <div class="settings-wrap">
@@ -334,7 +334,7 @@ onMounted(load);
 <style scoped>
 .set { padding: 4px; }
 .set-head { display: flex; align-items: center; justify-content: flex-start; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
-.set-head-sub { font-size: 11px; color: var(--text-dim); }
+.set-head-sub { min-width: 0; }
 .settings-wrap { display: flex; flex-direction: column; gap: 14px; max-width: 780px; }
 
 .set-card {

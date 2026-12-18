@@ -239,6 +239,7 @@ onUnmounted(() => clearInterval(timer));
     <div class="nt-head">
       <h2><i class="pi pi-bell"></i> 通知</h2>
       <span class="ui-badge-cnt nt-count">当前 {{ currentShown.length }} · 历史 {{ historyShown.length }}</span>
+      <span class="ui-page-sub nt-sub">好友申请、房间邀请与群组动态</span>
       <Button size="small" icon="pi pi-check" :loading="seeingAll" label="全部已读" title="标记当前未读通知为已读（最多 15 条）" @click="markAllSeen" />
       <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="reload" aria-label="刷新" />
     </div>
@@ -354,16 +355,17 @@ onUnmounted(() => clearInterval(timer));
 <style scoped>
 .nt { padding: 4px; }
 .nt-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-.nt-count { margin-right: auto; font-variant-numeric: tabular-nums; }
+.nt-count { font-variant-numeric: tabular-nums; }
+.nt-sub { flex: 1; min-width: 120px; }
 .nt-row.unseen { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); border-left: 3px solid var(--accent); }
 .nt-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
 .nt-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1 1 320px; min-width: 0; }
-.nt-search { width: 220px; }
+.nt-search { width: 220px; margin-left: auto; }
 .nt-input { flex: 1; min-width: 0; }
 
 .nt-sec { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: var(--text-dim); margin: 14px 0 8px; text-transform: uppercase; letter-spacing: 0.4px; }
 .nt-list { display: flex; flex-direction: column; gap: 6px; }
-.nt-row { display: flex; align-items: flex-start; gap: 9px; padding: 9px 11px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border-soft); transition: border-color 0.12s, background 0.12s; }
+.nt-row { display: flex; align-items: flex-start; gap: 9px; padding: 9px 11px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); transition: border-color 0.12s, background 0.12s; }
 .nt-row:hover { border-color: var(--accent); }
 .nt-ro { opacity: 0.92; }
 .nt-av { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: none; }
@@ -397,6 +399,6 @@ onUnmounted(() => clearInterval(timer));
   .nt-acts { margin-left: auto; }
   .nt-chips { flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
   .nt-chips::-webkit-scrollbar { display: none; }
-  .nt-search { width: 100%; }
+  .nt-search { width: 100%; margin-left: 0; }
 }
 </style>

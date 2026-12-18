@@ -3,6 +3,24 @@
 > 由 filesystem-context 技能（Plan Persistence 模式）维护。跨会话/上下文压缩后先读本文件恢复状态。
 > 最后更新：2026-12-18
 
+## 2026-12-18 Wave 10 全站顶栏工具栏结构、双层筛选态与卡片边界统一
+
+围绕 `plugins/official/web-dashboard/ui/src/`（`style.css` 与全部 23 个视图）完成跨页设计原语收敛、双层筛选层级区分与两行式顶栏/工具栏统一：
+
+- **设计系统原语与双层筛选对比度**：在 `style.css` 区分一级分段切换（`.ui-seg-btn.active` 实心 `--accent-solid` 配 `--on-accent`）与二级筛选胶囊（`.chip.active` 柔和 `--accent` 混合底色配 `--accent` 描边）；补齐无头像兜底 `.p-avatar` 圆形边框与背景；将 `.stat-box` 及全站卡片/列表行外框统一为 `1px solid var(--border)`；新增共享 `.ui-page-sub`（副标题）与 `.ui-divider`（工具栏竖向分隔线）原语。
+- **23 个视图两行式顶栏与工具栏标准化**：
+  - `FavoritesView`：将 PrimeVue 平铺 `<Tabs>` 替换为 `.ui-seg` 分段切换与右置搜索框；
+  - `SearchView` & `BoothView`：将类型/模式分段、34px 搜索框与主搜索按钮合并至单行 `.ui-toolbar`，最近搜索记录置于工具栏下方；
+  - `LogsView` & `RecommendView`：合并来源/图例与筛选至单行工具栏，移除独立副栏；
+  - `EventsView`：左对齐聚类来源切换与时间窗分段，中间以 `.ui-divider` 分隔；
+  - `ChartsView` & `WeeklyReportView`：将「近 7 / 30 / 90 天」切换器嵌入页头，移除重复静态徽标；
+  - `XWorldsView`：约束博主输入栏宽度并补齐页头 `.ui-badge-cnt` 计数徽标；
+  - `FeedView`：左置计数徽标与加载标签，右对齐范围筛选胶囊；
+  - `FriendsView`：重设 `.fg-head` 分区标题栏（左置强调色条、语义图标与行内人数），右推折叠箭头；
+  - `TrackedView`：收敛单行 `16px` 页头，并修复最后刷新时间相对时间文本截断；
+  - 其余视图（`NotificationsView`、`PlayersView`、`PrintsView`、`WorldsView`、`AvatarsView`、`GroupsView`、`AnnouncementsView`、`ModerationView`、`ToolsView`、`SettingsView`、`OpenView`）同步对齐 `.ui-page-sub`、`.ui-badge-cnt` 与 `1px solid var(--border)` 边界。
+- **验证状态**：`plugins/official/web-dashboard/ui` Vitest 护栏 `204/211` 文件（`800/819` 用例）通过（0 项跨平台失败，余下 7 个为 Windows 环境依赖 POSIX shell/`python3` 的基线用例），Vite 生产构建 `385` 模块 / `dist/index.html` `1,184.31 kB` 通过，根套件 `626 pass / 0 fail / 3 skipped`，`check-doc-drift` 无漂移，`check-deident` 0 命中。
+
 ## 2026-12-18 Wave 8 全局按钮层级、分段控件与高密度多列视图排版
 
 围绕 `plugins/official/web-dashboard/ui` 完成全站视觉层级收敛、跨视图交互缺陷修复与宽屏高密度网格布局升级：

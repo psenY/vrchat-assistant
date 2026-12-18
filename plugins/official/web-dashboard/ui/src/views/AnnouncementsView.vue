@@ -97,7 +97,7 @@ onMounted(load);
     <div class="ga-head">
       <h2><i class="pi pi-megaphone"></i> 群组公告</h2>
       <span class="ui-badge-cnt">{{ total }} 条</span>
-      <span class="ga-count">WS 推送过的群组公告历史（展开查看全文）</span>
+      <span class="ga-count ui-page-sub">WS 推送过的群组公告历史（展开查看全文）</span>
       <div class="ui-search ga-search">
         <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
         <input v-model="q" class="ga-input" placeholder="搜索群组 / 标题 / 内容…" aria-label="搜索公告" />
@@ -164,7 +164,7 @@ onMounted(load);
 <style scoped>
 .ga { padding: 4px; }
 .ga-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-.ga-count { font-size: 11px; color: var(--text-dim); flex: 1; min-width: 140px; }
+.ga-count { flex: 1; min-width: 140px; }
 .ga-search { width: 210px; }
 .ga-input { flex: 1; min-width: 0; height: 100%; background: transparent; border: none; outline: none; color: var(--text); font-size: 13px; font-family: inherit; }
 /* 2026-11-24：群组名是用户可控文本，无空格长名会把 chip 撑出容器。允许收缩 + 长词折行 */
@@ -176,7 +176,7 @@ onMounted(load);
 .ga-day::after { content: ''; flex: 1; height: 1px; background: var(--border-soft); }
 .ga-list { display: flex; flex-direction: column; gap: 6px; }
 .ga-item { display: flex; flex-direction: column; gap: 5px; }
-.ga-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border-soft); cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; transition: border-color 0.12s, background 0.12s; }
+.ga-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; transition: border-color 0.12s, background 0.12s; }
 .ga-row:hover { border-color: var(--accent); }
 .ga-row.open { border-color: var(--accent); border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 4%, var(--surface)); }
 .ga-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

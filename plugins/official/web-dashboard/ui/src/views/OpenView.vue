@@ -126,7 +126,7 @@ function open() {
   <div class="op">
     <div class="op-head">
       <h2><i class="pi pi-external-link"></i> 直达打开</h2>
-      <span class="op-count">VRChat ID · 房间实例 · 网页链接解析工作台</span>
+      <span class="op-count ui-page-sub">VRChat ID · 房间实例 · 网页链接解析工作台</span>
     </div>
 
     <div class="op-card">
@@ -208,7 +208,7 @@ function open() {
 <style scoped>
 .op { padding: 4px; max-width: 780px; }
 .op-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
-.op-count { font-size: 11px; color: var(--text-dim); flex: 1; }
+.op-count { flex: 1; }
 
 .op-card {
   background: var(--surface);
@@ -316,7 +316,7 @@ function open() {
 }
 .op-ex-card {
   background: var(--surface);
-  border: 1px solid var(--border-soft);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 12px 14px;
   display: flex;

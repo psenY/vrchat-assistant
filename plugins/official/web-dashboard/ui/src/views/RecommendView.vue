@@ -101,16 +101,15 @@ onMounted(load);
   <div class="rc">
     <div class="rc-head">
       <h2><i class="pi pi-compass"></i> 世界推荐</h2>
-      <span class="rc-count">多源融合（本地 × PlanetVRC × 你的反馈）· 按主题筛选</span>
       <span v-if="recs.length" class="ui-badge-cnt">{{ recs.length }} 个</span>
+      <span class="rc-count ui-page-sub">多源融合（本地 × PlanetVRC × 你的反馈）· 按主题筛选</span>
       <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="load" aria-label="刷新" />
     </div>
 
-    <div class="ui-seg rc-chips" role="group" aria-label="推荐主题">
-      <button v-for="t in THEMES" :key="t.v" type="button" class="ui-seg-btn" :class="{ active: theme === t.v }" :aria-pressed="(theme === t.v).toString()" @click="setTheme(t.v)">{{ t.l }}</button>
-    </div>
-
-    <div class="ui-toolbar rc-subbar">
+    <div class="ui-toolbar rc-bar">
+      <div class="ui-seg rc-chips" role="group" aria-label="推荐主题">
+        <button v-for="t in THEMES" :key="t.v" type="button" class="ui-seg-btn" :class="{ active: theme === t.v }" :aria-pressed="(theme === t.v).toString()" @click="setTheme(t.v)">{{ t.l }}</button>
+      </div>
       <div class="rc-legend" title="综合评分 = 收藏×2 + 在线人数×10 + Planet热度 + 主题加分 + 新图加分 + 作者偏好">
         <i class="pi pi-info-circle" aria-hidden="true"></i>
         <span>分数 = 收藏×2 + 在线×10 + Planet热度 + 主题/新图/作者加分</span>
@@ -158,14 +157,14 @@ onMounted(load);
 
 <style scoped>
 .rc { padding: 4px; }
-.rc-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-.rc-count { font-size: 11px; color: var(--text-dim); flex: 1; }
-.rc-chips { flex-wrap: wrap; margin-bottom: 8px; }
-.rc-subbar { background: var(--surface); border: 1px solid var(--border-soft); border-radius: 8px; padding: 6px 10px; }
+.rc-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.rc-count { flex: 1; min-width: 120px; }
+.rc-bar { justify-content: space-between; }
+.rc-chips { flex-wrap: wrap; margin-bottom: 0; }
 .rc-legend { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-dim); }
 .rc-legend i { font-size: 11px; color: var(--accent); flex: none; }
 .rc-list { display: flex; flex-direction: column; gap: 8px; }
-.rc-card { display: flex; gap: 12px; min-width: 0; padding: 10px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border-soft); cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; transition: border-color 0.12s, background 0.12s; }
+.rc-card { display: flex; gap: 12px; min-width: 0; padding: 10px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; transition: border-color 0.12s, background 0.12s; }
 .rc-card:hover:not(.rc-disabled) { border-color: var(--accent); }
 .rc-card.rc-disabled { opacity: 0.6; cursor: default; }
 .rc-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

@@ -65,7 +65,8 @@ onUnmounted(() => { if (timer) clearInterval(timer); });
   <div class="pl">
     <div class="pl-head">
       <h2><i class="pi pi-id-card"></i> 房间玩家</h2>
-      <span class="pl-count">当前实例同房好友 · 30 秒自动刷新</span>
+      <span v-if="data && data.inInstance" class="ui-badge-cnt">{{ players.length }} 人</span>
+      <span class="pl-count ui-page-sub">当前实例同房好友 · 30 秒自动刷新</span>
       <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="load" aria-label="刷新" />
     </div>
 
@@ -189,8 +190,8 @@ onUnmounted(() => { if (timer) clearInterval(timer); });
 
 <style scoped>
 .pl { padding: 4px; }
-.pl-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-.pl-count { font-size: 11px; color: var(--text-dim); flex: 1; }
+.pl-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.pl-count { flex: 1; min-width: 120px; }
 
 .pl-world {
   display: flex;
@@ -235,7 +236,7 @@ onUnmounted(() => { if (timer) clearInterval(timer); });
   padding: 9px 10px;
   border-radius: 10px;
   background: var(--surface);
-  border: 1px solid var(--border-soft);
+  border: 1px solid var(--border);
   cursor: pointer;
   width: 100%;
   transition: border-color 0.14s, background 0.14s, transform 0.12s, box-shadow 0.14s;

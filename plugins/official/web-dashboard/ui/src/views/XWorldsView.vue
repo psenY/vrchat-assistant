@@ -115,7 +115,8 @@ onMounted(load);
     <div class="xw-head">
       <h2><i class="pi pi-twitter"></i> X 博主推荐</h2>
       <!-- 2026-11-24：后端未返回 total 时，原先直接拼出「共 undefined 个」 -->
-      <span class="xw-count">X（Twitter）博主推荐的世界 · 本地知识库{{ data && Number.isFinite(Number(data.total)) ? ' · 共 ' + data.total + ' 个' : '' }}</span>
+      <span v-if="data && Number.isFinite(Number(data.total))" class="ui-badge-cnt">{{ data.total }} 个</span>
+      <span class="xw-count ui-page-sub">X（Twitter）博主推荐的世界 · 本地知识库</span>
       <div class="ui-search xw-search">
         <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
         <input v-model="q" placeholder="搜索世界 / 作者…" class="xw-input" aria-label="搜索推荐世界" />
@@ -199,7 +200,7 @@ onMounted(load);
 <style scoped>
 .xw { padding: 4px; }
 .xw-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-.xw-count { font-size: 11px; color: var(--text-dim); flex: 1; min-width: 120px; }
+.xw-count { flex: 1; min-width: 120px; }
 .xw-search { width: 200px; }
 .xw-input, .xm-input { flex: 1; min-width: 0; }
 .xw-manage { margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
@@ -211,17 +212,18 @@ onMounted(load);
 .xm-title { font-size: 12px; font-weight: 600; color: var(--text); display: inline-flex; align-items: center; gap: 6px; }
 .xm-title i { color: var(--accent); font-size: 12px; }
 .xm-add { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.xm-box { flex: 1 1 200px; background: var(--surface); }
+.xm-box { flex: 0 1 280px; min-width: 180px; height: 34px; background: var(--surface); }
+.xm-box .ui-search-ico { font-size: 11px; }
 /* 2026-11-17 第 255 轮：实测 22x28 —— 宽度不足 24（WCAG 2.2 AA 2.5.8）。加 min-width。 */
 .xc-remove { background: none; border: none; color: var(--text-dim); cursor: pointer; padding: 4px 6px; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; min-height: 28px; min-width: 24px; }
 .xc-remove:hover { color: var(--danger); }
 .xc-remove:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 3px; }
 .xw-creators { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .xc-label { font-size: 11px; color: var(--text-dim); }
-.xc-chip { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 2px 10px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; }
+.xc-chip { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; height: 28px; padding: 0 4px 0 10px; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; }
 .xc-chip i { font-size: 10px; color: var(--accent); }
 .xw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
-.xw-card { min-width: 0; border: 1px solid var(--border-soft); border-radius: 10px; background: var(--surface); padding: 12px 14px; cursor: pointer; text-align: left; color: inherit; font-family: inherit; transition: border-color 0.12s, transform 0.12s, box-shadow 0.12s; }
+.xw-card { min-width: 0; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); padding: 12px 14px; cursor: pointer; text-align: left; color: inherit; font-family: inherit; transition: border-color 0.12s, transform 0.12s, box-shadow 0.12s; }
 .xw-card:hover { border-color: var(--accent); transform: translateY(-1px); box-shadow: 0 4px 14px var(--shadow-soft); }
 .xw-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .xw-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; height: 100%; }
@@ -240,6 +242,7 @@ onMounted(load);
 
 @media (max-width: 899px) {
   .xw-search { width: 100%; order: 3; }
+  .xm-box { flex: 1 1 100%; }
   .xw-grid { grid-template-columns: 1fr; }
 }
 </style>

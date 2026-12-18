@@ -164,27 +164,36 @@ async function openDetail(item) {
   <div class="bh">
     <div class="bh-head">
       <h2><i class="pi pi-shopping-bag"></i> BOOTH 素材</h2>
-      <span class="bh-count">VRChat 模型/衣装/3D 素材市场 · 收藏数=热度</span>
-    </div>
-    <div class="bh-box">
-      <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
-      <input v-model="q" class="bh-input" placeholder="搜索素材（日文/英文，如 avatar、衣装、3Dモデル）…" aria-label="搜索 BOOTH 素材"
-        @input="onInput" @keydown.enter="onEnter" />
-      <i v-if="loading" class="pi pi-spin pi-spinner bh-spin" aria-hidden="true"></i>
-      <button v-if="q" type="button" class="ui-search-clear" title="清空搜索" aria-label="清空搜索" @click="clearQuery">
-        <i class="pi pi-times"></i>
-      </button>
-      <Button size="small" text icon="pi pi-arrow-right" title="搜索" aria-label="执行搜索" @click="onEnter" />
+      <span v-if="favs.size" class="ui-badge-cnt">收藏 {{ favs.size }}</span>
+      <span class="bh-count ui-page-sub">VRChat 模型 / 衣装 / 3D 素材市场 · 收藏数=热度</span>
+      <Button v-if="favs.size" size="small" severity="secondary" icon="pi pi-copy" label="导出收藏" title="复制收藏清单（名称 价格 链接）" @click="exportFavs" />
     </div>
 
-    <div class="bh-tools">
-      <button class="chip" :class="{ active: favFilter }" :aria-pressed="(favFilter).toString()" @click="favFilter = !favFilter"><i class="pi pi-star"></i> 收藏 ({{ favs.size }})</button>
-      <button v-if="favs.size" class="chip" title="复制收藏清单（名称 价格 链接）" @click="exportFavs"><i class="pi pi-copy"></i> 导出</button>
+    <div class="ui-toolbar bh-tools">
+      <div class="ui-seg bh-tabs" role="group" aria-label="素材视图">
+        <button type="button" class="ui-seg-btn" :class="{ active: !favFilter }" :aria-pressed="(!favFilter).toString()" @click="favFilter = false">
+          <i class="pi pi-search" aria-hidden="true"></i> 搜索结果
+        </button>
+        <button type="button" class="ui-seg-btn" :class="{ active: favFilter }" :aria-pressed="(favFilter).toString()" @click="favFilter = true">
+          <i class="pi pi-star" aria-hidden="true"></i> 本地收藏 ({{ favs.size }})
+        </button>
+      </div>
+      <div class="bh-box">
+        <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
+        <input v-model="q" class="bh-input" placeholder="搜索素材（日文/英文，如 avatar、衣装、3Dモデル）…" aria-label="搜索 BOOTH 素材"
+          @input="onInput" @keydown.enter="onEnter" />
+        <i v-if="loading" class="pi pi-spin pi-spinner bh-spin" aria-hidden="true"></i>
+        <button v-if="q" type="button" class="ui-search-clear" title="清空搜索" aria-label="清空搜索" @click="clearQuery">
+          <i class="pi pi-times"></i>
+        </button>
+      </div>
+      <Button label="搜索" icon="pi pi-search" :loading="loading" @click="onEnter" />
     </div>
-    <div v-if="recent.length" class="bh-recent" role="group" aria-label="最近搜索">
+
+    <div v-if="recent.length && !favFilter" class="bh-recent" role="group" aria-label="最近搜索">
       <span class="bh-rlabel">最近</span>
-      <button v-for="(r, i) in recent" :key="i" class="bh-rchip" @click="applyRecent(r)"><i class="pi pi-clock"></i> {{ r }}</button>
-      <button class="bh-rchip bh-rclear" title="清空最近搜索" aria-label="清空最近搜索" @click="clearRecent"><i class="pi pi-times"></i></button>
+      <button v-for="(r, i) in recent" :key="i" type="button" class="bh-rchip" @click="applyRecent(r)"><i class="pi pi-clock"></i> {{ r }}</button>
+      <button type="button" class="bh-rchip bh-rclear" title="清空最近搜索" aria-label="清空最近搜索" @click="clearRecent"><i class="pi pi-times"></i></button>
     </div>
     <div v-if="favFilter && !favItems.length" class="empty" style="padding:24px">
       <i class="pi pi-star empty-icon" aria-hidden="true"></i>暂无收藏素材——搜索结果点 ☆ 收藏，离线也能回看
@@ -215,7 +224,11 @@ async function openDetail(item) {
       <div style="margin-top:8px;font-size:12px;opacity:0.8">这不代表没有匹配素材 —— 是请求本身失败了。可重试同一关键词。</div>
       <div style="margin-top:10px"><Button size="small" icon="pi pi-refresh" label="重试" :loading="loading" @click="search" /></div>
     </div>
-    <div v-else-if="!results" class="bh-hint">输入关键词搜索；点击结果查看详情（收藏数/店铺/标签）。</div>
+    <div v-else-if="!results" class="bh-hint empty">
+      <i class="pi pi-shopping-bag empty-icon" aria-hidden="true"></i>
+      输入关键词搜索 BOOTH 素材
+      <small>支持日文 / 英文关键词（如 avatar、衣装、3Dモデル），点击结果查看店铺与标签详情</small>
+    </div>
     <div v-else-if="!results.length" class="empty" style="padding:24px">无匹配素材，试试其他关键词。</div>
     <div v-else class="bh-grid">
       <div v-for="it in results" :key="it.id" class="bh-card">
@@ -272,19 +285,20 @@ async function openDetail(item) {
 <style scoped>
 .bh { padding: 4px; }
 .bh-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-.bh-count { font-size: 11px; color: var(--text-dim); flex: 1; }
-.bh-box { display: flex; align-items: center; gap: 8px; height: 36px; border: 1px solid var(--border); border-radius: 8px; padding: 0 6px 0 12px; margin-bottom: 12px; background: var(--surface-2); transition: border-color 0.15s, box-shadow 0.15s; }
+.bh-count { flex: 1; min-width: 140px; }
+.bh-tabs { flex: none; }
+.bh-box { flex: 1 1 240px; max-width: 480px; min-width: 0; display: flex; align-items: center; gap: 8px; height: 34px; border: 1px solid var(--border); border-radius: 8px; padding: 0 10px; margin-bottom: 0; background: var(--surface-2); transition: border-color 0.15s, box-shadow 0.15s; }
 .bh-spin { color: var(--text-dim); font-size: 12px; flex: none; }
-.bh-tools { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+.bh-tools { margin-bottom: 10px; }
 .bh-recent { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; }
 .bh-rlabel { font-size: 11px; color: var(--text-dim); }
 .bh-rchip { border: 1px solid var(--border); background: var(--surface-2); color: var(--text-dim); border-radius: 999px; padding: 2px 10px; font-size: 11px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font-family: inherit; }
 .bh-rchip:hover { border-color: var(--accent); color: var(--text); }
 .bh-rchip i { font-size: 10px; }
 .bh-rclear { color: var(--text-dim); }
-.bh-hint { font-size: 12px; color: var(--text-dim); padding: 8px 2px; }
+.bh-hint { padding: 28px 20px; }
 .bh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-.bh-card { min-width: 0; border: 1px solid var(--border-soft); border-radius: 10px; overflow: hidden; background: var(--surface); display: flex; flex-direction: column; }
+.bh-card { min-width: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface); display: flex; flex-direction: column; }
 .bh-card:hover { border-color: var(--accent); }
 .bh-cover { position: relative; overflow: hidden; cursor: pointer; background: var(--surface-2); }
 .bh-cover:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -312,6 +326,7 @@ async function openDetail(item) {
 .bh-openbig { margin-top: 4px; margin-left: 0; align-self: flex-start; }
 
 @media (max-width: 899px) {
+  .bh-box { flex: 1 1 180px; max-width: none; height: 36px; }
   .bh-rchip { padding: 4px 12px; font-size: 12px; min-height: 32px; }
   .bh-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; }
 }

@@ -87,7 +87,8 @@ onMounted(load);
   <div class="md">
     <div class="md-head">
       <h2><i class="pi pi-ban"></i> 屏蔽管理</h2>
-      <span class="ui-badge-cnt md-count">当前 {{ list.length }} 条 · 30 分钟缓存</span>
+      <span class="ui-badge-cnt md-count">{{ list.length }} 条</span>
+      <span class="ui-page-sub md-sub">黑名单与静音玩家列表 · 30 分钟缓存</span>
       <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="load" aria-label="刷新" />
     </div>
 
@@ -169,7 +170,8 @@ onMounted(load);
 <style scoped>
 .md { padding: 4px; }
 .md-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-.md-count { margin-right: auto; }
+.md-count { flex: none; }
+.md-head .md-sub { flex: 1; min-width: 120px; }
 .md-chips { overflow-x: auto; scrollbar-width: none; flex: none; }
 .md-chips::-webkit-scrollbar { display: none; }
 .md-search { flex: 1 1 200px; max-width: 340px; margin-left: auto; }
@@ -188,7 +190,7 @@ onMounted(load);
   padding: 10px 12px;
   border-radius: 10px;
   background: var(--surface);
-  border: 1px solid var(--border-soft);
+  border: 1px solid var(--border);
   cursor: pointer;
   transition: border-color 0.14s, background 0.14s, transform 0.12s, box-shadow 0.14s;
 }
@@ -211,7 +213,7 @@ onMounted(load);
   flex: 1;
 }
 .md-name { font-size: 13px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.md-sub { font-size: 11px; color: var(--text-dim); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+.md-info .md-sub { font-size: 11px; color: var(--text-dim); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
 .md-foot {
   display: flex;
   align-items: center;

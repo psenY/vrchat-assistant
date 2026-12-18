@@ -107,9 +107,9 @@ onMounted(() => { loadCal(true); load(); });
   <div class="ev">
     <div class="ev-head">
       <h2><i class="pi pi-calendar"></i> 活动</h2>
-      <span class="ev-count">{{ source === 'vrc' ? 'VRChat 官方活动日历' : 'VRChat 社区活动聚合（群组挖掘 + 日历源）' }}</span>
       <span v-if="source === 'vrc' && calEvents.length" class="ui-badge-cnt">{{ calEvents.length }} 个</span>
       <span v-else-if="source === 'community' && data && data.counts" class="ui-badge-cnt">共 {{ data.counts.output }} 个</span>
+      <span class="ev-count ui-page-sub">{{ source === 'vrc' ? 'VRChat 官方活动日历' : 'VRChat 社区活动聚合（群组挖掘 + 日历源）' }}</span>
       <Button size="small" text icon="pi pi-refresh" :loading="source === 'vrc' ? calLoading : loading" title="刷新" @click="source === 'vrc' ? loadCal(true) : load()" aria-label="刷新" />
     </div>
 
@@ -118,6 +118,7 @@ onMounted(() => { loadCal(true); load(); });
         <button type="button" class="ui-seg-btn" :class="{ active: source === 'vrc' }" :aria-pressed="(source === 'vrc').toString()" @click="setSource('vrc')">VRChat 日历</button>
         <button type="button" class="ui-seg-btn" :class="{ active: source === 'community' }" :aria-pressed="(source === 'community').toString()" @click="setSource('community')">社区聚合</button>
       </div>
+      <span class="ui-divider" aria-hidden="true"></span>
       <div v-if="source === 'vrc'" class="ui-seg ev-chips" role="group" aria-label="日历范围">
         <button v-for="s in CAL_SCOPES" :key="s.v" type="button" class="ui-seg-btn" :class="{ active: calScope === s.v }" :aria-pressed="(calScope === s.v).toString()" @click="setCalScope(s.v)">{{ s.l }}</button>
       </div>
@@ -218,12 +219,12 @@ onMounted(() => { loadCal(true); load(); });
 <style scoped>
 .ev { padding: 4px; }
 .ev-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-.ev-count { font-size: 11px; color: var(--text-dim); flex: 1; min-width: 120px; }
-.ev-bar { justify-content: space-between; }
+.ev-count { flex: 1; min-width: 120px; }
+.ev-bar { justify-content: flex-start; gap: 8px; }
 .ev-chips { overflow-x: auto; scrollbar-width: none; }
 .ev-chips::-webkit-scrollbar { display: none; }
 .ev-list { display: flex; flex-direction: column; gap: 8px; }
-.ev-card { background: var(--surface); border: 1px solid var(--border-soft); border-radius: 10px; overflow: hidden; transition: border-color 0.12s; }
+.ev-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; transition: border-color 0.12s; }
 .ev-card.is-live { border-left: 3px solid var(--ok); }
 .ev-card:hover { border-color: var(--border); }
 .ev-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; background: none; border: none; }

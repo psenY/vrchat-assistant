@@ -122,6 +122,7 @@ onMounted(loadTopWorlds);
   <div class="tw">
     <div class="tl-head">
       <h2><i class="pi pi-wrench"></i> 工具</h2>
+      <span class="tl-sub ui-page-sub">快捷入口 · 手动同步与 ID 跳转</span>
       <span class="tl-status ui-badge-cnt">
         在线 {{ onlineFriendsCount }} / {{ totalFriendsCount }} · WS {{ store.wsStatus || '—' }} · SSE {{ store.sseStatus === 'connected' ? '已连接' : '重连中' }}
       </span>
@@ -220,6 +221,7 @@ onMounted(loadTopWorlds);
 <style scoped>
 .tw { padding: 4px; }
 .tl-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.tl-sub { flex: 1; min-width: 120px; }
 .tl-status { white-space: nowrap; }
 
 .tl-nav-grid {
@@ -333,7 +335,7 @@ onMounted(loadTopWorlds);
 }
 .tw-world-card {
   background: var(--surface-2);
-  border: 1px solid var(--border-soft);
+  border: 1px solid var(--border);
   border-radius: 10px;
   overflow: hidden;
   cursor: pointer;

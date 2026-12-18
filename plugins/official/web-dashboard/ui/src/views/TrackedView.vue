@@ -176,7 +176,7 @@ const filteredChanges = (userId) => {
 
 function fmtRefresh(s) {
   if (!s) return '从未刷新';
-  return time(s) + ' ' + date(s);
+  return reltime(s) || (time(s) + ' ' + date(s));
 }
 
 // 最近一次真实资料变更时间（非检测/刷新时间）：展开时用已加载的变化时间线最新一条；
@@ -244,11 +244,10 @@ onMounted(load);
 <template>
   <div class="tk">
     <div class="tk-head">
-      <div class="tk-title">
-        <h2><i class="pi pi-user-plus"></i> 非好友追踪 <span class="ui-badge-cnt">{{ loadErr ? '—' : trackedCount }} 人</span></h2>
-        <!-- 2026-11-17 第 171 轮：加载失败时不能显示「0 人」（那是假信息 —— 库里其实有数据）。 -->
-        <span class="tk-count">每小时自动刷新资料，记录 bio/状态/头像变化</span>
-      </div>
+      <h2><i class="pi pi-user-plus"></i> 非好友追踪</h2>
+      <span class="ui-badge-cnt">{{ loadErr ? '—' : trackedCount }} 人</span>
+      <!-- 2026-11-17 第 171 轮：加载失败时不能显示「0 人」（那是假信息 —— 库里其实有数据）。 -->
+      <span class="tk-count ui-page-sub">每小时自动刷新资料，记录 bio / 状态 / 头像变化</span>
       <div class="tk-tools">
         <div class="ui-search tk-search">
           <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
@@ -332,11 +331,8 @@ onMounted(load);
             <b :style="{ color: trustColor(x.trustLevel) }" :title="(x.displayName || x.userId) + (x.trustLevel ? '（信任等级：' + x.trustLevel + '）' : '')">{{ x.displayName || x.userId }}</b><!-- 2026-09-22：非好友现在也有信任等级了（来自 tags ✓）⇒ 名字配色自动生效 ✓ + 悬停可看等级名 ✓（与好友页口径一致 ✓）-->
             <small><span class="fc-dot" :style="statusDotStyle(x.location)"></span><span class="fc-st">{{ x.statusDescription || statusText(x.status) }}</span><i v-if="platformIcon(x.platform)" class="pi fc-plat" :class="platformIcon(x.platform)" :title="platformLabel(x.platform)"></i><!-- 2026-09-22 用户报「平台图标是乱码」✗：漏了 pi（图标字体基础类）与 fc-plat（尺寸样式）⇒ 渲染成豆腐块 ✓；现与好友页写法完全一致 ✓ --></small>
             <small v-if="memoOf(x)" class="fc-memo" :title="memoOf(x)">{{ memoOf(x) }}</small>   <!-- 2026-09-22 用户：备注行放到在线行下面 ✓ -->
-            <small :title="[lastChangeAt(x) ? '变化 ' + reltime(lastChangeAt(x)) : '', x.lastRefreshAt ? '上次检测 ' + fmtRefresh(x.lastRefreshAt) : ''].filter(Boolean).join(' · ') || '暂无记录'">
-              <span v-if="lastChangeAt(x)">变化 {{ reltime(lastChangeAt(x)) }}</span><!-- 2026-09-22 用户：卡片一行放不下「上次资料变化」⇒ 用短的「变化」✓（弹窗空间够，那边保留全称 ✓） -->
-              <span v-if="lastChangeAt(x) && x.lastRefreshAt">·</span>
-              <span v-if="x.lastRefreshAt">上次检测 {{ fmtRefresh(x.lastRefreshAt) }}</span>
-              <span v-if="!lastChangeAt(x) && !x.lastRefreshAt">暂无记录</span>
+            <small :title="[lastChangeAt(x) ? '变化 ' + reltime(lastChangeAt(x)) + '（' + dateTime(lastChangeAt(x)) + '）' : '', x.lastRefreshAt ? '上次检测 ' + dateTime(x.lastRefreshAt) : ''].filter(Boolean).join(' · ') || '暂无记录'" class="fc-meta">
+              <span class="fc-meta-txt">{{ [lastChangeAt(x) ? '变化 ' + reltime(lastChangeAt(x)) : '', x.lastRefreshAt ? '检测 ' + fmtRefresh(x.lastRefreshAt) : ''].filter(Boolean).join(' · ') || '暂无记录' }}</span>
             </small>
           </div>
           <!-- 2026-10-16（审查 🔴1）：恢复展开入口 —— 卡片点击已改为「打开资料」，若不给展开留入口，`expanded` 永不置位 ⇒ 变化时间线与类型筛选（以及 /api/dashboard/tracked-changes）整体不可达 ✗ -->
@@ -428,11 +424,9 @@ onMounted(load);
 
 <style scoped>
 .tk { padding: 4px; }
-.tk-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-.tk-title h2 { font-size: 15px; font-weight: 700; margin: 0 0 2px; display: flex; align-items: center; gap: 6px; }
-.tk-title h2 .pi { color: var(--accent); font-size: 14px; }
-.tk-count { font-size: 11px; color: var(--text-dim); }
-.tk-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tk-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.tk-count { min-width: 0; }
+.tk-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: auto; }
 .tk-search { width: 190px; }
 .tk-input { flex: 1; min-width: 0; }
 
@@ -490,7 +484,7 @@ onMounted(load);
 .tc-time { font-size: 11px; color: var(--text); font-weight: 600; }
 .tc-date { font-size: 10px; color: var(--text-dim); }
 /* 5) 卡片：与其它列表一致的分隔与悬停反馈 */
-.tc-card { min-width: 0; flex: 1; background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 7px 9px; }
+.tc-card { min-width: 0; flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 7px 9px; }
 .tc-card:hover { border-color: var(--border); }
 /* 3) 内容列：占满剩余宽度、正文用主文本色（旧值仍为 dim + 删除线）*/
 .tc-body { margin-top: 5px; display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; color: var(--text); }
@@ -510,7 +504,7 @@ onMounted(load);
 
 @media (max-width: 899px) {
   .tk-search { width: 100%; order: 2; }
-  .tk-tools { order: 3; width: 100%; }
+  .tk-tools { order: 3; width: 100%; margin-left: 0; }
   .ta-box { height: 36px; }
   .tk-detail { margin-left: 0; }
   .tc-old, .tc-new { white-space: normal; }
@@ -529,7 +523,7 @@ onMounted(load);
 
 /* ── friend-page-2026-09-22（用户：「先按好友页的样式统一」）──────────────────
    以下样式与 FriendsView.vue 一致（同变量同数值 ✓），仅作用域在本组件 ✓ */
-.friend-card { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); cursor: pointer; transition: background 0.12s, border-color 0.12s; }
+.friend-card { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; transition: background 0.12s, border-color 0.12s; }
 .friend-card:hover { background: var(--surface-2); border-color: var(--accent); }
 .fc-text { min-width: 0; flex: 1; }
 .fc-text b { display: block; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -538,6 +532,8 @@ onMounted(load);
 .fc-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; transform: translateY(1px); }
 /* 2026-11-17 第 82 轮：状态文本单独成 flex item 才能截断（与好友页 .fc-st 同义）。 */
 .fc-st { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fc-meta { min-width: 0; }
+.fc-meta-txt { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .fc-plat {
   flex: none;

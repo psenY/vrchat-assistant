@@ -236,7 +236,23 @@ const statusText = (f) => {
     <div class="favs-head">
       <h2><i class="pi pi-star"></i> 收藏</h2>
       <span class="ui-badge-cnt fv-count">{{ (loading || pending > 0) ? '加载中…' : ((worlds ? worlds.length : 0) + (avatars ? avatars.length : 0) + (friends ? friends.length : 0)) + ' 项' }}</span>
+      <span class="ui-page-sub">云端世界、模型与好友收藏夹</span>
       <span class="fv-spacer"></span>
+      <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="reload" aria-label="刷新" />
+    </div>
+
+    <div class="ui-toolbar">
+      <div class="ui-seg fv-tabs" role="group" aria-label="收藏分类">
+        <button type="button" class="ui-seg-btn" :class="{ active: tab === 'worlds' }" :aria-pressed="(tab === 'worlds').toString()" @click="tab = 'worlds'">
+          <i class="pi pi-globe" aria-hidden="true"></i> 世界<span v-if="worlds"> ({{ worlds.length }})</span>
+        </button>
+        <button type="button" class="ui-seg-btn" :class="{ active: tab === 'avatars' }" :aria-pressed="(tab === 'avatars').toString()" @click="tab = 'avatars'">
+          <i class="pi pi-user-edit" aria-hidden="true"></i> 模型<span v-if="avatars"> ({{ avatars.length }})</span>
+        </button>
+        <button type="button" class="ui-seg-btn" :class="{ active: tab === 'friends' }" :aria-pressed="(tab === 'friends').toString()" @click="tab = 'friends'">
+          <i class="pi pi-users" aria-hidden="true"></i> 好友<span v-if="friends"> ({{ friends.length }})</span>
+        </button>
+      </div>
       <div class="ui-search fv-search">
         <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
         <input v-model="q" class="fv-input" placeholder="过滤收藏名称 / 作者 / ID…" aria-label="过滤收藏" />
@@ -244,18 +260,10 @@ const statusText = (f) => {
           <i class="pi pi-times"></i>
         </button>
       </div>
-      <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="reload" aria-label="刷新" />
     </div>
 
-    <Tabs v-model:value="tab" :scrollable="true">
-      <TabList>
-        <Tab value="worlds">世界<span v-if="worlds"> ({{ worlds.length }})</span></Tab>
-        <Tab value="avatars">模型<span v-if="avatars"> ({{ avatars.length }})</span></Tab>
-        <Tab value="friends">好友<span v-if="friends"> ({{ friends.length }})</span></Tab>
-      </TabList>
-      <TabPanels>
-        <!-- 世界收藏 -->
-        <TabPanel value="worlds">
+    <!-- 世界收藏 -->
+    <div v-show="tab === 'worlds'" class="fav-panel">
           <div v-if="loading && !worlds" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
           <div v-else-if="errs.worlds && !worlds" class="empty" style="padding:24px">
             <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
@@ -316,10 +324,10 @@ const statusText = (f) => {
               </div>
             </div>
           </div>
-        </TabPanel>
+    </div>
 
-        <!-- 模型收藏 -->
-        <TabPanel value="avatars">
+    <!-- 模型收藏 -->
+    <div v-show="tab === 'avatars'" class="fav-panel">
           <div v-if="loading && !avatars" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
           <div v-else-if="errs.avatars && !avatars" class="empty" style="padding:24px">
             <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
@@ -356,10 +364,10 @@ const statusText = (f) => {
               </div>
             </div>
           </div>
-        </TabPanel>
+    </div>
 
-        <!-- 好友收藏 -->
-        <TabPanel value="friends">
+    <!-- 好友收藏 -->
+    <div v-show="tab === 'friends'" class="fav-panel">
           <div v-if="loading && !friends" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
           <div v-else-if="errs.friends && !friends" class="empty" style="padding:24px">
             <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
@@ -390,9 +398,7 @@ const statusText = (f) => {
               </div>
             </div>
           </div>
-        </TabPanel>
-      </TabPanels>
-    </Tabs>
+    </div>
   </div>
 </template>
 
@@ -401,7 +407,9 @@ const statusText = (f) => {
 .favs-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .fv-count { font-size: 11px; }
 .fv-spacer { flex: 1; min-width: 8px; }
-.fv-search { width: 220px; }
+.fv-tabs { flex: none; }
+.fav-panel { min-width: 0; }
+.fv-search { margin-left: auto; width: 240px; }
 .fv-input { flex: 1; min-width: 0; height: 100%; background: transparent; border: none; outline: none; color: var(--text); font-size: 13px; font-family: inherit; }
 .fv-group { margin-bottom: 16px; }
 .fg-gear { background: none; border: none; color: var(--text-dim); cursor: pointer; font-size: 11px; margin-left: auto; padding: 2px 4px; border-radius: 4px; }
@@ -430,7 +438,7 @@ const statusText = (f) => {
 .mm-item:hover { background: var(--surface-3); }
 .mm-item:disabled { opacity: 0.5; cursor: default; }
 .mm-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.world-card { position: relative; min-width: 0; background: var(--surface); border: 1px solid var(--border-soft); border-radius: 8px; overflow: hidden; cursor: pointer; transition: border-color 0.12s; }
+.world-card { position: relative; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; cursor: pointer; transition: border-color 0.12s; }
 .world-card:hover { border-color: var(--accent); }
 .world-img { width: 100%; height: 84px; object-fit: cover; display: block; background: var(--surface-3); }
 .world-img-empty, .avatar-img-empty { display: flex; align-items: center; justify-content: center; color: var(--text-dim); }
@@ -441,14 +449,14 @@ const statusText = (f) => {
 .cat { background: var(--surface-3); border-radius: 6px; padding: 0 5px; line-height: 14px; }
 .fv .fav-friend .rm-btn { flex: none; margin-left: auto; width: 28px; height: 28px; min-width: 28px; min-height: 28px; padding: 0; border-radius: 8px; }
 .avatar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
-.avatar-card { position: relative; min-width: 0; background: var(--surface); border: 1px solid var(--border-soft); border-radius: 8px; overflow: hidden; cursor: pointer; transition: border-color 0.12s; }
+.avatar-card { position: relative; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; cursor: pointer; transition: border-color 0.12s; }
 .avatar-card:hover { border-color: var(--accent); }
 .avatar-img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: var(--surface-3); }
 .avatar-info { padding: 6px 7px; min-width: 0; }
 .avatar-info b { font-size: 12px; display: block; }
 .avatar-info .text-dim { font-size: 11px; }
 .fav-friend-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(216px, 1fr)); gap: 8px; }
-.fav-friend { min-width: 0; display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 8px; cursor: pointer; background: var(--surface); border: 1px solid var(--border-soft); transition: border-color 0.12s; }
+.fav-friend { min-width: 0; display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 8px; cursor: pointer; background: var(--surface); border: 1px solid var(--border); transition: border-color 0.12s; }
 .fav-friend:hover { border-color: var(--accent); }
 .fav-friend-av { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: none; }
 .fav-friend-av-empty { display: flex; align-items: center; justify-content: center; background: var(--surface-3); color: var(--text-dim); font-size: 14px; font-weight: 600; }
@@ -458,7 +466,7 @@ const statusText = (f) => {
 
 /* 移动端：收藏夹 chips 单行横向滚动（与动态页类型 chips 同处理） */
 @media (max-width: 899px) {
-  .fv-search { width: 100%; order: 4; }
+  .fv-search { width: 100%; margin-left: 0; }
   .fv-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
   .fv-chips::-webkit-scrollbar { display: none; }
   .fv .wc-actions .fv-act-btn, .fv .ac-fav-actions .fv-act-btn, .fv .fav-friend .rm-btn { width: 34px; height: 34px; min-width: 34px; min-height: 34px; }

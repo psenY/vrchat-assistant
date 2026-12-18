@@ -71,6 +71,8 @@ function offlineSince(f) {
   <div class="friends-view">
     <div class="fv-head">
       <h2><i class="pi pi-users"></i> 好友位置</h2>
+      <span class="ui-badge-cnt">在线 {{ (store.onlineFriends || []).length }} / {{ (store.friends || []).length }}</span>
+      <span class="ui-page-sub">按房间与在线状态分组</span>
     </div>
 
     <div class="fv-toolbar">
@@ -89,7 +91,6 @@ function offlineSince(f) {
           <span v-else-if="t.value === 'sworld' && sameWorld.length" class="fv-seg-cnt">{{ sameWorld.length }}</span>
         </button>
       </div>
-      <span class="ft-spacer"></span>
       <div class="ui-search fv-search">
         <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
         <input v-model="store.friendsSearch" placeholder="搜索好友…" class="fv-search-input" aria-label="搜索好友" />
@@ -162,6 +163,7 @@ function offlineSince(f) {
       <div v-for="(g, gi) in grouped.groups" :key="(g.worldId || g.label) + '#' + gi" class="fg">
         <div class="fg-head" title="折叠 / 展开" v-clickable="(e) => (toggleGroup('w:' + (g.worldId || g.label)))" >
           <img v-if="groupIcon(g)" :src="groupIcon(g)" class="fg-thumb" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
+          <i v-else class="pi fg-ico" :class="g.label === '私密实例' ? 'pi-lock' : (g.label === '网页端在线' ? 'pi-desktop' : 'pi-globe')" aria-hidden="true"></i>
           <span>{{ g.label }}</span>
           <span v-if="g.loc && !g.mixedRooms" class="fg-loc" v-clickable.stop="() => openInstance(g.locFrom || g.list[0].location)" :title="'查看房间信息'">{{ g.loc }}</span>
           <span v-if="g.mixedRooms" class="fg-mixed" :title="'该世界下有多个房间，成员分别在不同房间'">（{{ g.roomCount }} 个房间）</span>
@@ -192,6 +194,7 @@ function offlineSince(f) {
              生产实测 41 个离线好友，占好友页总高度的 3/4 —— 想找在线的人得先滚过一整屏离线名单。
              补上与其余分组完全一致的折叠交互（key 用 'offline'，与其它组的 key 风格一致）。 -->
         <div class="fg-head" title="折叠 / 展开" v-clickable="(e) => (toggleGroup('offline'))" >
+          <i class="pi pi-moon fg-ico" aria-hidden="true"></i>
           <span>离线</span>
           <span class="fg-count">{{ grouped.offline.length }}</span>
           <i class="pi fg-arrow" :class="isCollapsed('offline') ? 'pi-chevron-down' : 'pi-chevron-up'"></i>
@@ -237,11 +240,15 @@ function offlineSince(f) {
   line-height: 16px;
   font-variant-numeric: tabular-nums;
 }
-.ft-spacer { flex: 1; }
+.ui-seg-btn.active .fv-seg-cnt {
+  background: color-mix(in srgb, var(--on-accent) 22%, transparent);
+  color: var(--on-accent);
+}
 /* 搜索框与右侧好友栏搜索统一（使用 .ui-search 原语） */
 .fv-search {
   max-width: 240px;
   width: 100%;
+  margin-left: auto;
 }
 .fv-search-input { flex: 1; min-width: 0; }
 .fg { margin-bottom: 14px; }
@@ -252,27 +259,29 @@ function offlineSince(f) {
   border-radius: 5px;
   flex: none;
 }
+.fg-ico { font-size: 12px; color: var(--accent); flex: none; }
 .fg-head {
   display: flex;
   align-items: center;
   gap: 7px;
   font-size: 12px;
   font-weight: 700;
-  color: var(--text-dim);
+  color: var(--text);
   padding: 6px 10px;
   margin-bottom: 6px;
-  background: var(--surface);
-  border: 1px solid var(--border-soft);
-  border-left: 3px solid var(--border);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-left: 3px solid color-mix(in srgb, var(--accent) 55%, var(--border));
   cursor: pointer;
   user-select: none;
   border-radius: 8px;
   transition: background 0.12s, color 0.12s, border-color 0.12s;
 }
-.fg-head:hover { background: var(--surface-2); color: var(--text); border-color: var(--border); border-left-color: var(--accent); }
-.fg-head.accent { color: var(--accent); border-left-color: var(--accent); }
-.fg-arrow { flex: none; font-size: 9px; opacity: 0.7; margin-left: 2px; }
-.fg-count { margin-left: auto; flex: none; font-size: 10.5px; color: var(--text-dim); background: var(--surface-3); padding: 1px 7px; border-radius: 10px; }
+.fg-head:hover { background: var(--surface-3); color: var(--text); border-color: var(--border); border-left-color: var(--accent); }
+.fg-head.accent { border-left-color: var(--ok); background: color-mix(in srgb, var(--ok) 8%, var(--surface-2)); color: var(--text); }
+.fg-head.accent > .pi:first-child { color: var(--ok); }
+.fg-arrow { flex: none; font-size: 9px; opacity: 0.7; margin-left: auto; }
+.fg-count { flex: none; font-size: 10.5px; color: var(--text-dim); background: var(--surface-3); padding: 1px 7px; border-radius: 10px; }
 .fg-mixed {
   font-size: 11px;
   color: var(--text-dim);
@@ -310,7 +319,7 @@ function offlineSince(f) {
   min-width: 0;
   padding: 8px 10px;
   background: var(--surface);
-  border: 1px solid var(--border-soft);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   cursor: pointer;
   transition: background 0.12s, border-color 0.12s;
@@ -341,7 +350,7 @@ function offlineSince(f) {
   /* 移动端：tab 与搜索框换行，搜索框独占一行全宽（此前被 5 个 tab 挤压到 74px 不可用） */
   .fv-toolbar { flex-wrap: wrap; row-gap: 8px; }
   .fv-seg { width: 100%; }
-  .fv-search { max-width: none; flex: 1 1 100%; order: 3; }
+  .fv-search { max-width: none; flex: 1 1 100%; order: 3; margin-left: 0; }
   /* C1/C2：触屏目标加大 + 字号提升 */
   .fg-head { padding: 8px 9px; }
   .fg-head > span:nth-child(2) { font-size: 12.5px; }

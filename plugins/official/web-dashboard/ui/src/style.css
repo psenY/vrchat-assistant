@@ -449,6 +449,15 @@ html:root .p-button.p-button-success.p-button-text:not(:disabled):hover {
   color: var(--ok);
 }
 
+/* PrimeVue <Avatar> 兜底圆底与对比边框 */
+html:root .p-avatar {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface-3));
+  color: var(--text);
+  border: 1px solid var(--border);
+  font-weight: 600;
+  flex: none;
+}
+
 /* B5 弹窗内容超高时在视口内滚动（移动端尤其需要，100dvh 适配地址栏伸缩） */
 .p-dialog .p-dialog-content { max-height: calc(100dvh - 130px); overflow-y: auto; }
 
@@ -548,10 +557,10 @@ html:root .p-button.p-button-success.p-button-text:not(:disabled):hover {
 /* 筛选/分段 chips：统一的胶囊按钮 */
 .chip {
   border: 1px solid var(--border);
-  background: var(--surface-2);
+  background: var(--surface);
   color: var(--text-dim);
   border-radius: 999px;
-  padding: 4px 13px;
+  padding: 4px 12px;
   font-size: 12px;
   height: 28px;
   display: inline-flex;
@@ -565,7 +574,12 @@ html:root .p-button.p-button-success.p-button-text:not(:disabled):hover {
 }
 .chip:hover { border-color: var(--accent); color: var(--text); }
 .chip:active { transform: scale(0.96); opacity: 0.85; }
-.chip.active { background: var(--accent-solid); border-color: var(--accent-solid); color: var(--on-accent); }
+.chip.active {
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface-2));
+  border-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
 .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .chip-n { opacity: 0.75; font-size: 10px; margin-left: 3px; }
 .star-btn.active { background: transparent; border-color: var(--accent); color: var(--accent); }
@@ -578,9 +592,10 @@ html:root .p-button.p-button-success.p-button-text:not(:disabled):hover {
   align-items: center;
   gap: 2px;
   padding: 3px;
+  min-height: 34px;
   background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 9px;
   max-width: 100%;
 }
 .ui-seg-btn {
@@ -591,8 +606,8 @@ html:root .p-button.p-button-success.p-button-text:not(:disabled):hover {
   font-weight: 600;
   font-family: inherit;
   height: 26px;
-  padding: 0 11px;
-  border-radius: 7px;
+  padding: 0 12px;
+  border-radius: 6px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -604,9 +619,9 @@ html:root .p-button.p-button-success.p-button-text:not(:disabled):hover {
 .ui-seg-btn:hover { color: var(--text); }
 .ui-seg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ui-seg-btn.active {
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: 0 1px 3px var(--shadow-soft), inset 0 0 0 1px color-mix(in srgb, var(--accent) 42%, var(--border));
+  background: var(--accent-solid);
+  color: var(--on-accent);
+  box-shadow: 0 1px 3px var(--shadow-soft);
 }
 
 
@@ -792,7 +807,7 @@ button { font-family: inherit; }
 .stat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
 .stat-box {
   background: var(--surface);
-  border: 1px solid var(--border-soft);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 12px 14px;
   font-variant-numeric: tabular-nums;
@@ -958,6 +973,8 @@ html:root .p-tabpanels { background: transparent; padding: 14px 0 0; }
   padding: 1px 9px;
   line-height: 18px;
 }
+.ui-page-sub { font-size: 12px; color: var(--text-dim); font-weight: 400; line-height: 1.4; }
+.ui-divider { width: 1px; height: 18px; background: var(--border); flex: none; margin: 0 2px; }
 
 /* 快速搜索输入框 */
 .qs-input { width: 100%; }
