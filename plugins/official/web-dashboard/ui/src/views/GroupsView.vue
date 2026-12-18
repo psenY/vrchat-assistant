@@ -129,7 +129,9 @@ onMounted(async () => {
         <UiButton icon="pi-refresh" :loading="loading" title="刷新" @click="reload">刷新</UiButton>
       </template>
       <template #toolbar>
-        <UiSearchInput v-model="q" class="mg-search" placeholder="搜索群组名称 / 短码 / ID" aria-label="搜索群组" />
+        <div class="ui-toolbar-row">
+          <UiSearchInput v-model="q" class="mg-search" placeholder="搜索群组名称 / 短码 / ID" aria-label="搜索群组" />
+        </div>
       </template>
     </UiPageHeader>
 

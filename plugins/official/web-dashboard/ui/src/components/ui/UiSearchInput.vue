@@ -88,9 +88,13 @@ defineExpose({
 }
 .ui-search-box--sm {
   height: 32px;
+  min-height: 32px;
+  max-height: 32px;
 }
 .ui-search-box--md {
   height: 38px;
+  min-height: 38px;
+  max-height: 38px;
 }
 .ui-search-box:focus-within {
   border-color: var(--accent);

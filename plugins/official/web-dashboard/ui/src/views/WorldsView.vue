@@ -133,9 +133,13 @@ function hideImg(e) {
         <UiButton icon="pi-refresh" :loading="loading" title="刷新" @click="reload">刷新</UiButton>
       </template>
       <template #toolbar>
-        <UiSegmented v-model="sortBy" :options="SORT_OPTIONS" aria-label="足迹排序" />
-        <UiSearchInput v-model="q" class="ws-search" placeholder="过滤世界名" aria-label="过滤世界名" />
-        <UiChipGroup v-model="onlyFlags" :options="FLAG_OPTIONS" multiple aria-label="足迹筛选" />
+        <div class="ui-toolbar-row">
+          <UiSegmented v-model="sortBy" :options="SORT_OPTIONS" aria-label="足迹排序" />
+          <UiSearchInput v-model="q" class="ws-search" placeholder="过滤世界名" aria-label="过滤世界名" />
+        </div>
+        <div class="ui-toolbar-row">
+          <UiChipGroup v-model="onlyFlags" :options="FLAG_OPTIONS" multiple aria-label="足迹筛选" />
+        </div>
       </template>
     </UiPageHeader>
 
@@ -267,7 +271,7 @@ function hideImg(e) {
 
 <style scoped>
 .ws { min-width: 0; }
-.ws-search { flex: 1 1 200px; max-width: 320px; min-width: 140px; }
+.ws-search { flex: 1 1 200px; max-width: 320px; min-width: 140px; margin-left: auto; }
 .ws-fws { min-width: 0; }
 .ws-fws-toggle { display: inline-flex; align-items: center; gap: 8px; background: none; border: none; padding: 0; margin: 0; color: var(--text); font-family: inherit; cursor: pointer; min-width: 0; text-align: left; }
 .ws-fws-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-xs); }
@@ -305,7 +309,7 @@ function hideImg(e) {
 .ws-note { font-size: 11px; color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; display: block; }
 
 @media (max-width: 899px) {
-  .ws-search { max-width: none; flex-basis: 100%; }
+  .ws-search { max-width: none; flex-basis: 100%; margin-left: 0; }
   .ws-fws-list { grid-template-columns: 1fr; }
 }
 </style>

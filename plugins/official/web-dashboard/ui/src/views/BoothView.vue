@@ -248,17 +248,21 @@ onMounted(loadRecent);
         <UiButton v-if="favs.length > 0" icon="pi-copy" title="复制收藏清单（名称 价格 链接）" @click="exportFavs">导出收藏</UiButton>
       </template>
       <template #toolbar>
-        <UiSegmented v-model="tab" :options="TAB_OPTIONS" aria-label="素材视图" />
-        <UiSearchInput
-          v-model="q"
-          class="bh-search"
-          :loading="loading"
-          placeholder="搜索素材（日文/英文，如 avatar、衣装、3Dモデル）"
-          aria-label="搜索 BOOTH 素材"
-          @submit="doSearch"
-        />
-        <UiButton variant="primary" icon="pi-search" :loading="loading" @click="doSearch">搜索</UiButton>
-        <UiChipGroup v-if="tab === 'search'" v-model="sortBy" :options="SORT_OPTIONS" aria-label="结果排序" />
+        <div class="ui-toolbar-row">
+          <UiSegmented v-model="tab" :options="TAB_OPTIONS" aria-label="素材视图" />
+          <UiSearchInput
+            v-model="q"
+            class="bh-search"
+            :loading="loading"
+            placeholder="搜索素材（日文/英文，如 avatar、衣装、3Dモデル）"
+            aria-label="搜索 BOOTH 素材"
+            @submit="doSearch"
+          />
+          <UiButton variant="primary" icon="pi-search" :loading="loading" @click="doSearch">搜索</UiButton>
+        </div>
+        <div v-if="tab === 'search'" class="ui-toolbar-row">
+          <UiChipGroup v-model="sortBy" :options="SORT_OPTIONS" aria-label="结果排序" />
+        </div>
       </template>
     </UiPageHeader>
 

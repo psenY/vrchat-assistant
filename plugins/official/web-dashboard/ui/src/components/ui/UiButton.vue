@@ -77,17 +77,23 @@ const rightIconClass = computed(() => toIconClass(props.iconRight));
 
 .ui-btn--xs {
   height: 26px;
+  min-height: 26px;
+  max-height: 26px;
   padding: 0 9px;
   font-size: 11.5px;
   border-radius: var(--r-xs);
 }
 .ui-btn--sm {
   height: 32px;
+  min-height: 32px;
+  max-height: 32px;
   padding: 0 12px;
   font-size: 12.5px;
 }
 .ui-btn--md {
   height: 38px;
+  min-height: 38px;
+  max-height: 38px;
   padding: 0 16px;
   font-size: 13px;
 }

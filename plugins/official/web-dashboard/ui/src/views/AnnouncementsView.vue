@@ -143,8 +143,10 @@ onMounted(load);
         <UiButton icon="pi-refresh" :loading="loading" title="刷新" @click="load">刷新</UiButton>
       </template>
       <template #toolbar>
-        <UiChipGroup v-if="groupOptions.length > 2" v-model="groupFilter" :options="groupOptions" aria-label="按群组筛选" />
-        <UiSearchInput v-model="q" class="ga-search" placeholder="搜索群组 / 标题 / 内容" aria-label="搜索公告" />
+        <div class="ui-toolbar-row">
+          <UiChipGroup v-if="groupOptions.length > 2" v-model="groupFilter" :options="groupOptions" aria-label="按群组筛选" />
+          <UiSearchInput v-model="q" class="ga-search" placeholder="搜索群组 / 标题 / 内容" aria-label="搜索公告" />
+        </div>
       </template>
     </UiPageHeader>
 

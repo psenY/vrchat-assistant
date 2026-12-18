@@ -177,13 +177,15 @@ onMounted(load);
         <UiButton icon="pi-refresh" :loading="loading" title="刷新" aria-label="刷新" @click="load">刷新</UiButton>
       </template>
       <template #toolbar>
-        <UiChipGroup v-model="creatorSel" class="xw-creator-chips" :options="creatorOptions" aria-label="按博主筛选" />
-        <UiSearchInput
-          v-model="q"
-          class="xw-search"
-          placeholder="搜索世界 / 作者…"
-          aria-label="搜索推荐世界"
-        />
+        <div class="ui-toolbar-row">
+          <UiChipGroup v-model="creatorSel" class="xw-creator-chips" :options="creatorOptions" aria-label="按博主筛选" />
+          <UiSearchInput
+            v-model="q"
+            class="xw-search"
+            placeholder="搜索世界 / 作者…"
+            aria-label="搜索推荐世界"
+          />
+        </div>
       </template>
     </UiPageHeader>
 

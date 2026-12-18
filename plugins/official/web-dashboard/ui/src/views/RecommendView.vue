@@ -135,19 +135,21 @@ onMounted(load);
         <UiButton icon="pi-refresh" :loading="loading" title="刷新" aria-label="刷新" @click="load">刷新</UiButton>
       </template>
       <template #toolbar>
-        <UiSegmented
-          class="rc-theme"
-          :model-value="theme"
-          :options="THEME_OPTIONS"
-          aria-label="推荐主题"
-          @update:model-value="setTheme"
-        />
-        <UiSearchInput
-          v-model="q"
-          class="rc-search"
-          placeholder="搜索世界 / 作者 / 标签…"
-          aria-label="搜索推荐世界"
-        />
+        <div class="ui-toolbar-row">
+          <UiSegmented
+            class="rc-theme"
+            :model-value="theme"
+            :options="THEME_OPTIONS"
+            aria-label="推荐主题"
+            @update:model-value="setTheme"
+          />
+          <UiSearchInput
+            v-model="q"
+            class="rc-search"
+            placeholder="搜索世界 / 作者 / 标签…"
+            aria-label="搜索推荐世界"
+          />
+        </div>
       </template>
     </UiPageHeader>
 

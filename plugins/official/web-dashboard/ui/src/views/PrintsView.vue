@@ -236,8 +236,10 @@ function hideImg(e) {
         <UiButton icon="pi-refresh" :loading="loading" title="刷新" @click="load">刷新</UiButton>
       </template>
       <template #toolbar>
-        <UiSegmented v-model="tab" :options="TAB_OPTIONS" aria-label="媒体类型" />
-        <UiSearchInput v-model="q" class="pr-search" placeholder="过滤备注 / 世界 / ID" aria-label="过滤媒体" />
+        <div class="ui-toolbar-row">
+          <UiSegmented v-model="tab" :options="TAB_OPTIONS" aria-label="媒体类型" />
+          <UiSearchInput v-model="q" class="pr-search" placeholder="过滤备注 / 世界 / ID" aria-label="过滤媒体" />
+        </div>
       </template>
     </UiPageHeader>
 

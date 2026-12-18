@@ -383,7 +383,7 @@ button:focus-visible, a[href]:focus-visible, [role="button"]:focus-visible, [tab
 /* Shared Layout Primitives CSS */
 .ui-page { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .ui-toolbar { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.ui-toolbar-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.ui-toolbar-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; width: 100%; }
 .ui-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 14px 16px; min-width: 0; }
 .ui-card-interactive {
   background: var(--surface);

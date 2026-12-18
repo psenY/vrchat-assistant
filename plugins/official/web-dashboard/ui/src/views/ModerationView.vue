@@ -142,8 +142,10 @@ onMounted(load);
         <UiButton icon="pi-refresh" :loading="loading" title="刷新" @click="load">刷新</UiButton>
       </template>
       <template #toolbar>
-        <UiSegmented v-model="tab" :options="tabOptions" aria-label="列表筛选" />
-        <UiSearchInput v-model="q" placeholder="按玩家名或 usr_ ID 筛选…" aria-label="筛选屏蔽记录" />
+        <div class="ui-toolbar-row">
+          <UiSegmented v-model="tab" :options="tabOptions" aria-label="列表筛选" />
+          <UiSearchInput v-model="q" class="md-search" placeholder="按玩家名或 usr_ ID 筛选…" aria-label="筛选屏蔽记录" />
+        </div>
       </template>
     </UiPageHeader>
 
@@ -212,6 +214,11 @@ onMounted(load);
 </template>
 
 <style scoped>
+.md-search {
+  flex: 1 1 200px;
+  max-width: 320px;
+  margin-left: auto;
+}
 .md-warn {
   display: flex;
   align-items: center;
@@ -261,5 +268,12 @@ onMounted(load);
   gap: 8px;
   padding-top: 8px;
   border-top: 1px solid var(--border-soft);
+}
+@media (max-width: 899px) {
+  .md-search {
+    max-width: none;
+    flex-basis: 100%;
+    margin-left: 0;
+  }
 }
 </style>

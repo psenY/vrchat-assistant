@@ -129,8 +129,10 @@ onMounted(load);
         <UiButton icon="pi-refresh" :loading="loading" title="刷新" @click="load">刷新</UiButton>
       </template>
       <template #toolbar>
-        <UiSegmented v-model="tab" :options="TAB_OPTIONS" aria-label="模型类别筛选" />
-        <UiSearchInput v-model="q" class="av-search" placeholder="搜索模型名称 / 作者 / ID" aria-label="搜索模型" />
+        <div class="ui-toolbar-row">
+          <UiSegmented v-model="tab" :options="TAB_OPTIONS" aria-label="模型类别筛选" />
+          <UiSearchInput v-model="q" class="av-search" placeholder="搜索模型名称 / 作者 / ID" aria-label="搜索模型" />
+        </div>
       </template>
     </UiPageHeader>
 

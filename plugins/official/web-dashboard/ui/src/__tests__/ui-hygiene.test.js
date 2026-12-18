@@ -27,6 +27,102 @@ const readRaw = (f) => readFileSync(f, 'utf8');
 const EMOJI_RE = /[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u;
 const BANNED_PRIMEVUE = ['Button', 'Tag', 'Avatar', 'InputText', 'SelectButton', 'Tabs', 'TabList', 'TabPanel', 'Textarea', 'ProgressSpinner'];
 const BANNED_RE = new RegExp(`<(${BANNED_PRIMEVUE.join('|')})(?=[\\s/>])`, 'g');
+const DIRECT_TOOLBAR_FORBIDDEN = new Set(['UiSearchInput', 'UiSegmented', 'UiButton', 'UiChipGroup']);
+
+function findToolbarBlock(tpl) {
+  let i = 0;
+  let capturing = false;
+  let captureStart = -1;
+  let tplDepth = 0;
+  while (i < tpl.length) {
+    if (tpl[i] !== '<') {
+      i++;
+      continue;
+    }
+    const isClose = tpl[i + 1] === '/';
+    let j = i + (isClose ? 2 : 1);
+    const nameMatch = tpl.slice(j).match(/^([A-Za-z][A-Za-z0-9-]*)/);
+    if (!nameMatch) {
+      i++;
+      continue;
+    }
+    const name = nameMatch[1];
+    j += name.length;
+    let quote = null;
+    while (j < tpl.length) {
+      const ch = tpl[j];
+      if (quote) {
+        if (ch === quote) quote = null;
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === '>') {
+        break;
+      }
+      j++;
+    }
+    const attrs = tpl.slice(i + (isClose ? 2 : 1) + name.length, j);
+    const isSelfClose = !isClose && tpl[j - 1] === '/';
+    if (name.toLowerCase() === 'template') {
+      if (!capturing) {
+        if (!isClose && !isSelfClose && /(?:^|\s)#toolbar(?:\s|$|=)/.test(attrs)) {
+          capturing = true;
+          captureStart = j + 1;
+          tplDepth = 1;
+        }
+      } else if (isClose) {
+        tplDepth--;
+        if (tplDepth === 0) return tpl.slice(captureStart, i);
+      } else if (!isSelfClose) {
+        tplDepth++;
+      }
+    }
+    i = j + 1;
+  }
+  return null;
+}
+
+function getTopLevelToolbarTags(toolbarTpl) {
+  const direct = [];
+  let depth = 0;
+  let i = 0;
+  while (i < toolbarTpl.length) {
+    if (toolbarTpl[i] !== '<') {
+      i++;
+      continue;
+    }
+    const isClose = toolbarTpl[i + 1] === '/';
+    let j = i + (isClose ? 2 : 1);
+    const nameMatch = toolbarTpl.slice(j).match(/^([A-Za-z][A-Za-z0-9-]*)/);
+    if (!nameMatch) {
+      i++;
+      continue;
+    }
+    const name = nameMatch[1];
+    j += name.length;
+    let quote = null;
+    while (j < toolbarTpl.length) {
+      const ch = toolbarTpl[j];
+      if (quote) {
+        if (ch === quote) quote = null;
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === '>') {
+        break;
+      }
+      j++;
+    }
+    const isSelfClose = !isClose && toolbarTpl[j - 1] === '/';
+    i = j + 1;
+    if (name.toLowerCase() === 'template') continue;
+    if (isClose) {
+      if (depth > 0) depth--;
+    } else {
+      if (depth === 0) direct.push(name);
+      if (!isSelfClose) depth++;
+    }
+  }
+  return direct;
+}
 
 function stripComments(s) {
   return s.replace(/<!--[\s\S]*?-->/g, '');
@@ -150,5 +246,24 @@ describe('UI source hygiene', () => {
     }
     expect(imgHits).toEqual([]);
     expect(btnHits).toEqual([]);
+  });
+
+  it('8) <template #toolbar> in views wraps horizontal controls in an enclosing row container', () => {
+    const hits = [];
+    for (const f of viewFiles) {
+      const tpl = stripComments(getTemplate(readRaw(f)));
+      const tb = findToolbarBlock(tpl);
+      if (tb === null) continue;
+      const bad = getTopLevelToolbarTags(tb).filter((t) => DIRECT_TOOLBAR_FORBIDDEN.has(t));
+      if (bad.length) hits.push(`${rel(f)}: ${[...new Set(bad)].join(', ')}`);
+    }
+    expect(hits).toEqual([]);
+  });
+
+  it('9) UiSearchInput.vue locks max-height on .ui-search-box--sm and .ui-search-box--md', () => {
+    const src = readRaw(join(uiSrc, 'components/ui/UiSearchInput.vue'));
+    const styles = getStyles(src).join('\n');
+    expect(styles).toMatch(/\.ui-search-box--sm\s*\{[^}]*max-height\s*:\s*32px\b/);
+    expect(styles).toMatch(/\.ui-search-box--md\s*\{[^}]*max-height\s*:\s*38px\b/);
   });
 });
