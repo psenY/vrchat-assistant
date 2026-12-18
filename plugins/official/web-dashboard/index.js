@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseLimit, readJsonBody, sendHtml, sendJson } from './server/http.js';
-import { CACHE_TTLS, createDashboardState, getCached, setBoundedMap, setCached } from './server/state.js';
+import { CACHE_TTLS, attachPersistentCache, createDashboardState, getCached, getStale, persistGet, persistSet, setBoundedMap, setCached, singleflight } from './server/state.js';
 import { safeModeBlockIrreversible } from './server/safe-mode.js';
 import { registerSearchRoutes, userSearchSub } from './server/routes/search.js';
 import { readLoggerEntries, loggerFileInfo } from './server/logger-file.js';
@@ -85,19 +85,8 @@ const GROUP_INST_TTL = 2 * 60_000;
 const GROUP_INFO_MAX = 150;
 const GROUP_INST_MAX = 150;
 
-// 周报缓存：get_weekly_report 同屏匹配较重（~5s），按 days 缓存 5 分钟
-const weeklyCache = new Map();
-const WEEKLY_TTL = 5 * 60_000;
-const WEEKLY_MAX = 32;
-
-// 世界推荐缓存：recommend_worlds 含 PlanetVRC 拉取（首拉 ~11s），按 theme 缓存 15 分钟
-const recCache = new Map();
-const REC_TTL = 15 * 60_000;
-const REC_MAX = 32;
-
-// 我的群组缓存：get_user_groups 约 2 个限流请求，5 分钟
+// 我的群组缓存：group-posts 帖子低频变更缓存
 const groupsCache = new Map();
-const GROUPS_TTL = 5 * 60_000;
 const GROUPS_MAX = 150;
 
 // 社区活动缓存：fetch_community_events 含群组挖掘/外部拉取（首拉 ~48s），按 window 缓存 30 分钟
@@ -125,6 +114,7 @@ export default function register(api) {
   if (typeof api.health === 'function') api.health({ dashboardUi: uiStatus });
 
   const dashboardState = createDashboardState();
+  attachPersistentCache(dashboardState, api);
   const { homeFavorites: homeFavCache } = dashboardState;
   const HOME_FAV_TTL = CACHE_TTLS.homeFavorites;
   let disposed = false;
@@ -168,43 +158,43 @@ export default function register(api) {
         // （/auth/user → /instances/... → friends），实测 13.2s / 10.4s。
         const hit = getCached(dashboardState, 'playerList');
         if (hit) return sendJson(res, hit);
-        const me = await api.vrchat.fetch('/auth/user').catch(() => null);
-        const myLoc = (me && me.location) || '';
-        if (!myLoc || myLoc === 'offline' || !myLoc.includes(':')) {
-          const payload = { inInstance: false, location: myLoc || 'offline' };
-          setCached(dashboardState, 'playerList', payload);
-          return sendJson(res, payload);
-        }
-        const [worldId, instFull] = myLoc.split(':');
-        const instRes = await api.vrchat.fetch(`/instances/${encodeURIComponent(worldId)}:${encodeURIComponent(instFull)}`).catch(() => null);
-        const fr = await api.consume('dashboard.friends').catch(() => null);
-        const friends = Array.isArray(fr) ? fr : ((fr && fr.friends) || []);
-        const players = friends
-          .filter(f => f.isOnline && (f.location || '') === myLoc)
-          .map(f => ({ userId: f.userId, displayName: f.displayName, platform: f.platform, status: f.status, statusDescription: f.statusDescription, avatarUrl: f.avatarUrl, userIcon: f.userIcon, trustLevel: f.trustLevel }));
-        const inst = instRes || {};
-        const world = {
-          worldId,
-          name: inst.name || (inst.world && inst.world.name) || '',
-          imageUrl: (inst.world && (inst.world.imageUrl || inst.world.thumbnailImageUrl)) || '',
-          authorName: (inst.world && inst.world.authorName) || '',
-        };
-        const payload = {
-          inInstance: true,
-          location: myLoc,
-          world,
-          instance: {
-            id: inst.id || myLoc,
-            type: inst.type || '',
-            region: inst.region || '',
-            nUsers: (inst.n_users ?? inst.userCount) || 0,
-            capacity: inst.capacity || inst.recommendedCapacity || 0,
-            platforms: inst.platforms || null,
-          },
-          players,
-          friendsInInstance: players.length,
-        };
-        setCached(dashboardState, 'playerList', payload);
+        const payload = await singleflight(dashboardState, 'playerList', async () => {
+          const me = await api.vrchat.fetch('/auth/user').catch(() => null);
+          const myLoc = (me && me.location) || '';
+          if (!myLoc || myLoc === 'offline' || !myLoc.includes(':')) {
+            return setCached(dashboardState, 'playerList', { inInstance: false, location: myLoc || 'offline' });
+          }
+          const [worldId, instFull] = myLoc.split(':');
+          const instRes = await api.vrchat.fetch(`/instances/${encodeURIComponent(worldId)}:${encodeURIComponent(instFull)}`).catch(() => null);
+          const fr = await api.consume('dashboard.friends').catch(() => null);
+          const friends = Array.isArray(fr) ? fr : ((fr && fr.friends) || []);
+          const players = friends
+            .filter(f => f.isOnline && (f.location || '') === myLoc)
+            .map(f => ({ userId: f.userId, displayName: f.displayName, platform: f.platform, status: f.status, statusDescription: f.statusDescription, avatarUrl: f.avatarUrl, userIcon: f.userIcon, trustLevel: f.trustLevel }));
+          const inst = instRes || {};
+          const world = {
+            worldId,
+            name: inst.name || (inst.world && inst.world.name) || '',
+            imageUrl: (inst.world && (inst.world.imageUrl || inst.world.thumbnailImageUrl)) || '',
+            authorName: (inst.world && inst.world.authorName) || '',
+          };
+          const out = {
+            inInstance: true,
+            location: myLoc,
+            world,
+            instance: {
+              id: inst.id || myLoc,
+              type: inst.type || '',
+              region: inst.region || '',
+              nUsers: (inst.n_users ?? inst.userCount) || 0,
+              capacity: inst.capacity || inst.recommendedCapacity || 0,
+              platforms: inst.platforms || null,
+            },
+            players,
+            friendsInInstance: players.length,
+          };
+          return setCached(dashboardState, 'playerList', out);
+        });
         sendJson(res, payload);
       } catch (e) {
         sendJson(res, { inInstance: false, error: String(e.message || e) });
@@ -350,27 +340,21 @@ export default function register(api) {
       ]);
       let favoriteFriends = null;
       const now = Date.now();
+      const refreshHomeFav = () => singleflight(dashboardState, 'homeFavorites', async () => {
+        const ov = await api.tools.call('get_favorite_friends_locations', {});
+        const fav = (ov && ov.mode === 'overview' && ov.groups && ov.groups.length)
+          ? await api.tools.call('get_favorite_friends_locations', { groupName: ov.groups[0].groupName }).catch(() => ov)
+          : ov;
+        return setCached(dashboardState, 'homeFavorites', fav);
+      });
       if (now - homeFavCache.at < HOME_FAV_TTL && homeFavCache.data) {
         favoriteFriends = homeFavCache.data;
       } else if (homeFavCache.data) {
-        const stale = homeFavCache.data;
-        (async () => {
-          try {
-            const ov2 = await api.tools.call('get_favorite_friends_locations', {});
-            const f2 = (ov2 && ov2.mode === 'overview' && ov2.groups && ov2.groups.length)
-              ? await api.tools.call('get_favorite_friends_locations', { groupName: ov2.groups[0].groupName }).catch(() => ov2)
-              : ov2;
-            setCached(dashboardState, 'homeFavorites', f2, Date.now());
-          } catch {}
-        })();
-        favoriteFriends = stale;
+        refreshHomeFav().catch(() => {});
+        favoriteFriends = homeFavCache.data;
       } else {
         try {
-          const ov = await api.tools.call('get_favorite_friends_locations', {});
-          favoriteFriends = (ov && ov.mode === 'overview' && ov.groups && ov.groups.length)
-            ? await api.tools.call('get_favorite_friends_locations', { groupName: ov.groups[0].groupName }).catch(() => ov)
-            : ov;
-          setCached(dashboardState, 'homeFavorites', favoriteFriends, now);
+          favoriteFriends = await refreshHomeFav();
         } catch {
           favoriteFriends = homeFavCache.data || null;
         }
@@ -594,7 +578,7 @@ export default function register(api) {
     },
   });
 
-  // 周报（复用 MCP 工具 get_weekly_report，纯本地计算；同屏匹配较重 ~5s，按 days 缓存 5 分钟）
+  // 周报（复用 MCP 工具 get_weekly_report，纯本地计算；同屏匹配较重 ~5s，按 days 持久化 SWR 缓存 10 分钟）
   api.http.registerRoute({
     method: 'GET',
     path: '/api/dashboard/weekly-report',
@@ -602,12 +586,20 @@ export default function register(api) {
       try {
         const url = new URL(req.url, 'http://localhost');
         const days = Math.min(Math.max(Number(url.searchParams.get('days')) || 7, 1), 90);
-        const ck = `weekly:${days}`;
-        const hit = weeklyCache.get(ck);
-        if (hit && Date.now() - hit.at < WEEKLY_TTL) return sendJson(res, hit.data);
-        const r = await api.tools.call('get_weekly_report', { days });
-        setBoundedMap(weeklyCache, ck, { at: Date.now(), data: r }, WEEKLY_MAX, WEEKLY_TTL);
-        sendJson(res, r);
+        const ck = `weeklyReport:${days}d`;
+        const cached = persistGet(dashboardState, ck);
+        const refresh = () => singleflight(dashboardState, ck, async () => {
+          const r = await api.tools.call('get_weekly_report', { days });
+          return persistSet(dashboardState, ck, r);
+        });
+        if (cached && Date.now() - cached.at < CACHE_TTLS.weeklyReport) {
+          return sendJson(res, cached.data);
+        }
+        if (cached && cached.data) {
+          refresh().catch(() => {});
+          return sendJson(res, cached.data);
+        }
+        sendJson(res, await refresh());
       } catch (e) {
         sendJson(res, { error: String(e.message || e) });
       }
@@ -701,6 +693,7 @@ export default function register(api) {
         tmpPath = path.join(os.tmpdir(), 'dash_gal_' + Date.now() + '.png');
         fs.writeFileSync(tmpPath, buf);
         const r = await api.tools.call('upload_gallery_image', { imagePath: tmpPath });
+        try { setCached(dashboardState, 'gallery', null, 0); } catch {}
         sendJson(res, r);
       } catch (e) {
         sendJson(res, { ok: false, error: String(e.message || e) });
@@ -721,6 +714,7 @@ export default function register(api) {
         if (!fileId.startsWith('file_')) return sendJson(res, { ok: false, error: 'bad-params: 需要 file_ 开头的 fileId' });
         if (await safeModeBlockIrreversible(api, res, '删除画廊图片')) return;
         const r = await api.tools.call('remove_gallery_image', { fileId, confirm: true });
+        try { setCached(dashboardState, 'gallery', null, 0); } catch {}
         sendJson(res, r);
       } catch (e) {
         sendJson(res, { ok: false, error: String(e.message || e) });
@@ -728,7 +722,7 @@ export default function register(api) {
     },
   });
 
-  // 画廊（VRChat Plus 资料展示图，get_gallery_images 工具；按需实时拉取）
+  // 画廊（VRChat Plus 资料展示图，get_gallery_images 工具；持久化 SWR + singleflight）
   api.http.registerRoute({
     method: 'GET',
     path: '/api/dashboard/gallery',
@@ -736,16 +730,18 @@ export default function register(api) {
       try {
         const url = new URL(req.url, 'http://localhost');
         const limit = parseLimit(url.searchParams.get('limit') || 100, 100, 100);
-        // 2026-11-17 第 200 轮：加缓存。此前与 prints 同型（无缓存），
-        // 直接测两次 8.14s / 10.37s —— 每次都走 VRChat API。
         const hit = getCached(dashboardState, 'gallery');
-        if (hit) {
-          api.tools.call('get_gallery_images', { limit }).then((r) => setCached(dashboardState, 'gallery', r)).catch(() => {});
-          return sendJson(res, hit);
+        if (hit) return sendJson(res, hit);
+        const refresh = () => singleflight(dashboardState, 'gallery', async () => {
+          const r = await api.tools.call('get_gallery_images', { limit });
+          return setCached(dashboardState, 'gallery', r);
+        });
+        const stale = getStale(dashboardState, 'gallery');
+        if (stale) {
+          refresh().catch(() => {});
+          return sendJson(res, stale);
         }
-        const r = await api.tools.call('get_gallery_images', { limit });
-        setCached(dashboardState, 'gallery', r);
-        sendJson(res, r);
+        sendJson(res, await refresh());
       } catch (e) {
         sendJson(res, { images: [], error: String(e.message || e) });
       }
@@ -854,6 +850,9 @@ export default function register(api) {
             method: 'POST',
             body: { type: 'avatar', favoriteId: avatarId, tags: ['avatars1'] },
           });
+          if (r) {
+            try { setCached(dashboardState, 'favoriteAvatars', null, 0); setCached(dashboardState, 'avatars', null, 0); } catch {}
+          }
           sendJson(res, { ok: !!r, avatarId, favorite: true });
         } else {
           // #162：取消收藏=云端不可逆（DELETE /favorites/{id}），safe-mode 下拦截（此前漏网）
@@ -863,6 +862,7 @@ export default function register(api) {
           const hit = (Array.isArray(favs) ? favs : []).find((f) => f.favoriteId === avatarId);
           if (!hit) return sendJson(res, { ok: true, avatarId, favorite: false, already: true });
           await api.vrchat.fetch('/favorites/' + encodeURIComponent(hit.id), { method: 'DELETE' });
+          try { setCached(dashboardState, 'favoriteAvatars', null, 0); setCached(dashboardState, 'avatars', null, 0); } catch {}
           sendJson(res, { ok: true, avatarId, favorite: false });
         }
       } catch (e) {
@@ -891,6 +891,7 @@ export default function register(api) {
         tmpPath = path.join(os.tmpdir(), 'dash_upload_' + Date.now() + '.png');
         fs.writeFileSync(tmpPath, buf);
         const r = await api.tools.call('upload_print', { imagePath: tmpPath, note });
+        try { setCached(dashboardState, 'prints', null, 0); } catch {}
         sendJson(res, r);
       } catch (e) {
         sendJson(res, { ok: false, error: String(e.message || e) });
@@ -911,6 +912,7 @@ export default function register(api) {
         if (!printId.startsWith('prnt_')) return sendJson(res, { ok: false, error: 'bad-params: 需要 prnt_ 开头的 printId' });
         if (await safeModeBlockIrreversible(api, res, '删除照片')) return;
         const r = await api.tools.call('remove_print', { printId, confirm: true });
+        try { setCached(dashboardState, 'prints', null, 0); } catch {}
         sendJson(res, r);
       } catch (e) {
         sendJson(res, { ok: false, error: String(e.message || e) });
@@ -918,7 +920,7 @@ export default function register(api) {
     },
   });
 
-  // 相册（VRChat Plus 照片，get_prints 工具；按需实时拉取）
+  // 相册（VRChat Plus 照片，get_prints 工具；持久化 SWR + singleflight）
   api.http.registerRoute({
     method: 'GET',
     path: '/api/dashboard/prints',
@@ -926,17 +928,18 @@ export default function register(api) {
       try {
         const url = new URL(req.url, 'http://localhost');
         const limit = parseLimit(url.searchParams.get('limit') || 100, 100, 100);
-        // 2026-11-17 第 199 轮：加缓存。此前**每次**都走 VRChat API（实测 3.1-6.4s），
-        // 前端 prints 视图因此是 23 个视图里最慢的（3155ms，98% 花在这个接口）。
-        // 与 favorites 同款 stale-while-revalidate：有旧缓存先秒回，后台刷新。
         const hit = getCached(dashboardState, 'prints');
-        if (hit) {
-          api.tools.call('get_prints', { limit }).then((r) => setCached(dashboardState, 'prints', r)).catch(() => {});
-          return sendJson(res, hit);
+        if (hit) return sendJson(res, hit);
+        const refresh = () => singleflight(dashboardState, 'prints', async () => {
+          const r = await api.tools.call('get_prints', { limit });
+          return setCached(dashboardState, 'prints', r);
+        });
+        const stale = getStale(dashboardState, 'prints');
+        if (stale) {
+          refresh().catch(() => {});
+          return sendJson(res, stale);
         }
-        const r = await api.tools.call('get_prints', { limit });
-        setCached(dashboardState, 'prints', r);
-        sendJson(res, r);
+        sendJson(res, await refresh());
       } catch (e) {
         sendJson(res, { prints: [], error: String(e.message || e) });
       }
@@ -965,7 +968,7 @@ export default function register(api) {
     },
   });
 
-  // 世界推荐（多源融合 recommend_worlds；Planet 拉取较重，按 theme 缓存 5 分钟）
+  // 世界推荐（多源融合 recommend_worlds；按 theme 持久化 SWR 缓存 15 分钟）
   api.http.registerRoute({
     method: 'GET',
     path: '/api/dashboard/recommend-worlds',
@@ -973,12 +976,20 @@ export default function register(api) {
       try {
         const url = new URL(req.url, 'http://localhost');
         const theme = ['default', 'sleep', 'chat', 'onsen', 'game'].includes(url.searchParams.get('theme')) ? url.searchParams.get('theme') : 'default';
-        const ck = `rec:${theme}`;
-        const hit = recCache.get(ck);
-        if (hit && Date.now() - hit.at < REC_TTL) return sendJson(res, hit.data);
-        const r = await api.tools.call('recommend_worlds', { theme, limit: 10, detail: true });
-        setBoundedMap(recCache, ck, { at: Date.now(), data: r }, REC_MAX, REC_TTL);
-        sendJson(res, r);
+        const ck = `recommend:${theme}`;
+        const cached = persistGet(dashboardState, ck);
+        const refresh = () => singleflight(dashboardState, ck, async () => {
+          const r = await api.tools.call('recommend_worlds', { theme, limit: 10, detail: true });
+          return persistSet(dashboardState, ck, r);
+        });
+        if (cached && Date.now() - cached.at < CACHE_TTLS.recommendWorlds) {
+          return sendJson(res, cached.data);
+        }
+        if (cached && cached.data) {
+          refresh().catch(() => {});
+          return sendJson(res, cached.data);
+        }
+        sendJson(res, await refresh());
       } catch (e) {
         sendJson(res, { error: String(e.message || e), recommended: [] });
       }
@@ -1018,43 +1029,57 @@ export default function register(api) {
     },
   });
 
-  // 我的群组（get_user_groups，~2 个限流请求，缓存 5 分钟；详情由 GroupDialog 走 /group 缓存）
+  // 我的群组（get_user_groups，持久化 SWR 缓存 10 分钟；详情由 GroupDialog 走 /group 缓存）
   api.http.registerRoute({
     method: 'GET',
     path: '/api/dashboard/my-groups',
     handler: async (_req, res) => {
       try {
-        const hit = groupsCache.get('mine');
-        if (hit && Date.now() - hit.at < GROUPS_TTL) return sendJson(res, hit.data);
-        const r = await api.tools.call('get_user_groups', {});
-        // 群头像 iconUrl 走本地图片代理（<img> 无需 token、国内可加载）
-        const groups = (r && r.groups) || [];
-        for (const g of groups) {
-          if (g.iconUrl) g.iconUrl = imgProxyInline(g.iconUrl);
+        const cached = getCached(dashboardState, 'myGroups');
+        if (cached) return sendJson(res, cached);
+        const refresh = () => singleflight(dashboardState, 'myGroups', async () => {
+          const r = await api.tools.call('get_user_groups', {});
+          // 群头像 iconUrl 走本地图片代理（<img> 无需 token、国内可加载）
+          const groups = (r && r.groups) || [];
+          for (const g of groups) {
+            if (g.iconUrl) g.iconUrl = imgProxyInline(g.iconUrl);
+          }
+          return setCached(dashboardState, 'myGroups', r);
+        });
+        const stale = getStale(dashboardState, 'myGroups');
+        if (stale) {
+          refresh().catch(() => {});
+          return sendJson(res, stale);
         }
-        setBoundedMap(groupsCache, 'mine', { at: Date.now(), data: r }, GROUPS_MAX, GROUPS_TTL);
-        sendJson(res, r);
+        sendJson(res, await refresh());
       } catch (e) {
         sendJson(res, { groups: [], error: String(e.message || e) });
       }
     },
   });
 
-  // 收到的群组邀请（get_group_invites，self-only；缓存 5 分钟）
+  // 收到的群组邀请（get_group_invites，self-only；持久化 SWR 缓存 5 分钟）
   api.http.registerRoute({
     method: 'GET',
     path: '/api/dashboard/group-invites',
     handler: async (_req, res) => {
       try {
-        const hit = groupsCache.get('invites');
-        if (hit && Date.now() - hit.at < GROUPS_TTL) return sendJson(res, hit.data);
-        const r = await api.tools.call('get_group_invites', {});
-        const data = { invites: (r && r.invites) || [], total: (r && r.total) || 0 };
-        for (const g of data.invites) {
-          if (g.iconUrl) g.iconUrl = imgProxyInline(g.iconUrl);
+        const cached = getCached(dashboardState, 'groupInvites');
+        if (cached) return sendJson(res, cached);
+        const refresh = () => singleflight(dashboardState, 'groupInvites', async () => {
+          const r = await api.tools.call('get_group_invites', {});
+          const data = { invites: (r && r.invites) || [], total: (r && r.total) || 0 };
+          for (const g of data.invites) {
+            if (g.iconUrl) g.iconUrl = imgProxyInline(g.iconUrl);
+          }
+          return setCached(dashboardState, 'groupInvites', data);
+        });
+        const stale = getStale(dashboardState, 'groupInvites');
+        if (stale) {
+          refresh().catch(() => {});
+          return sendJson(res, stale);
         }
-        setBoundedMap(groupsCache, 'invites', { at: Date.now(), data }, GROUPS_MAX, GROUPS_TTL);
-        sendJson(res, data);
+        sendJson(res, await refresh());
       } catch (e) {
         sendJson(res, { invites: [], error: String(e.message || e) });
       }

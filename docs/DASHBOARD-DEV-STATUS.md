@@ -1434,3 +1434,15 @@ status；`user-update + trust_level` 也是 status ⇒ `trustLevel` 只认 `frie
   - `plugins/official/web-dashboard/ui/src/views/TrackedView.vue`：重构为桌面端双栏工作台（左侧搜索/筛选/排序名单栏 + 右侧复用 `DefineInspector` 详情工作台）与移动端右侧 `<Drawer>` 详情抽屉，集成行内可编辑备注卡片与头像/简介/状态/位置可视化前后变动对比时间线。
   - `plugins/official/web-dashboard/ui/src/views/FeedView.vue`：引入移动优先紧凑顶栏、单行横向滚动快捷筛选条、已激活高级筛选胶囊与底部 `<Drawer>` 筛选面板；为桌面时间线行与移动端卡片提供统一点击展开详情（`UiFactList` + 快捷操作）及触达扫描上限时的「继续向前查找」引导横幅；同步更新 `test/uicon-rule-toplevel.test.mjs` 适配重构后的 `.fv-uicon` 规则守卫。
 - **新增测试与验证**：新增 `ui/src/__tests__/store-feed-cap.test.js`、`ui/src/__tests__/tracked-and-feed-redesign.test.js` 与 `test/image-proxy-resilience.test.mjs`；UI Vitest、UI 单文件构建、根目录全量单测与 CI 漂移/脱敏/格式门禁均通过。
+
+
+## 2026-12-18 Web Dashboard 五层全栈性能优化
+
+围绕 SQLite 存储引擎、核心服务层、插件持久化缓存、HTTP 传输与 Vue 3 前端交互完成五层全栈性能优化：
+
+- **Layer 1 — SQLite 引擎调优与复合索引（`core/storage.js`）**：开启 `PRAGMA synchronous = NORMAL`、`cache_size = -65536`（64MB）、`mmap_size = 268435456`（256MB）、`temp_store = MEMORY` 及启动期 `PRAGMA optimize`；新增三组高频复合索引 `idx_events_type_subtype_time(type, content_subtype, created_at DESC)`、`idx_events_user_type_id(user_id, type, id DESC)`、`idx_events_created_type_user(created_at, type, user_id)`；引入容量 256 的预编译语句 LRU 缓存（`_stmtCache`）并在 `close()` 时清理。
+- **Layer 2 — 核心服务 N+1 消除与水位线记忆化（`core/dashboard-services.js`）**：`dashboard.events` 复用 `content_subtype` 生成列走索引过滤、按需懒加载 `invitem:*`、将 `previousLocationOf` 改为带 `prevLocLRU`（4000 条）的轻量查询、将好友头像历史回填改为增量追赶时间线（`iconTimelineCache` + 二分查找）；为 `eventsRange`、`unfilteredTotal`、`hotEventsPageCache`、`stats`、`friendWorldStats`、`recentWorlds`、`activityHeatmap`、`gameSessions` 与 `trackedNonFriends` 建立基于事件/追踪水位线与异步回填版本号（`eventsMetaRev` / `trackedWatermark`）的有界内存记忆化，避免陈旧缓存屏蔽后台世界名预热或权威好友表变更。
+- **Layer 3 — 持久化 SQLite SWR 缓存与并发合并（`plugins/official/web-dashboard/server/state.js`、`index.js`、`routes/favorites.js`、`routes/avatars.js`、`routes/social.js`）**：通过 `attachPersistentCache` 将 `plg_web-dashboard_cache` 接入核心缓存读写并跨重启持久化恢复；为 `weeklyReport`、`coPlay`、`favorites`、`avatars`、`prints`、`gallery`、`myGroups`、`moderation`、`recentWorlds`、`stats`、`activityHeatmap`、`tracked`、`friendWorldStats` 等高成本路由统一接入 `singleflight` 并发去重与 SWR 后台静默刷新。
+- **Layer 4 — HTTP 传输压缩优化（`plugins/official/web-dashboard/server/http.js`）**：`sendHtml` 优先协商 Brotli `br`（`BROTLI_PARAM_QUALITY: 6`）并兼容 `gzip`（`level: 9`）与 `Vary: Accept-Encoding` + `ETag` `304` 校验；`sendJson` 将压缩级别调优为 `gzip level: 1` 降低同步压缩 CPU 耗时。
+- **Layer 5 — 前端视图保活与请求/渲染去抖（`plugins/official/web-dashboard/ui/src/`）**：`App.vue` 通过 `<KeepAlive :max="8">` 缓存最近访问视图实例并同步 `main.js` 全局 `route` 导航钩子；`store.js` 移除 `setView` 切换节流延迟并保持并发安全；`api.js` 为 `GET` 请求增加 `inFlightGets` 并发去重；`FeedView.vue` 将滚动监听器标记为 `{ passive: true }`，`style.css` 对 `.fv-row` / `.ev-mcard` / `.fc` / `.wc` 等高频长列表卡片启用 `content-visibility: auto`。
+- **测试与护栏同步**：新增 `test/perf-storage-and-cache.test.mjs` 与 `ui/src/__tests__/perf-frontend.test.js`，更新 `test/dashboard-http-etag.test.mjs` 同时覆盖 `gzip` 与 `br` 的 `304` 协商路径。

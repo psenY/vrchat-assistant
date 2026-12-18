@@ -1,8 +1,9 @@
 import { parseLimit, readJsonBody, sendJson } from '../http.js';
-import { getCached, setBoundedMap, setCached } from '../state.js';
+import { getCached, getStale, setBoundedMap, setCached, singleflight } from '../state.js';
 
 // /auth/user 结果缓存：uid 与当前模型短时间内不变，避免每次冷缓存都串行多 1 个限流请求
 let meCache = { at: 0, data: null };
+let meInflight = null;
 // 2026-11-17 第 109 轮：30s → 5min。
 // 依据：
 //  ① 实测 /me 冷缓存 **5.85s**（loadMe 打 VRChat /auth/user，限流队列）
@@ -12,11 +13,26 @@ let meCache = { at: 0, data: null };
 //  ④ index.js:1110 的注释本来就写着「复用 avatars.js 的 5min /auth/user 缓存」——
 //     实现与注释不符，这里按注释的语义对齐。
 const ME_TTL = 300_000;
+function refreshMe(api) {
+  if (meInflight) return meInflight;
+  meInflight = Promise.resolve()
+    .then(() => api.vrchat.fetch('/auth/user'))
+    .then((me) => {
+      meCache = { at: Date.now(), data: me };
+      return me;
+    })
+    .finally(() => {
+      meInflight = null;
+    });
+  return meInflight;
+}
 export async function loadMe(api, fresh = false) {
   if (!fresh && meCache.data && Date.now() - meCache.at < ME_TTL) return meCache.data;
-  const me = await api.vrchat.fetch('/auth/user');
-  meCache = { at: Date.now(), data: me };
-  return me;
+  if (!fresh && meCache.data) {
+    refreshMe(api).catch(() => {});
+    return meCache.data;
+  }
+  return refreshMe(api);
 }
 
 // 拉取我的模型列表 + 收藏 + 当前使用（内部：auth/user → avatars 串行，favorites 并行）
@@ -170,24 +186,29 @@ export function registerAvatarRoutes(api, dashboardState) {
     handler: async (_req, res) => {
       const cached = getCached(dashboardState, 'moderation');
       if (cached) return sendJson(res, cached);
-      // 2026-12-07：数据源从 `/auth/user/blocked` + `/auth/user/muted` 改为
-      // `GET /auth/user/playermoderations?type=block|mute`。
-      // 旧端点（blocked / muted）在社区 VRChat API 规范 v1.23.0 的 245 条 path 里不存在，
-      // 实测稳定 404（UI 侧注释 ModerationView.vue:16-20 与 ui/src/null-vs-empty.test.js:7 早已记录），
-      // 但后端数据源一直没跟着改 ⇒ 屏蔽页永远显示「暂无屏蔽记录」（把 404 说成「你没屏蔽人」）。
-      const [blocked, muted] = await Promise.allSettled([
-        api.vrchat.fetch('/auth/user/playermoderations?type=block'),
-        api.vrchat.fetch('/auth/user/playermoderations?type=mute'),
-      ]);
-      const normalize = (arr, want) => (Array.isArray(arr)
-        ? arr.filter((m) => matchesModerationType(m, want)).map(normalizePlayerModeration).filter(Boolean)
-        : []);
-      const payload = {
-        blocked: blocked.status === 'fulfilled' ? normalize(blocked.value, 'block') : null,
-        muted: muted.status === 'fulfilled' ? normalize(muted.value, 'mute') : null,
-      };
-      setCached(dashboardState, 'moderation', payload);
-      sendJson(res, payload);
+      const refresh = () => singleflight(dashboardState, 'moderation', async () => {
+        const [blocked, muted] = await Promise.allSettled([
+          api.vrchat.fetch('/auth/user/playermoderations?type=block'),
+          api.vrchat.fetch('/auth/user/playermoderations?type=mute'),
+        ]);
+        const normalize = (arr, want) => (Array.isArray(arr)
+          ? arr.filter((m) => matchesModerationType(m, want)).map(normalizePlayerModeration).filter(Boolean)
+          : []);
+        const payload = {
+          blocked: blocked.status === 'fulfilled' ? normalize(blocked.value, 'block') : null,
+          muted: muted.status === 'fulfilled' ? normalize(muted.value, 'mute') : null,
+        };
+        if (payload.blocked !== null || payload.muted !== null) {
+          setCached(dashboardState, 'moderation', payload);
+        }
+        return payload;
+      });
+      const stale = getStale(dashboardState, 'moderation');
+      if (stale) {
+        refresh().catch(() => {});
+        return sendJson(res, stale);
+      }
+      sendJson(res, await refresh());
     },
   });
 
@@ -229,19 +250,19 @@ export function registerAvatarRoutes(api, dashboardState) {
       // 1) 有效缓存：直接返回
       const cached = getCached(dashboardState, 'avatars');
       if (cached) return sendJson(res, cached);
+      const refresh = () => singleflight(dashboardState, 'avatars', async () => {
+        const payload = await loadAvatarsPayload(api, limit);
+        return setCached(dashboardState, 'avatars', payload);
+      });
       // 2) 过期但有旧数据：先返回旧数据秒开，后台异步刷新（stale-while-revalidate）
-      const stale = dashboardState.avatars && dashboardState.avatars.data;
+      const stale = getStale(dashboardState, 'avatars');
       if (stale) {
-        loadAvatarsPayload(api, limit)
-          .then(payload => setCached(dashboardState, 'avatars', payload))
-          .catch(() => {});
+        refresh().catch(() => {});
         return sendJson(res, stale);
       }
-      // 3) 真正冷缓存：同步拉取
+      // 3) 真正冷缓存：singleflight 拉取
       try {
-        const payload = await loadAvatarsPayload(api, limit);
-        setCached(dashboardState, 'avatars', payload);
-        sendJson(res, payload);
+        sendJson(res, await refresh());
       } catch (e) {
         sendJson(res, { count: 0, avatars: [], favoriteAvatars: [], error: String(e.message || e) });
       }

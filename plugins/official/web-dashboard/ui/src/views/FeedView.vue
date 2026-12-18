@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted, onDeactivated } from 'vue';
 import {
   store, setView, openUser, openWorld, openInstance, openPreview, loadMoreFeed, copyText, openGroup,
   resetFeed, load, loadTracked, cancelFeedLoad,
@@ -558,6 +558,11 @@ onMounted(() => {
     };
     rootEl.addEventListener('scroll', onScroll, { passive: true });
   }
+});
+
+onDeactivated(() => {
+  cancelFeedLoad();
+  mobileFilterOpen.value = false;
 });
 
 onUnmounted(() => {

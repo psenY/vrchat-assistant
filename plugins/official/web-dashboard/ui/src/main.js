@@ -54,7 +54,7 @@ if (window.visualViewport) {
 // Route VRChat CDN images through the backend image-proxy once without client-side retry storms.
 function proxyizeImg(img) {
   const src = img.getAttribute('src') || '';
-  if (!src || String(src).includes('/api/dashboard/image-proxy') || String(src).includes('/image-proxy')) return;
+  if (!src || src.startsWith('/api/') || src.startsWith('data:') || src.startsWith('blob:') || src.includes('/image-proxy')) return;
   const proxied = imgUrl(src);
   if (proxied && proxied !== src) {
     img.setAttribute('data-img-proxied', '1');
@@ -71,7 +71,7 @@ const imgObserver = new MutationObserver((mutations) => {
       for (const n of m.addedNodes) {
         if (n.nodeType !== 1) continue;
         if (n.tagName === 'IMG') proxyizeImg(n);
-        if (n.querySelectorAll) n.querySelectorAll('img').forEach(proxyizeImg);
+        if (n.childElementCount > 0 && n.querySelectorAll) n.querySelectorAll('img').forEach(proxyizeImg);
       }
     } else if (m.type === 'attributes' && m.target && m.target.tagName === 'IMG' && m.attributeName === 'src') {
       proxyizeImg(m.target);

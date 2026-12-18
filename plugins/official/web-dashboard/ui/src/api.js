@@ -89,19 +89,28 @@ function humanizeFetchError(e) {
   return msg || '请求失败';
 }
 
+const inflightGets = new Map();
+
 export async function get(p, timeout = 25000) {
-  let r;
-  try {
-    r = await fetch(p, { headers: authHeaders(), signal: AbortSignal.timeout(timeout) });
-  } catch (e) {
-    throw new Error(humanizeFetchError(e));
-  }
-  if (!r.ok) { if (r.status === 401) handle401(); throw new Error(errMsg(r)); }
-  try {
-    return await r.json();
-  } catch (e) {
-    throw new Error(humanizeFetchError(e));
-  }
+  if (inflightGets.has(p)) return inflightGets.get(p);
+  const req = (async () => {
+    let r;
+    try {
+      r = await fetch(p, { headers: authHeaders(), signal: AbortSignal.timeout(timeout) });
+    } catch (e) {
+      throw new Error(humanizeFetchError(e));
+    }
+    if (!r.ok) { if (r.status === 401) handle401(); throw new Error(errMsg(r)); }
+    try {
+      return await r.json();
+    } catch (e) {
+      throw new Error(humanizeFetchError(e));
+    }
+  })().finally(() => {
+    inflightGets.delete(p);
+  });
+  inflightGets.set(p, req);
+  return req;
 }
 
 export async function post(p, body = {}, timeout = 25000) {

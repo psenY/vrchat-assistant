@@ -1,5 +1,5 @@
 import { parseLimit, readJsonBody, sendJson } from '../http.js';
-import { getCached, setBoundedMap, setCached } from '../state.js';
+import { CACHE_TTLS, getCached, persistGet, persistSet, setBoundedMap, setCached, singleflight } from '../state.js';
 
 export function registerSocialRoutes(api, dashboardState) {
   // groups 缓存（VRChat API 限流，用户群组少变：10 分钟 + stale-while-revalidate，对齐 VRCX 本地库思路）
@@ -15,12 +15,21 @@ export function registerSocialRoutes(api, dashboardState) {
       const url = new URL(req.url, 'http://localhost');
       const days = Math.min(Math.max(Number.parseInt(url.searchParams.get('days') || '7', 10) || 7, 1), 90);
       const limit = parseLimit(url.searchParams.get('limit') || '30', 30, 100);
-      const cached = getCached(dashboardState, 'coPlay');
-      if (cached && cached.days === days) return sendJson(res, cached);
-      try {
+      const ck = `coPlay:${days}:${limit}`;
+      const cached = persistGet(dashboardState, ck);
+      const refresh = () => singleflight(dashboardState, ck, async () => {
         const r = await api.tools.call('get_recent_cooplay', { days, limit });
-        setCached(dashboardState, 'coPlay', r);
-        sendJson(res, r);
+        return persistSet(dashboardState, ck, r);
+      });
+      if (cached && Date.now() - cached.at < CACHE_TTLS.coPlay) {
+        return sendJson(res, cached.data);
+      }
+      if (cached && cached.data) {
+        refresh().catch(() => {});
+        return sendJson(res, cached.data);
+      }
+      try {
+        sendJson(res, await refresh());
       } catch (e) {
         sendJson(res, { days, total: 0, companions: [], error: String(e.message || e) });
       }

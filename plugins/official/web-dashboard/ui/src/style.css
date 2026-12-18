@@ -403,7 +403,9 @@ button:focus-visible, a[href]:focus-visible, [role="button"]:focus-visible, [tab
 .ui-section { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .ui-section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .ui-grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.ui-grid-cards > .ui-card { content-visibility: auto; contain-intrinsic-size: auto 76px; }
 .ui-grid-media { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.ui-grid-media > .ui-card { content-visibility: auto; contain-intrinsic-size: auto 220px; }
 .ui-table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); }
 .ui-table { width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: left; }
 .ui-table th {

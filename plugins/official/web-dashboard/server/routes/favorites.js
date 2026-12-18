@@ -1,13 +1,24 @@
 import { parseLimit, readJsonBody, sendJson } from '../http.js';
-import { CACHE_TTLS, getCached, setCached } from '../state.js';
+import { getCached, getStale, setCached, singleflight } from '../state.js';
 import { safeModeBlockIrreversible } from '../safe-mode.js';
 
-// 收藏变更后失效相关缓存（world→favoriteWorlds；avatar→avatars；friend→favoriteFriends）
+// 收藏变更后失效相关缓存（world→favoriteWorlds/favoriteGroups；avatar→avatars/favoriteAvatars/favoriteGroups；friend→favoriteFriends/favoriteGroups）
 function invalidateFavCaches(state, type) {
   try {
-    if (type === 'world') setCached(state, 'favoriteWorlds', null, 0);
-    else if (type === 'friend') setCached(state, 'favoriteFriends', null, 0);
-    else if (type === 'avatar') setCached(state, 'avatars', null, 0);
+    if (type === 'world') {
+      setCached(state, 'favoriteWorlds', null, 0);
+      setCached(state, 'favoriteGroups', null, 0);
+    } else if (type === 'friend') {
+      setCached(state, 'favoriteFriends', null, 0);
+      setCached(state, 'favoriteGroups', null, 0);
+    } else if (type === 'avatar') {
+      setCached(state, 'avatars', null, 0);
+      setCached(state, 'favoriteAvatars', null, 0);
+      setCached(state, 'favoriteGroups', null, 0);
+    } else if (type === 'group') {
+      setCached(state, 'favoriteGroups', null, 0);
+      setCached(state, 'favoriteWorlds', null, 0);
+    }
   } catch { /* 缓存键不存在时忽略 */ }
 }
 
@@ -32,31 +43,47 @@ export function registerFavoriteRoutes(api, dashboardState) {
       if (type === 'friends') {
         const cached = getCached(dashboardState, 'favoriteFriends');
         if (cached) return sendJson(res, cached);
-        try {
+        const refresh = () => singleflight(dashboardState, 'favoriteFriends', async () => {
           const favs = await api.vrchat.fetch('/favorites?type=friend');
-          // 2026-11-17 第 148 轮：字段取错了 ⇒ 前端星标永远匹配不上。
-          // VRChat /favorites?type=friend 的元素结构是 { id, favoriteId, type, tags, note }：
-          //   · id          = **收藏记录 ID**（fvrt_xxx，取消收藏时用）
-          //   · favoriteId  = **被收藏对象的 ID**（usr_xxx，这才是用户 ID）
-          // 原写法 `f.friendId || f.id` 两个都不对：friendId 不存在、id 是 fvrt_。
-          // 实测（第 148 轮）：favFriendIds = ['fvrt_9cee…']，而 friends 的 id = 'usr_…'，
-          // 交集 0 ⇒ 右栏「星标好友」永远空、好友卡片星标永不显示。
           const list = (Array.isArray(favs) ? favs : []).map(f => ({
             userId: f.favoriteId || f.friendId || f.id || '',
             name: f.displayName || f.name || '',
             note: f.note || '',
             tags: Array.isArray(f.tags) ? f.tags : [],
           }));
-          const payload = { count: list.length, favorites: list };
-          setCached(dashboardState, 'favoriteFriends', payload);
-          sendJson(res, payload);
+          return setCached(dashboardState, 'favoriteFriends', { count: list.length, favorites: list });
+        });
+        const stale = getStale(dashboardState, 'favoriteFriends');
+        if (stale) {
+          refresh().catch(() => {});
+          return sendJson(res, stale);
+        }
+        try {
+          sendJson(res, await refresh());
         } catch (e) {
           sendJson(res, { count: 0, favorites: [], error: String(e.message || e) });
         }
       } else if (type === 'groups') {
-        sendJson(res, await api.tools.call('get_my_favorite_groups', {}));
-      } else if (type === 'avatars') {
+        const cached = getCached(dashboardState, 'favoriteGroups');
+        if (cached) return sendJson(res, cached);
+        const refresh = () => singleflight(dashboardState, 'favoriteGroups', async () => {
+          const r = await api.tools.call('get_my_favorite_groups', {});
+          return setCached(dashboardState, 'favoriteGroups', r);
+        });
+        const stale = getStale(dashboardState, 'favoriteGroups');
+        if (stale) {
+          refresh().catch(() => {});
+          return sendJson(res, stale);
+        }
         try {
+          sendJson(res, await refresh());
+        } catch (e) {
+          sendJson(res, { error: String(e.message || e) });
+        }
+      } else if (type === 'avatars') {
+        const cached = getCached(dashboardState, 'favoriteAvatars');
+        if (cached) return sendJson(res, cached);
+        const refresh = () => singleflight(dashboardState, 'favoriteAvatars', async () => {
           // 收藏记录（含 favoriteGroup 分组）+ 模型详情合并；
           // 区分「无收藏」与「API 失败」：收藏列表拉取失败时如实报错，不返回误导的空列表
           const [favsRes, avsRes] = await Promise.allSettled([
@@ -66,7 +93,7 @@ export function registerFavoriteRoutes(api, dashboardState) {
           const favs = (favsRes.status === 'fulfilled' && Array.isArray(favsRes.value)) ? favsRes.value : null;
           const avs = (avsRes.status === 'fulfilled' && Array.isArray(avsRes.value)) ? avsRes.value : [];
           if (!favs) {
-            return sendJson(res, { count: 0, avatars: [], error: '收藏列表拉取失败（限流或网络），请重试' });
+            throw new Error('收藏列表拉取失败（限流或网络），请重试');
           }
           const avMap = new Map((Array.isArray(avs) ? avs : []).map(a => [a.id, a]));
           const list = (Array.isArray(favs) ? favs : []).map(f => {
@@ -81,23 +108,33 @@ export function registerFavoriteRoutes(api, dashboardState) {
               releaseStatus: a.releaseStatus || '',
             };
           });
-          sendJson(res, { count: list.length, avatars: list });
+          return setCached(dashboardState, 'favoriteAvatars', { count: list.length, avatars: list });
+        });
+        const stale = getStale(dashboardState, 'favoriteAvatars');
+        if (stale) {
+          refresh().catch(() => {});
+          return sendJson(res, stale);
+        }
+        try {
+          sendJson(res, await refresh());
         } catch (e) {
           sendJson(res, { count: 0, avatars: [], error: String(e.message || e) });
         }
       } else {
         const cached = getCached(dashboardState, 'favoriteWorlds');
         if (cached) return sendJson(res, cached);
+        const refresh = () => singleflight(dashboardState, 'favoriteWorlds', async () => {
+          const payload = await loadFavoriteWorlds(api, limit);
+          return setCached(dashboardState, 'favoriteWorlds', payload);
+        });
         // stale-while-revalidate：有旧缓存先秒回，后台刷新（避免冷缓存 7s+ 干等）
-        const stale = dashboardState.favoriteWorlds && dashboardState.favoriteWorlds.data;
+        const stale = getStale(dashboardState, 'favoriteWorlds');
         if (stale) {
-          loadFavoriteWorlds(api, limit).then(payload => setCached(dashboardState, 'favoriteWorlds', payload)).catch(() => {});
+          refresh().catch(() => {});
           return sendJson(res, stale);
         }
         try {
-          const payload = await loadFavoriteWorlds(api, limit);
-          setCached(dashboardState, 'favoriteWorlds', payload);
-          sendJson(res, payload);
+          sendJson(res, await refresh());
         } catch (e) {
           sendJson(res, { worlds: [], count: 0, message: '加载失败', error: String(e.message || e) });
         }
@@ -120,6 +157,7 @@ export function registerFavoriteRoutes(api, dashboardState) {
         if (await safeModeBlockIrreversible(api, res, '取消收藏')) return;
         if (type === 'world') {
           const r = await api.tools.call('unfavorite_world', { worldId: id, confirm: true });
+          if (r && r.ok) invalidateFavCaches(dashboardState, 'world');
           return sendJson(res, { ok: !!r.ok, removedGroups: r.removedGroups || [], error: r.error });
         }
         if (type === 'avatar' || type === 'friend') {
@@ -212,7 +250,7 @@ export function registerFavoriteRoutes(api, dashboardState) {
         if (displayName !== undefined) args.displayName = displayName;
         if (visibility !== undefined) args.visibility = visibility;
         const r = await api.tools.call('update_favorite_group', args);
-        if (r && r.updated) invalidateFavCaches(dashboardState, 'world');
+        if (r && r.updated) invalidateFavCaches(dashboardState, 'group');
         sendJson(res, r);
       } catch (e) {
         sendJson(res, { ok: false, error: String(e.message || e) });

@@ -170,22 +170,49 @@ onUnmounted(() => {
 });
 
 // ---- Scroll to top (the scroll container is .main-viewport) ----
+const mainViewportRef = ref(null);
 const showTop = ref(false);
-function onAnyScroll() {
-  const el = document.querySelector('.main-viewport');
+function onViewportScroll() {
+  const el = mainViewportRef.value;
   showTop.value = !!(el && el.scrollTop > 400);
 }
 function scrollTopSmooth() {
-  const el = document.querySelector('.main-viewport');
+  const el = mainViewportRef.value;
   if (el) el.scrollTo({ top: 0, behavior: 'smooth' });
 }
-onMounted(() => document.addEventListener('scroll', onAnyScroll, true));
-onUnmounted(() => document.removeEventListener('scroll', onAnyScroll, true));
 watch(() => store.view, () => {
   renderErr.value = '';
-  const el = document.querySelector('.main-viewport');
+  const el = mainViewportRef.value;
   if (el && el.scrollTo) el.scrollTo({ top: 0 });
 });
+
+const VIEW_COMPONENTS = {
+  feed: FeedView,
+  friends: FriendsView,
+  tracked: TrackedView,
+  players: PlayersView,
+  notifications: NotificationsView,
+  search: SearchView,
+  favorites: FavoritesView,
+  worlds: WorldsView,
+  avatars: AvatarsView,
+  prints: PrintsView,
+  booth: BoothView,
+  groups: GroupsView,
+  announcements: AnnouncementsView,
+  recommend: RecommendView,
+  xworlds: XWorldsView,
+  events: EventsView,
+  logs: LogsView,
+  charts: ChartsView,
+  report: WeeklyReportView,
+  moderation: ModerationView,
+  tools: ToolsView,
+  settings: SettingsView,
+  open: OpenView,
+};
+const activeViewComponent = computed(() => VIEW_COMPONENTS[store.view] || PlaceholderView);
+const activeViewProps = computed(() => (VIEW_COMPONENTS[store.view] ? {} : { view: store.view }));
 
 // ---- Auth gate ----
 // Two entry paths, both resolved in onMounted while `authChecking` is true:
@@ -429,8 +456,8 @@ const moreActive = computed(() => store.navOpen || !mobileTabs.some((m) => m.vie
         </div>
       </nav>
 
-      <main id="main-content" class="main-viewport" tabindex="-1">
-        <div :key="store.view" class="main-container">
+      <main id="main-content" ref="mainViewportRef" class="main-viewport" tabindex="-1" @scroll.passive="onViewportScroll">
+        <div class="main-container">
           <UiStatePanel v-if="renderErr" state="error" title="这个页面渲染出错了" :description="renderErr">
             <template #actions>
               <UiButton variant="primary" icon="pi-refresh" @click="renderErr = ''">重试</UiButton>
@@ -444,30 +471,9 @@ const moreActive = computed(() => store.navOpen || !mobileTabs.some((m) => m.vie
               <span>加载失败：{{ store.loadError }}</span>
               <UiButton variant="outline" icon="pi-refresh" :loading="store.feedLoading" @click="load()">重试</UiButton>
             </div>
-            <FeedView v-if="store.view === 'feed'" key="feed" />
-            <FriendsView v-else-if="store.view === 'friends'" key="friends" />
-            <TrackedView v-else-if="store.view === 'tracked'" key="tracked" />
-            <PlayersView v-else-if="store.view === 'players'" key="players" />
-            <NotificationsView v-else-if="store.view === 'notifications'" key="notifications" />
-            <SearchView v-else-if="store.view === 'search'" key="search" />
-            <FavoritesView v-else-if="store.view === 'favorites'" key="favorites" />
-            <WorldsView v-else-if="store.view === 'worlds'" key="worlds" />
-            <AvatarsView v-else-if="store.view === 'avatars'" key="avatars" />
-            <PrintsView v-else-if="store.view === 'prints'" key="prints" />
-            <BoothView v-else-if="store.view === 'booth'" key="booth" />
-            <GroupsView v-else-if="store.view === 'groups'" key="groups" />
-            <AnnouncementsView v-else-if="store.view === 'announcements'" key="announcements" />
-            <RecommendView v-else-if="store.view === 'recommend'" key="recommend" />
-            <XWorldsView v-else-if="store.view === 'xworlds'" key="xworlds" />
-            <EventsView v-else-if="store.view === 'events'" key="events" />
-            <LogsView v-else-if="store.view === 'logs'" key="logs" />
-            <ChartsView v-else-if="store.view === 'charts'" key="charts" />
-            <WeeklyReportView v-else-if="store.view === 'report'" key="report" />
-            <ModerationView v-else-if="store.view === 'moderation'" key="moderation" />
-            <ToolsView v-else-if="store.view === 'tools'" key="tools" />
-            <SettingsView v-else-if="store.view === 'settings'" key="settings" />
-            <OpenView v-else-if="store.view === 'open'" key="open" />
-            <PlaceholderView v-else :view="store.view" key="placeholder" />
+            <KeepAlive :max="8">
+              <component :is="activeViewComponent" :key="store.view" v-bind="activeViewProps" />
+            </KeepAlive>
           </template>
         </div>
       </main>
