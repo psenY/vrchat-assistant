@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue';
 import { get } from '../api.js';
-import { openGroup , copyText } from '../store.js';
+import { openGroup, copyText } from '../store.js';
 import { toast } from '../toast.js';
 import { cleanList } from '../utils/listShapes.js';
 
@@ -39,10 +39,6 @@ function annText(g) {
   const a = annMap.value[g.groupId || g.name];
   return a ? (a.title || a.text || '').slice(0, 40) : '';
 }
-function annLoadTriggered(g) {
-  // 行挂载时触发懒加载（用 onMounted 的 nextTick 兜底：模板只读，不在这里触发）
-  return true;
-}
 
 async function load() {
   if (loading.value) return;
@@ -55,9 +51,7 @@ async function load() {
     if (r && r.error) throw new Error(r.error);
     data.value = r;
   } catch (e) {
-    // ⚠️ 不再写 `data.value = { groups: [] }`：那会把「加载失败」显示成
-    // 「暂未加入任何群组」——用户会去检查自己是不是真的没加群。
-    // 保持旧值 + 记错误态（模板里有可重试的错误块）。
+    // 保持旧值 + 记错误态（模板里有可重试的错误块）
     loadErr.value = String((e && e.message) || e);
     toast('加载群组失败：' + loadErr.value, 'error');
   } finally {
@@ -101,17 +95,23 @@ onMounted(async () => {
 <template>
   <div class="mg">
     <div class="mg-head">
-      <h2><i class="pi pi-users"></i> 我的群组</h2>
+      <h2><i class="pi pi-sitemap"></i> 我的群组</h2>
+      <span v-if="data && Number.isFinite(Number(data.count))" class="ui-badge-cnt">{{ data.count }} 个</span>
       <!-- 2026-11-24：后端未返回 count 时，原先直接拼出「共 undefined 个」 -->
-      <span class="mg-count">{{ data && Number.isFinite(Number(data.count)) ? '共 ' + data.count + ' 个 · 点击打开群组详情' : '点击打开群组详情' }}</span>
-      <InputText v-model="q" placeholder="搜索群组…" class="mg-search" aria-label="搜索群组" />
+      <span class="mg-count">{{ data && Number.isFinite(Number(data.count)) ? '共 ' + data.count + ' 个 · 打开群组详情' : '打开群组详情' }}</span>
+      <div class="ui-search mg-search">
+        <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
+        <input v-model="q" class="mg-input" placeholder="搜索群组名称 / 短码 / ID…" aria-label="搜索群组" />
+        <button v-if="q" type="button" class="ui-search-clear" title="清空搜索" aria-label="清空搜索" @click="q = ''">
+          <i class="pi pi-times"></i>
+        </button>
+      </div>
       <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="load" aria-label="刷新" />
     </div>
 
     <div v-if="loading && !data" class="loading-mini">
       <ProgressSpinner style="width:28px;height:28px" strokeWidth="4" />
-      <!-- 冷加载实测 51s（54 个群组逐个走限流队列）—— 明确告知，避免用户以为卡死 -->
-      <div style="margin-top:8px;font-size:11.5px;color:var(--text-dim)">群组较多时需要几十秒（逐个查询限流），请稍候</div>
+      <div style="margin-top:8px;font-size:12px;color:var(--text-dim)">群组较多时需要几十秒（逐个查询限流），请稍候</div>
     </div>
     <div v-else-if="loadErr && !groups.length" role="status" class="empty" style="padding:24px">
       <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
@@ -122,30 +122,24 @@ onMounted(async () => {
       {{ q ? '无匹配群组——试试清空搜索' : '暂未加入任何群组——在 VRChat 里加入群组后会出现在这里' }}
     </div>
     <div v-else class="mg-list">
-      <!-- 收到的群组邀请（self-only 端点；点击打开群组详情） -->
+      <!-- 收到的群组邀请（self-only 端点；打开群组详情） -->
       <div v-if="invites.length" class="mg-invites">
         <div class="mg-inv-head">收到的邀请（{{ invites.length }}）</div>
-        <button v-for="g in invites" :key="g.groupId" class="mg-row mg-invite" @click="openGroup(g.groupId)">
+        <div v-for="g in invites" :key="g.groupId" class="mg-row mg-invite" v-clickable="(e) => openGroup(g.groupId)">
           <img v-if="g.iconUrl" class="mg-icon mg-icon-img" :src="g.iconUrl" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
-          <div v-else class="mg-icon"><i class="pi pi-users"></i></div>
-          <!-- 2026-11-17 第 152 轮：isVerified / myRank 当前恒为 undefined。
-               实测 VRChat /users/{id}/groups 返回里**没有**这两个字段（54 群组 0 个命中），
-               而 get_user_groups 的映射代码已正确尝试取它们（源头没有）。
-               补齐需对 54 个群组各请求一次 /groups/{id}（限流队列，实测 50s 级）⇒ 代价过高，暂不补。
-               保留显示逻辑是为了「后端补上后自动生效」，不是死代码遗留。 -->
+          <div v-else class="mg-icon"><i class="pi pi-sitemap"></i></div>
           <div class="mg-info">
-            <b class="mg-name">{{ g.name || g.groupId }}</b>
+            <b class="mg-name" :title="g.name || g.groupId">{{ g.name || g.groupId }}</b>
             <small class="mg-sub">{{ g.memberCount != null ? g.memberCount + ' 成员' : '' }}{{ g.isVerified ? ' · 已认证' : '' }}</small>
           </div>
-          <i class="pi pi-chevron-right text-dim" style="font-size:11px"></i>
-        </button>
+          <i class="pi pi-chevron-right mg-arrow" aria-hidden="true"></i>
+        </div>
       </div>
-      <button v-for="g in groups" :key="g.groupId || g.name" class="mg-row" @click="loadAnn(g); openGroup(g.groupId || g.name)">
+      <div v-for="g in groups" :key="g.groupId || g.name" class="mg-row" v-clickable="(e) => { loadAnn(g); openGroup(g.groupId || g.name); }">
         <img v-if="g.iconUrl" class="mg-icon mg-icon-img" :src="g.iconUrl" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
-        <div v-else class="mg-icon"><i class="pi pi-users"></i></div>
-        <Button v-if="String(g.groupId || '').startsWith('grp_')" class="mg-copy" icon="pi pi-link" text size="small" rounded :aria-label="'复制群组链接 ' + (g.name || '')" title="复制群组链接" @click.stop="copyGroupLink(g)" />
+        <div v-else class="mg-icon"><i class="pi pi-sitemap"></i></div>
         <div class="mg-info">
-          <b class="mg-name">{{ g.name || g.groupId }}</b>
+          <b class="mg-name" :title="g.name || g.groupId">{{ g.name || g.groupId }}</b>
           <small v-if="annText(g)" class="mg-ann" :title="'最新公告：' + annText(g)"><i class="pi pi-megaphone"></i> {{ annText(g) }}</small>
           <small class="mg-sub">
             <template v-if="g.shortCode">#{{ g.shortCode }} · </template>
@@ -153,8 +147,9 @@ onMounted(async () => {
           </small>
         </div>
         <span v-if="g.isVerified" class="mg-verified" title="已认证群组"><i class="pi pi-verified"></i></span>
-        <i class="pi pi-chevron-right mg-arrow"></i>
-      </button>
+        <i class="pi pi-chevron-right mg-arrow" aria-hidden="true"></i>
+        <Button v-if="String(g.groupId || '').startsWith('grp_')" class="mg-copy" icon="pi pi-link" text size="small" rounded :aria-label="'复制群组链接 ' + (g.name || '')" title="复制群组链接" @click.stop="copyGroupLink(g)" />
+      </div>
     </div>
   </div>
 </template>
@@ -163,9 +158,10 @@ onMounted(async () => {
 .mg { padding: 4px; }
 .mg-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .mg-count { font-size: 11px; color: var(--text-dim); flex: 1; min-width: 120px; }
-.mg-search { width: 180px; }
-.mg-list { display: flex; flex-direction: column; gap: 4px; }
-.mg-row { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border-soft); cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; transition: border-color 0.12s; }
+.mg-search { width: 210px; }
+.mg-input { flex: 1; min-width: 0; height: 100%; background: transparent; border: none; outline: none; color: var(--text); font-size: 13px; font-family: inherit; }
+.mg-list { display: flex; flex-direction: column; gap: 5px; }
+.mg-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border-soft); cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; transition: border-color 0.12s; }
 .mg-invites { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px dashed var(--border-soft); }
 .mg-inv-head { font-size: 11px; color: var(--text-dim); margin-bottom: 2px; }
 .mg-invite { border: 1px dashed var(--border); }
@@ -173,14 +169,13 @@ onMounted(async () => {
 .mg-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .mg-icon { width: 42px; height: 42px; border-radius: 10px; background: var(--surface-2); display: flex; align-items: center; justify-content: center; color: var(--accent); flex: none; font-size: 18px; }
 .mg-icon-img { display: block; width: 42px; height: 42px; border-radius: 10px; object-fit: cover; flex: none; }
-.mg-info { min-width: 0; flex: 1; }
+.mg-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .mg-name { font-size: 14px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mg-ann { display: block; font-size: 10px; color: var(--accent); opacity: 0.85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-.mg-copy { flex: none; margin-left: auto; }
+.mg-ann { display: block; font-size: 11px; color: var(--accent); opacity: 0.9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.mg-copy { flex: none; }
 .mg-sub { font-size: 11px; color: var(--text-dim); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mg-verified { color: var(--accent); flex: none; }
 .mg-arrow { color: var(--text-dim); flex: none; font-size: 12px; }
-
 
 @media (max-width: 899px) {
   .mg-search { width: 100%; order: 3; }

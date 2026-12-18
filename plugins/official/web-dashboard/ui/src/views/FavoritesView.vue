@@ -1,12 +1,13 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
-import { store, openWorld, openUser, openPreview, setView } from '../store.js';
+import { openWorld, openUser, openPreview, setView } from '../store.js';
 import { get, post } from '../api.js';
 import { toast } from '../toast.js';
 import { confirm } from '../confirm.js';
 import { usePersistedRef } from '../composables/usePersistedRef.js';
 
 const tab = ref('worlds');
+const q = ref('');
 const worlds = ref(null);
 const avatars = ref(null);
 const friends = ref(null);
@@ -48,19 +49,6 @@ async function load() {
   loading.value = true;
   errs.value = { worlds: '', avatars: '', friends: '' };
   try {
-    // 2026-11-17 第 51 轮：**groups 请求此前是三个任务之前的一个 await** ——
-    // 实测它是**最慢的那个**（单独 20.2s、并发时 26.1s），而 worlds/friends 只要 5ms。
-    // 也就是说：三个「已并行」的请求其实一个都没发起，全在等 groups。
-    // 实测证据：worlds 与 friends 同时落在 23.6s（那正是 groups 回来的时刻）。
-    // 改为把 groups 也作为独立任务一起发起 —— 它只用于收藏夹编号，不是渲染前提。
-    //
-    // 2026-11-17 第 50 轮：三个请求从**串行**改为**并行且各自独立落位**。
-    // 生产实测冷加载：worlds 3ms、friends 2ms、avatars **13.1s**（逐个查 avatar 详情 + 限流）。
-    // 串行时用户要等 13.1s 才看到「世界」标签页 —— 而它其实 3ms 就好了。
-    //
-    // ⚠️ 第一版用 Promise.allSettled 是**错的**：它要等全部 settle 才返回，
-    //    等于把「并行发起」又变回「等最慢的那个」—— 实测世界标签仍要 11.2s 才出现。
-    //    正确做法是每个请求自己 then 落位，谁先回来谁先渲染。
     const tasks = [
       // groups 只用于「收藏夹编号」文案，缺了不影响列表渲染 ⇒ 与三个列表同级并发
       ['分组', '/api/dashboard/favorites?type=groups', (v) => (v && Array.isArray(v.groups)) ? v.groups : null, (x) => { if (x) groupsList = x; }],
@@ -72,17 +60,11 @@ async function load() {
     await Promise.all(tasks.map(async ([name, url, pick, assign]) => {
       try {
         const v = await get(url);
-        // 2026-11-17 第 50 轮：**后端失败也返回 HTTP 200**（count:0 + message 报错）。
-        // 生产实测：worlds 接口在限流超时时返回 {count:0, worlds:[], message:'拉取收藏失败: Rate limiter 任务超时'}，
-        // 旧代码照样 assign([]) ⇒ 界面显示「暂无收藏世界」，把**加载失败**说成**你确实没有收藏**。
-        // 这正是本文件第 51 行注释里立过的规矩（失败不写正常态），worlds/avatars/friends 三处此前没照做。
         if (v && v.message && /失败|error|timeout|超时/i.test(String(v.message))) {
           throw new Error(String(v.message));
         }
         assign(pick(v));
       } catch (e) {
-        // 单项失败只报自己，不影响其它两项（旧的单个 try/catch 会一起拖掉）；
-        // 且**不清空**已有数据 —— 保持旧值，用户不会看到「原本 21 个世界突然变成 0 个」。
         const key = name === '世界' ? 'worlds' : name === '模型' ? 'avatars' : name === '好友' ? 'friends' : '';
         if (key) errs.value = { ...errs.value, [key]: String((e && e.message) || e) };
         toast('加载收藏' + name + '失败：' + ((e && e.message) || e), 'error');
@@ -102,8 +84,7 @@ function reload() {
 }
 onMounted(load);
 
-// 收藏夹按 tag 编号排序（worlds1 < worlds2 < ...；未分类/无编号最后），
-// 不依赖 /worlds/favorites 的返回顺序（收藏时间倒序会导致分组顺序乱）
+// 收藏夹按 tag 编号排序（worlds1 < worlds2 < ...；未分类/无编号最后）
 function sortGroups(entries) {
   const num = (k) => { const m = String(k || '').match(/(\d+)$/); return m ? Number(m[1]) : Number.MAX_SAFE_INTEGER; };
   return [...entries].sort((a, b) => (num(a[0]) - num(b[0])) || String(a[0]).localeCompare(String(b[0])));
@@ -136,7 +117,6 @@ const friendGroups = computed(() => {
 });
 
 // 收藏夹切换：'all' 全部堆叠 / 具体 tag 只看该夹；刷新后夹消失自动回退全部
-/* 2026-11-17 第 259 轮：收藏夹选择持久化（三个 tab 各自的当前文件夹）。对象形式用 json。 */
 const folderSel = usePersistedRef('fv_folder', { worlds: 'all', avatars: 'all', friends: 'all' }, { json: true });
 const chipsOf = (groups, total) => [
   { key: 'all', label: '全部', count: total },
@@ -144,18 +124,25 @@ const chipsOf = (groups, total) => [
 ];
 const effSel = (groups, sel) => (sel !== 'all' && !groups.some(([g]) => g === sel) ? 'all' : sel);
 const pickGroups = (groups, sel) => (sel === 'all' ? groups : groups.filter(([g]) => g === sel));
+function filterByQuery(groups, pickFields) {
+  const query = q.value.trim().toLowerCase();
+  if (!query) return groups;
+  return groups
+    .map(([g, list]) => [g, list.filter((it) => pickFields(it).some((v) => String(v || '').toLowerCase().includes(query)))])
+    .filter(([, list]) => list.length);
+}
 
 const worldChips = computed(() => chipsOf(worldGroups.value, (worlds.value || []).length));
 const worldSel = computed(() => effSel(worldGroups.value, folderSel.value.worlds));
-const visibleWorldGroups = computed(() => pickGroups(worldGroups.value, worldSel.value));
+const visibleWorldGroups = computed(() => filterByQuery(pickGroups(worldGroups.value, worldSel.value), (w) => [w.worldName, w.authorName, w.worldId, w.category]));
 
 const avatarChips = computed(() => chipsOf(avatarGroups.value, (avatars.value || []).length));
 const avatarSel = computed(() => effSel(avatarGroups.value, folderSel.value.avatars));
-const visibleAvatarGroups = computed(() => pickGroups(avatarGroups.value, avatarSel.value));
+const visibleAvatarGroups = computed(() => filterByQuery(pickGroups(avatarGroups.value, avatarSel.value), (a) => [a.name, a.authorName, a.avatarId]));
 
 const friendChips = computed(() => chipsOf(friendGroups.value, (friends.value || []).length));
 const friendSel = computed(() => effSel(friendGroups.value, folderSel.value.friends));
-const visibleFriendGroups = computed(() => pickGroups(friendGroups.value, friendSel.value));
+const visibleFriendGroups = computed(() => filterByQuery(pickGroups(friendGroups.value, friendSel.value), (f) => [f.name, f.userId]));
 
 async function removeFav(type, id, displayName) {
   const key = type + ':' + id;
@@ -166,9 +153,6 @@ async function removeFav(type, id, displayName) {
   // 乐观更新：先移除，失败回滚
   const prev = type === 'world' ? worlds.value : type === 'avatar' ? avatars.value : friends.value;
   try {
-    // 2026-11-24：后端失败返回的是 HTTP 200 + { ok: false, error }，post() 不抛错。
-    // 原来直接 await 后当成功 ⇒ 服务端说「未找到收藏记录」时界面照样移除该项
-    // 并弹「已取消收藏」，刷新后它又回来（假成功）。必须显式判 ok。
     const r = await post('/api/dashboard/favorite-remove', { type, id });
     if (r && r.ok === false) throw new Error(r.error || '服务端未确认');
     if (type === 'world') worlds.value = worlds.value.filter((w) => w.worldId !== id);
@@ -226,8 +210,6 @@ async function saveGroup(g, visOnly = false) {
     const body = { group: g };
     if (!visOnly && grpNewName.value.trim()) body.displayName = grpNewName.value.trim();
     if (visOnly) body.visibility = grpVis.value;
-    // 2026-11-17 第 120 轮：原来这里**静默 return** —— 用户点了「保存」但既没改名也没改可见性时,
-    // 界面毫无反应（按钮无 loading、无 toast），看起来像「按钮坏了」。改为明确提示。
     if (!body.displayName && !body.visibility) {
       toast('请先填写新名称，或选择可见性', 'info');
       return;
@@ -251,11 +233,17 @@ const statusText = (f) => {
 
 <template>
   <div class="fv">
-    <div class="fv-head">
+    <div class="favs-head">
       <h2><i class="pi pi-star"></i> 收藏</h2>
-      <!-- 2026-11-17 第 50 轮：pending 只在 groups 请求之后才赋值，那之前顶部会显示「0 项」—— -->
-      <!-- 让人以为「一个收藏都没有」。用 loading || pending 兜住整个加载窗口。 -->
-      <span class="fv-count">{{ (loading || pending > 0) ? '加载中…' : ((worlds ? worlds.length : 0) + (avatars ? avatars.length : 0) + (friends ? friends.length : 0)) + ' 项' }}</span>
+      <span class="ui-badge-cnt fv-count">{{ (loading || pending > 0) ? '加载中…' : ((worlds ? worlds.length : 0) + (avatars ? avatars.length : 0) + (friends ? friends.length : 0)) + ' 项' }}</span>
+      <span class="fv-spacer"></span>
+      <div class="ui-search fv-search">
+        <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
+        <input v-model="q" class="fv-input" placeholder="过滤收藏名称 / 作者 / ID…" aria-label="过滤收藏" />
+        <button v-if="q" type="button" class="ui-search-clear" title="清空搜索" aria-label="清空搜索" @click="q = ''">
+          <i class="pi pi-times"></i>
+        </button>
+      </div>
       <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="reload" aria-label="刷新" />
     </div>
 
@@ -269,16 +257,12 @@ const statusText = (f) => {
         <!-- 世界收藏 -->
         <TabPanel value="worlds">
           <div v-if="loading && !worlds" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
-          <!-- 2026-11-17 第 54 轮：错误态插在空态**之前**。此前失败只在 toast 里闪一下，
-               关掉后界面回到「暂无收藏世界」—— 把「加载失败」说成「你确实没有收藏」。
-               现在有可重试的内联错误态，与 AvatarDialog 同一形态。 -->
           <div v-else-if="errs.worlds && !worlds" class="empty" style="padding:24px">
             <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
             收藏世界加载失败：{{ errs.worlds }}
             <div style="margin-top:12px"><Button size="small" icon="pi pi-refresh" label="重试" :loading="loading" @click="reload" /></div>
           </div>
           <div v-else-if="worlds && !worlds.length" class="empty" style="padding:24px">
-            <!-- 2026-11-24：侧栏里这个页面叫「足迹」，原文写 Worlds 页 ⇒ 用户按名字找不到 -->
             暂无收藏世界——在「足迹」页点 ☆ 收藏，或从动态里打开世界后收藏
             <div style="margin-top:10px"><Button size="small" label="去「足迹」页" icon="pi pi-compass" @click="setView('worlds')" /></div>
           </div>
@@ -286,9 +270,13 @@ const statusText = (f) => {
             <div v-if="worldChips.length > 2" class="fv-chips" role="group" aria-label="收藏夹筛选">
               <button v-for="c in worldChips" :key="c.key" class="chip" :class="{ active: worldSel === c.key }" :aria-pressed="(worldSel === c.key).toString()" @click="folderSel.worlds = c.key">{{ c.label }}<span class="chip-n">{{ c.count }}</span></button>
             </div>
+            <div v-if="q && !visibleWorldGroups.length" class="empty" style="padding:24px">
+              无匹配收藏世界——试试清空搜索
+              <div style="margin-top:10px"><Button size="small" label="清空搜索" icon="pi pi-filter-slash" @click="q = ''" /></div>
+            </div>
             <div v-for="[g, list] in visibleWorldGroups" :key="g" class="fv-group">
-              <h3 class="fv-group-head"><i class="pi pi-bookmark"></i>{{ favName(g) }} <span class="fv-group-count">{{ list.length }}</span>
-                <button class="fg-gear" :title="'管理收藏夹 ' + favName(g)" :aria-label="'管理收藏夹 ' + favName(g)" @click="toggleGroupMgr(g)"><i class="pi pi-cog"></i></button>
+              <h3 class="fv-group-head"><i class="pi pi-bookmark"></i>{{ favName(g) }} <span class="ui-badge-cnt fv-group-count">{{ list.length }}</span>
+                <button type="button" class="fg-gear" :title="'管理收藏夹 ' + favName(g)" :aria-label="'管理收藏夹 ' + favName(g)" @click="toggleGroupMgr(g)"><i class="pi pi-cog"></i></button>
               </h3>
               <div v-if="groupMgr === g" class="fg-mgr" @click.stop>
                 <div class="fgm-row">
@@ -303,7 +291,7 @@ const statusText = (f) => {
                 <div class="fgm-note">设为公开后收藏夹对他人可见（敏感操作）</div>
               </div>
               <div class="world-grid">
-                <div v-for="w in list" :key="w.worldId" class="world-card" v-clickable="(e) => (openWorld(w.worldId))" >
+                <div v-for="w in list" :key="w.worldId" class="world-card" v-clickable="(e) => (openWorld(w.worldId))">
                   <img v-if="w.imageUrl" :src="w.imageUrl" class="world-img" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
                   <div v-else class="world-img world-img-empty"><i class="pi pi-globe"></i></div>
                   <div class="world-info">
@@ -338,7 +326,6 @@ const statusText = (f) => {
             收藏模型加载失败：{{ errs.avatars }}
             <div style="margin-top:12px"><Button size="small" icon="pi pi-refresh" label="重试" :loading="loading" @click="reload" /></div>
           </div>
-          <!-- 2026-11-24：侧栏里这个页面叫「模型」，原文写 Avatars 页 ⇒ 按名字找不到；同时补出口按钮 -->
           <div v-else-if="avatars && !avatars.length" class="empty" style="padding:24px">
             暂无收藏的模型——在「模型」页点 ☆ 收藏
             <div style="margin-top:10px"><Button size="small" label="去「模型」页" icon="pi pi-user-edit" @click="setView('avatars')" /></div>
@@ -347,10 +334,14 @@ const statusText = (f) => {
             <div v-if="avatarChips.length > 2" class="fv-chips" role="group" aria-label="收藏夹筛选">
               <button v-for="c in avatarChips" :key="c.key" class="chip" :class="{ active: avatarSel === c.key }" :aria-pressed="(avatarSel === c.key).toString()" @click="folderSel.avatars = c.key">{{ c.label }}<span class="chip-n">{{ c.count }}</span></button>
             </div>
+            <div v-if="q && !visibleAvatarGroups.length" class="empty" style="padding:24px">
+              无匹配收藏模型——试试清空搜索
+              <div style="margin-top:10px"><Button size="small" label="清空搜索" icon="pi pi-filter-slash" @click="q = ''" /></div>
+            </div>
             <div v-for="[g, list] in visibleAvatarGroups" :key="g" class="fv-group">
-              <div class="fv-group-head"><i class="pi pi-bookmark"></i>{{ favName(g) }} <span class="fv-group-count">{{ list.length }}</span></div>
+              <h3 class="fv-group-head"><i class="pi pi-bookmark"></i>{{ favName(g) }} <span class="ui-badge-cnt fv-group-count">{{ list.length }}</span></h3>
               <div class="avatar-grid">
-                <div v-for="a in list" :key="a.avatarId" class="avatar-card" v-clickable="(e) => (openPreview(a.imageUrl || ''))" >
+                <div v-for="a in list" :key="a.avatarId" class="avatar-card" v-clickable="(e) => (openPreview(a.imageUrl || ''))">
                   <img v-if="a.imageUrl" :src="a.imageUrl" class="avatar-img" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
                   <div v-else class="avatar-img avatar-img-empty"><i class="pi pi-user"></i></div>
                   <div class="avatar-info">
@@ -377,10 +368,14 @@ const statusText = (f) => {
             <div v-if="friendChips.length > 2" class="fv-chips" role="group" aria-label="收藏夹筛选">
               <button v-for="c in friendChips" :key="c.key" class="chip" :class="{ active: friendSel === c.key }" :aria-pressed="(friendSel === c.key).toString()" @click="folderSel.friends = c.key">{{ c.label }}<span class="chip-n">{{ c.count }}</span></button>
             </div>
+            <div v-if="q && !visibleFriendGroups.length" class="empty" style="padding:24px">
+              无匹配收藏好友——试试清空搜索
+              <div style="margin-top:10px"><Button size="small" label="清空搜索" icon="pi pi-filter-slash" @click="q = ''" /></div>
+            </div>
             <div v-for="[g, list] in visibleFriendGroups" :key="g" class="fv-group">
-              <div class="fv-group-head"><i class="pi pi-bookmark"></i>{{ favName(g) }} <span class="fv-group-count">{{ list.length }}</span></div>
+              <h3 class="fv-group-head"><i class="pi pi-bookmark"></i>{{ favName(g) }} <span class="ui-badge-cnt fv-group-count">{{ list.length }}</span></h3>
               <div class="fav-friend-list">
-                <div v-for="f in list" :key="f.userId" class="fav-friend" v-clickable="(e) => (openUser({ userId: f.userId, displayName: f.name, avatarUrl: f.avatarUrl || '' }))" >
+                <div v-for="f in list" :key="f.userId" class="fav-friend" v-clickable="(e) => (openUser({ userId: f.userId, displayName: f.name, avatarUrl: f.avatarUrl || '' }))">
                   <img v-if="f.avatarUrl" :src="f.avatarUrl" class="fav-friend-av" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
                   <div v-else class="fav-friend-av fav-friend-av-empty">{{ (f.name || '?')[0] }}</div>
                   <div class="fav-friend-info">
@@ -400,8 +395,11 @@ const statusText = (f) => {
 
 <style scoped>
 .fv { padding: 4px; }
-.fv-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-.fv-count { font-size: 11px; color: var(--text-dim); flex: 1; }
+.favs-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.fv-count { font-size: 11px; }
+.fv-spacer { flex: 1; min-width: 8px; }
+.fv-search { width: 220px; }
+.fv-input { flex: 1; min-width: 0; height: 100%; background: transparent; border: none; outline: none; color: var(--text); font-size: 13px; font-family: inherit; }
 .fv-group { margin-bottom: 16px; }
 .fg-gear { background: none; border: none; color: var(--text-dim); cursor: pointer; font-size: 11px; margin-left: auto; padding: 2px 4px; border-radius: 4px; }
 .fg-gear:hover { color: var(--text); background: var(--surface-2); }
@@ -412,13 +410,10 @@ const statusText = (f) => {
 .fgm-vis { gap: 6px; }
 .fgm-label { font-size: 11px; color: var(--text-dim); }
 .fgm-note { font-size: 10px; color: var(--text-dim); }
-.fv-group-head { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--text-dim); margin: 0 0 8px; }
-.fv-group-count { font-size: 10.5px; background: var(--surface-3); border-radius: 8px; padding: 0 7px; line-height: 15px; }
+.fv-group-head { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--text-dim); margin: 0 0 8px; }
+.fv-group-count { font-size: 10px; line-height: 15px; }
 /* 收藏夹切换 chips（与动态页 chip 同视觉语言） */
 .fv-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
-
-
-
 
 .chip-n { font-size: 10px; opacity: 0.75; }
 .world-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
@@ -434,9 +429,9 @@ const statusText = (f) => {
 .world-img { width: 100%; height: 84px; object-fit: cover; display: block; background: var(--surface-3); }
 .world-img-empty, .avatar-img-empty { display: flex; align-items: center; justify-content: center; color: var(--text-dim); }
 .world-info { padding: 7px 8px; }
-.world-info b { font-size: 12.5px; display: block; }
+.world-info b { font-size: 12px; display: block; }
 .world-sub { font-size: 11px; }
-.world-meta { display: flex; gap: 6px; margin-top: 4px; font-size: 10.5px; color: var(--text-dim); }
+.world-meta { display: flex; gap: 6px; margin-top: 4px; font-size: 10px; color: var(--text-dim); }
 .cat { background: var(--surface-3); border-radius: 6px; padding: 0 5px; line-height: 14px; }
 .rm-btn { position: absolute; top: 4px; right: 4px; }
 .avatar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
@@ -455,6 +450,7 @@ const statusText = (f) => {
 
 /* 移动端：收藏夹 chips 单行横向滚动（与动态页类型 chips 同处理） */
 @media (max-width: 899px) {
+  .fv-search { width: 100%; order: 4; }
   .fv-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
   .fv-chips::-webkit-scrollbar { display: none; }
 }

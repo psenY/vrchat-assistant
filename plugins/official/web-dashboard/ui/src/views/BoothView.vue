@@ -56,6 +56,7 @@ function onInput() {
   timer = setTimeout(search, 600);
 }
 function onEnter() { clearTimeout(timer); search(); }
+function clearQuery() { clearTimeout(timer); q.value = ''; search(); }
 onUnmounted(() => clearTimeout(timer));
 
 // 最近搜索
@@ -166,10 +167,14 @@ async function openDetail(item) {
       <span class="bh-count">VRChat 模型/衣装/3D 素材市场 · 收藏数=热度</span>
     </div>
     <div class="bh-box">
-      <i class="pi pi-search"></i>
+      <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
       <input v-model="q" class="bh-input" placeholder="搜索素材（日文/英文，如 avatar、衣装、3Dモデル）…" aria-label="搜索 BOOTH 素材"
         @input="onInput" @keydown.enter="onEnter" />
-      <i v-if="loading" class="pi pi-spin pi-spinner"></i>
+      <i v-if="loading" class="pi pi-spin pi-spinner bh-spin" aria-hidden="true"></i>
+      <button v-if="q" type="button" class="ui-search-clear" title="清空搜索" aria-label="清空搜索" @click="clearQuery">
+        <i class="pi pi-times"></i>
+      </button>
+      <Button size="small" text icon="pi pi-arrow-right" title="搜索" aria-label="执行搜索" @click="onEnter" />
     </div>
 
     <div class="bh-tools">
@@ -179,10 +184,11 @@ async function openDetail(item) {
     <div v-if="recent.length" class="bh-recent" role="group" aria-label="最近搜索">
       <span class="bh-rlabel">最近</span>
       <button v-for="(r, i) in recent" :key="i" class="bh-rchip" @click="applyRecent(r)"><i class="pi pi-clock"></i> {{ r }}</button>
-      <button class="bh-rchip bh-rclear" title="清空最近搜索" @click="clearRecent"><i class="pi pi-times"></i></button>
+      <button class="bh-rchip bh-rclear" title="清空最近搜索" aria-label="清空最近搜索" @click="clearRecent"><i class="pi pi-times"></i></button>
     </div>
     <div v-if="favFilter && !favItems.length" class="empty" style="padding:24px">
-        <i class="pi pi-star empty-icon" aria-hidden="true"></i>暂无收藏素材——搜索结果点 ⭐ 收藏，离线也能回看</div>
+      <i class="pi pi-star empty-icon" aria-hidden="true"></i>暂无收藏素材——搜索结果点 ☆ 收藏，离线也能回看
+    </div>
     <div v-else-if="favFilter" class="bh-grid">
       <div v-for="it in favItems" :key="it.id" class="bh-card">
         <img v-if="it.imageUrl" :src="it.imageUrl" class="bh-img" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
@@ -193,7 +199,7 @@ async function openDetail(item) {
             <span class="bh-price">{{ fmtPrice(it.price) }}</span>
           </div>
           <div class="bh-acts">
-            <Button size="small" text icon="pi pi-info-circle" :aria-label="'详情 ' + it.name" @click="openDetail(it)" />
+            <Button size="small" text icon="pi pi-info-circle" label="详情" :aria-label="'详情 ' + it.name" @click="openDetail(it)" />
             <Button size="small" text icon="pi pi-star-fill" severity="warn" :aria-label="'取消收藏 ' + it.name" @click="toggleFav(it)" />
             <a v-if="it.url" class="bh-open" :href="it.url" target="_blank" rel="noopener"><i class="pi pi-external-link"></i> 打开</a>
           </div>
@@ -229,7 +235,7 @@ async function openDetail(item) {
     </div>
 
     <!-- 详情 -->
-    <Dialog v-model:visible="detailOpen" :header="(detail && (detail.name || '素材详情'))" :modal="true" :style="{ width: 'min(92vw, 560px)' }" dismissable-mask @hide="detail = null" @after-hide="returnFocus()">
+    <Dialog v-model:visible="detailOpen" :header="(detail && (detail.name || '素材详情'))" :modal="true" :style="{ width: 'min(640px, 92vw)' }" dismissable-mask @hide="detail = null" @after-hide="returnFocus()">
       <div v-if="detailLoading" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
       <div v-else-if="detail" class="bh-detail">
         <div class="bh-dfav">
@@ -238,7 +244,7 @@ async function openDetail(item) {
         </div>
         <img v-if="detail.imageUrl || (detail.images && detail.images[0])" :src="detail.imageUrl || detail.images[0].original" class="bh-big" alt="" @error="(e) => { e.target.alt = '图片加载失败（链接可能已过期）'; }" />
         <div class="bh-drows">
-          <div v-if="detail.price" class="bh-drow"><span>价格</span><b>{{ detail.price }}</b></div>
+          <div v-if="detail.price" class="bh-drow"><span>价格</span><b class="bh-price">{{ detail.price }}</b></div>
           <div v-if="detail.wishlistCount != null" class="bh-drow"><span>收藏</span><b>{{ fmtWish(detail.wishlistCount) }}</b></div>
           <div v-if="detail.shopName || detail.shop" class="bh-drow"><span>店铺</span><b>{{ detail.shopName || detail.shop }}</b>
             <Button size="small" text icon="pi pi-search" label="搜该店" @click="searchShop" />
@@ -257,39 +263,40 @@ async function openDetail(item) {
 .bh { padding: 4px; }
 .bh-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .bh-count { font-size: 11px; color: var(--text-dim); flex: 1; }
-.bh-box { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; margin-bottom: 12px; background: var(--surface); }
-.bh-box i { color: var(--text-dim); }
-.bh-tools { display: flex; gap: 5px; margin-bottom: 8px; }
+.bh-box { display: flex; align-items: center; gap: 8px; height: 36px; border: 1px solid var(--border); border-radius: 8px; padding: 0 6px 0 12px; margin-bottom: 12px; background: var(--surface-2); transition: border-color 0.15s, box-shadow 0.15s; }
+.bh-spin { color: var(--text-dim); font-size: 12px; flex: none; }
+.bh-tools { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
 .bh-recent { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; }
 .bh-rlabel { font-size: 11px; color: var(--text-dim); }
 .bh-rchip { border: 1px solid var(--border); background: var(--surface-2); color: var(--text-dim); border-radius: 999px; padding: 2px 10px; font-size: 11px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font-family: inherit; }
 .bh-rchip:hover { border-color: var(--accent); color: var(--text); }
-.bh-rchip i { font-size: 9px; }
+.bh-rchip i { font-size: 10px; }
 .bh-rclear { color: var(--text-dim); }
 .bh-hint { font-size: 12px; color: var(--text-dim); padding: 8px 2px; }
-.bh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.bh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .bh-card { border: 1px solid var(--border-soft); border-radius: 10px; overflow: hidden; background: var(--surface); display: flex; flex-direction: column; }
+.bh-card:hover { border-color: var(--accent); }
 .bh-img { width: 100%; aspect-ratio: 1/1; object-fit: cover; background: var(--surface-2); display: block; }
 .bh-noimg { display: flex; align-items: center; justify-content: center; color: var(--text-dim); font-size: 22px; }
-.bh-info { padding: 7px 9px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.bh-name { font-size: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bh-info { padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; min-width: 0; flex: 1; }
+.bh-name { font-size: 12px; font-weight: 600; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
 .bh-name:hover { color: var(--accent); text-decoration: underline; }
-.bh-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.bh-price { font-size: 12px; font-weight: 700; color: var(--accent); }
-.bh-shop { font-size: 10px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bh-acts { display: flex; align-items: center; gap: 4px; }
-.bh-open { font-size: 11px; color: var(--accent); text-decoration: none; display: inline-flex; align-items: center; gap: 3px; }
-.bh-detail { display: flex; flex-direction: column; gap: 10px; }
+.bh-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.bh-price { display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 6px; padding: 1px 7px; line-height: 18px; flex: none; }
+.bh-shop { font-size: 10px; color: var(--text-dim); background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 6px; padding: 1px 6px; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.bh-acts { display: flex; align-items: center; gap: 4px; margin-top: auto; padding-top: 2px; }
+.bh-open { font-size: 11px; color: var(--accent); text-decoration: none; display: inline-flex; align-items: center; gap: 3px; margin-left: auto; }
+.bh-detail { display: flex; flex-direction: column; gap: 12px; }
 .bh-dfav { display: flex; justify-content: flex-end; }
-.bh-big { width: 100%; border-radius: 8px; max-height: 320px; object-fit: contain; background: var(--surface-2); }
-.bh-drows { display: flex; flex-direction: column; gap: 6px; }
-.bh-drow { display: flex; gap: 8px; font-size: 12px; }
+.bh-big { width: 100%; border-radius: 8px; max-height: 320px; object-fit: contain; background: var(--surface-2); border: 1px solid var(--border-soft); }
+.bh-drows { display: flex; flex-direction: column; gap: 8px; }
+.bh-drow { display: flex; align-items: baseline; gap: 10px; font-size: 12px; }
 .bh-drow > span:first-child { color: var(--text-dim); flex: none; width: 42px; }
 .bh-tags { display: flex; gap: 4px; flex-wrap: wrap; }
-.bh-tag { padding: 1px 8px; font-size: 10px; height: 20px; cursor: pointer; }
+.bh-tag { padding: 1px 8px; font-size: 10px; height: 22px; cursor: pointer; }
 .bh-tag:hover { border-color: var(--accent); color: var(--text); }
-.bh-desc { color: var(--text); line-height: 1.5; }
-.bh-openbig { margin-top: 4px; align-self: flex-start; }
+.bh-desc { color: var(--text); line-height: 1.6; white-space: pre-wrap; }
+.bh-openbig { margin-top: 4px; margin-left: 0; align-self: flex-start; }
 
 @media (max-width: 899px) {
   .bh-rchip { padding: 4px 12px; font-size: 12px; min-height: 32px; }

@@ -1,8 +1,8 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue';
 import { get } from '../api.js';
-import { time, date, fmtMin, reltime } from '../utils.js';
-import { store, openWorld, setView } from '../store.js';
+import { date, fmtMin, reltime } from '../utils.js';
+import { openWorld, setView } from '../store.js';
 import { toast } from '../toast.js';
 import { usePersistedRef } from '../composables/usePersistedRef.js';
 import { cleanList } from '../utils/listShapes.js';
@@ -40,6 +40,7 @@ const q = ref('');
 function clearFilters() {
   q.value = '';
   onlyNoted.value = false;
+  onlyFav.value = false;
 }
 
 async function load() {
@@ -93,7 +94,7 @@ onMounted(load);
 <template>
   <div class="ws">
     <div class="ws-head">
-      <h2><i class="pi pi-map"></i> 足迹</h2>
+      <h2><i class="pi pi-globe"></i> 足迹</h2>
       <div class="ws-sorts" role="group" aria-label="足迹排序">
         <button v-for="s in SORTS" :key="s.v" class="chip" :class="{ active: sortBy === s.v }" :aria-pressed="(sortBy === s.v).toString()" @click="setSort(s.v)">{{ s.l }}</button>
       </div>
@@ -105,10 +106,6 @@ onMounted(load);
     <div class="fws-card">
       <div class="fws-head">
         <i class="pi pi-users"></i>
-        <!-- 2026-11-17 第 178 轮：由 <b> 改为 <h3>。
-             <b> 只是视觉加粗，屏幕阅读器不会把它当成分组标题，
-             而这是本区段的唯一标题（下面 12 个世界卡片都属于它）。
-             样式由 .fws-head b 改为 .fws-head h3（字号/字重保持一致）。 -->
         <h3>好友常去的世界</h3>
         <span class="fws-sub">最近 {{ fwsDays }} 天 · 按去过的好友数排序</span>
         <span class="fws-spacer"></span>
@@ -134,11 +131,13 @@ onMounted(load);
       </div>
     </div>
 
-    <div class="ws-toolbar">
+    <div class="ui-toolbar">
       <div class="ws-box">
-        <i class="pi pi-search"></i>
+        <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
         <input v-model="q" placeholder="过滤世界名…" class="ws-input" aria-label="过滤世界名" />
-        <i v-if="q" class="pi pi-times ws-clear" title="清空" @click="q = ''"></i>
+        <button v-if="q" type="button" class="ui-search-clear" title="清空搜索" aria-label="清空搜索" @click="q = ''">
+          <i class="pi pi-times"></i>
+        </button>
       </div>
       <button class="chip" :class="{ active: onlyNoted }" :aria-pressed="(onlyNoted).toString()" @click="onlyNoted = !onlyNoted">只看有备注</button>
       <button class="chip" :class="{ active: onlyFav }" :aria-pressed="(onlyFav).toString()" @click="onlyFav = !onlyFav"><i class="pi pi-star"></i> 只看收藏</button>
@@ -152,34 +151,29 @@ onMounted(load);
       <div style="margin-top:8px;font-size:12px;opacity:0.8">这不代表没有足迹 —— 是请求本身失败了。可点上方刷新重试。</div>
     </div>
     <div v-else-if="!shown.length" class="empty" style="padding:24px">
-        <i class="pi pi-globe empty-icon" aria-hidden="true"></i>
-      {{ q || onlyNoted ? '没有匹配的世界' : '暂无足迹——去逛逛，回来就有了' }}
+      <i class="pi pi-globe empty-icon" aria-hidden="true"></i>
+      {{ q || onlyNoted || onlyFav ? '没有匹配的世界' : '暂无足迹——去逛逛，回来就有了' }}
       <div style="margin-top:10px">
-        <Button v-if="q || onlyNoted" size="small" label="清除筛选" icon="pi pi-filter-slash" @click="clearFilters" />
+        <Button v-if="q || onlyNoted || onlyFav" size="small" label="清除筛选" icon="pi pi-filter-slash" @click="clearFilters" />
         <Button v-else size="small" label="去动态页看看" icon="pi pi-list" @click="setView('feed')" />
       </div>
     </div>
     <div v-else class="ws-grid">
-      <div v-for="(w, i) in shown" :key="w.worldId || i" class="ws-card" v-clickable="(e) => (openWorld(w.worldId))" >
-        <div class="ws-imgwrap">
-          <img v-if="w.imageUrl || w.thumbnailUrl" class="ws-img" :src="w.imageUrl || w.thumbnailUrl" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
-          <div v-else class="ws-img ws-img-empty"><i class="pi pi-globe"></i></div>
-          <span v-if="i === 0" class="ws-latest">最近</span>
-        </div>
+      <div v-for="(w, i) in shown" :key="w.worldId || i" class="ws-card" v-clickable="(e) => (openWorld(w.worldId))">
+        <div class="ws-imgwrap"><img v-if="w.imageUrl || w.thumbnailUrl" class="ws-img" :src="w.imageUrl || w.thumbnailUrl" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" /><div v-else class="ws-img ws-img-empty"><i class="pi pi-globe"></i></div><span v-if="i === 0" class="ws-latest">最近</span><div v-if="w.favorited || w.note" class="ws-card-actions"><span v-if="w.note" class="ws-noted" title="有备注"><i class="pi pi-pencil"></i></span><span v-if="w.favorited" class="ws-fav" title="已收藏的世界"><i class="pi pi-star-fill"></i></span></div></div>
         <div class="ws-info">
-          <!-- 2026-11-17 第 253 轮：原写法在 .ws-card（已有 v-clickable）内部又套了一层可点元素，
-     形成嵌套 role=button；且内层只有 19px 高（WCAG 2.2 AA 2.5.8 要求 24×24）。
-     整卡已是可点目标，内层去掉 v-clickable，保留 title 供悬停查看全名。 -->
-<b class="ws-name" :title="w.worldName || w.name">{{ w.worldName || w.name || w.worldId }}</b>
+          <b class="ws-name" :title="w.worldName || w.name">{{ w.worldName || w.name || w.worldId }}</b>
           <div class="ws-meta">
             <span class="ws-time mono" :title="date(w.lastSeen)">{{ reltime(w.lastSeen) }}<small>{{ date(w.lastSeen) }}</small></span>
-            <span v-if="w.visits" class="ws-visits">× {{ w.visits }}</span>
-            <span v-if="w.minutes" class="ws-min" :title="'30 天内游玩时长'">{{ fmtMin(w.minutes) }}</span>
-            <span v-if="w.minutes" class="ws-bar"><i :style="{ width: Math.round((w.minutes / maxMinutes) * 100) + '%' }"></i></span>
-            <i v-if="w.favorited" class="pi pi-star-fill ws-fav" title="已收藏的世界"></i>
-            <i v-if="w.note" class="pi pi-pencil ws-noted" title="有备注"></i>
-            <span v-if="w.note" class="ws-note" :title="w.note">{{ w.note }}</span>
+            <span v-if="w.visits || w.minutes" class="ws-pills">
+              <span v-if="w.visits" class="ws-visits">× {{ w.visits }}</span>
+              <span v-if="w.minutes" class="ws-min" :title="'30 天内游玩时长'">{{ fmtMin(w.minutes) }}</span>
+            </span>
           </div>
+          <div v-if="w.minutes" class="ws-bar-track" :title="'30 天内游玩 ' + fmtMin(w.minutes)">
+            <span class="ws-bar" :style="{ width: Math.max(4, Math.round((w.minutes / maxMinutes) * 100)) + '%' }"></span>
+          </div>
+          <span v-if="w.note" class="ws-note" :title="w.note">{{ w.note }}</span>
         </div>
       </div>
     </div>
@@ -189,40 +183,34 @@ onMounted(load);
 <style scoped>
 .ws { padding: 4px; }
 .ws-sorts { display: flex; gap: 5px; }
-.ws-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.ws-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .ws-count { font-size: 11px; color: var(--text-dim); flex: 1; }
-.ws-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
-.ws-box { display: flex; align-items: center; gap: 7px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 0 11px; height: 32px; flex: 1 1 200px; min-width: 140px; transition: border-color 0.15s; }
-.ws-box:focus-within { border-color: var(--accent); }
-.ws-box > .pi-search { font-size: 12px; color: var(--text-dim); flex: none; }
-.ws-clear { font-size: 11px; color: var(--text-dim); cursor: pointer; flex: none; }
-
-
-
+.ws-box { display: flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 0 10px; height: 34px; flex: 1 1 200px; min-width: 140px; transition: border-color 0.15s, box-shadow 0.15s; }
+.ws-input { flex: 1; min-width: 0; height: 100%; background: transparent; border: none; outline: none; color: var(--text); font-size: 13px; font-family: inherit; }
 
 .ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
-.ws-card { position: relative; background: var(--surface); border: 1px solid var(--border-soft); border-radius: 10px; overflow: hidden; cursor: pointer; transition: border-color 0.12s; }
+.ws-card { position: relative; background: var(--surface); border: 1px solid var(--border-soft); border-radius: 10px; overflow: hidden; cursor: pointer; transition: border-color 0.12s; display: flex; flex-direction: column; }
 .ws-card:hover { border-color: var(--accent); }
 .ws-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ws-imgwrap { position: relative; }
 .ws-img { width: 100%; height: 90px; object-fit: cover; display: block; background: var(--surface-3); }
 .ws-img-empty { display: flex; align-items: center; justify-content: center; color: var(--text-dim); }
-/* 2026-11-17 第 210 轮：85% 透明度的 accent 底色 + 白字 = 4.44:1，**差 0.06 到 AA 门槛**（需 4.5:1）。
-   10px 小字不属于「大字」（WCAG 大字 = 18pt/24px 或 14pt/19px 粗体）⇒ 必须 4.5:1。
-   改为 100% 不透明，第 215 轮进一步改用 --accent-solid
-   （--accent 在深色主题下作背景时白字只有 4.07，--accent-solid 是专为此拆的令牌）⇒ 5.70:1 ✓ */
-.ws-latest { position: absolute; top: 5px; left: 5px; font-size: 10px; background: var(--accent-solid); color: var(--on-accent); border-radius: 8px; padding: 0 7px; line-height: 16px; }
-.ws-info { padding: 7px 9px 9px; }
-.ws-name { font-size: 12.5px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-/* 2026-11-17：与 fws-name 同样补可点 + hover（同一页两个世界名，此前都不能点） */
+/* 2026-11-17 第 210 轮：不透明 --accent-solid + --on-accent 保 AA 5.70:1 */
+.ws-latest { position: absolute; top: 6px; left: 6px; font-size: 10px; font-weight: 600; background: var(--accent-solid); color: var(--on-accent); border-radius: 8px; padding: 0 7px; line-height: 16px; }
+.ws-card-actions { position: absolute; top: 6px; right: 6px; display: flex; align-items: center; gap: 4px; background: var(--overlay-soft); border-radius: 999px; padding: 2px 6px; }
+.ws-noted { color: var(--on-overlay); font-size: 10px; display: inline-flex; align-items: center; }
+.ws-fav { color: var(--star); font-size: 10px; display: inline-flex; align-items: center; }
+.ws-info { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.ws-name { font-size: 12px; font-weight: 600; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .ws-name:hover { color: var(--accent); text-decoration: underline; }
-.ws-meta { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 10.5px; color: var(--text-dim); }
-.ws-time small { margin-left: 4px; }
-.ws-noted { color: var(--accent); }
-.ws-fav { color: var(--star); font-size: 11px; }
-.ws-bar { display: block; height: 3px; background: var(--surface-3); border-radius: 2px; overflow: hidden; margin-top: 3px; }
-.ws-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-radius: 2px; }
-.ws-note { font-size: 10px; color: var(--accent); opacity: 0.85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; display: block; }
+.ws-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10px; color: var(--text-dim); min-width: 0; }
+.ws-time { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ws-time small { margin-left: 4px; font-size: 10px; }
+.ws-pills { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.ws-visits, .ws-min { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 999px; padding: 0 6px; line-height: 16px; font-size: 10px; color: var(--text-dim); white-space: nowrap; }
+.ws-bar-track { height: 3px; width: 100%; background: var(--surface-3); border-radius: 2px; overflow: hidden; }
+.ws-bar { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+.ws-note { font-size: 10px; color: var(--accent); opacity: 0.9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; display: block; }
 
 @media (max-width: 899px) {
   .ws-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -230,9 +218,8 @@ onMounted(load);
 }
 
 /* ── 好友常去的世界（好友地图统计卡片）── */
-.fws-card { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 18px; }
+.fws-card { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; background: var(--surface); }
 .fws-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
-/* 2026-11-17 第 178 轮：h3 有默认 margin/font-size，重置为与原 <b> 一致 */
 .fws-head h3 { margin: 0; font-size: inherit; font-weight: 700; }
 .fws-head i { color: var(--accent); }
 .fws-sub { color: var(--text-dim); font-size: 12px; }
@@ -242,14 +229,9 @@ onMounted(load);
 .fws-thumb { width: 64px; height: 40px; border-radius: 6px; object-fit: cover; flex: none; }
 .fws-thumb-empty { background: var(--surface-3); }
 .fws-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-/* 2026-11-17 第 253 轮：可点名称只有 19px 高（display:block 不享受「行内文本链接」豁免，
-   WCAG 2.2 AA 2.5.8 要求 24×24）。实测 768px 下 72 个 .fws-name 全部 687×19。
-   加 min-height + flex 垂直居中，让可点区域达到 24px。 */
-.fws-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 24px; display: flex; align-items: center; }
-/* 2026-11-17：世界名此前不可点（只有右侧外链按钮能点），与 FeedView/TrackedView 不一致 —— 补上 */
+.fws-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 24px; display: flex; align-items: center; cursor: pointer; }
 .fws-name:hover { color: var(--accent); text-decoration: underline; }
 .fws-meta { color: var(--text-dim); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fws-empty { color: var(--text-dim); font-size: 12px; padding: 8px 0; }
 @media (max-width: 640px) { .fws-thumb { width: 52px; height: 34px; } }
-
 </style>

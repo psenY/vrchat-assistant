@@ -1,8 +1,8 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { get } from '../api.js';
-import { time, date, avatarLabel } from '../utils.js';
-import { store, openUser, openWorld, openGroup, openAvatar } from '../store.js';
+import { avatarLabel } from '../utils.js';
+import { openUser, openWorld, openGroup, openAvatar } from '../store.js';
 import { toast } from '../toast.js';
 import { cleanList } from '../utils/listShapes.js';
 
@@ -57,6 +57,8 @@ const TYPES = [
   { v: 'avatars', l: '模型', ph: '搜索模型名…' },
 ];
 const TYPE_LABEL = { users: '用户', worlds: '世界', groups: '群组', avatars: '模型' };
+const KIND_LABEL = { user: '玩家', world: '世界', avatar: '模型', group: '群组' };
+const KIND_ICON = { user: 'pi-user', world: 'pi-globe', avatar: 'pi-user-edit', group: 'pi-users' };
 
 async function run() {
   const query = q.value.trim();
@@ -90,6 +92,12 @@ function setType(v) {
   clearTimeout(debounceTimer);
   if (q.value.trim()) run(); else results.value = [];
 }
+function clearQuery() {
+  clearTimeout(debounceTimer);
+  q.value = '';
+  results.value = [];
+  loadErr.value = '';
+}
 function openResult(x) {
   if (x.kind === 'avatar') { if (typeof openAvatar === 'function') openAvatar(x.id); return; }
   if (x.kind === 'user') openUser({ userId: x.id, displayName: x.name });
@@ -107,6 +115,7 @@ onUnmounted(() => clearTimeout(debounceTimer));
   <div class="sv">
     <div class="sv-head">
       <h2><i class="pi pi-search"></i> 搜索</h2>
+      <span v-if="q.trim() && results !== null && !loading && !loadErr" class="ui-badge-cnt">{{ shown.length }} 条结果</span>
     </div>
 
     <div class="sv-types" role="group" aria-label="搜索类型">
@@ -121,11 +130,14 @@ onUnmounted(() => clearTimeout(debounceTimer));
       <button class="sv-rclear" title="清除历史" aria-label="清除搜索历史" @click="clearRecent"><i class="pi pi-times"></i></button>
     </div>
 
-    <div class="sv-box">
-      <i class="pi pi-search"></i>
-      <input v-model="q" :placeholder="TYPES.find(t => t.v === type)?.ph || '搜索…'" class="sv-input" aria-label="搜索"
-        @input="onInput" @keydown.enter="run" />
-      <i v-if="q" class="pi pi-times sv-clear" title="清空" @click="q = ''; results = []"></i>
+    <div class="sv-searchbar">
+      <div class="sv-box">
+        <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
+        <input v-model="q" :placeholder="TYPES.find(t => t.v === type)?.ph || '搜索…'" class="sv-input" aria-label="搜索"
+          @input="onInput" @keydown.enter="run" />
+        <button v-if="q" type="button" class="ui-search-clear" title="清空" aria-label="清空搜索" @click="clearQuery"><i class="pi pi-times"></i></button>
+      </div>
+      <Button label="搜索" icon="pi pi-search" size="small" :loading="loading" @click="run" />
     </div>
 
     <div v-if="loading" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
@@ -137,13 +149,21 @@ onUnmounted(() => clearTimeout(debounceTimer));
     </div>
     <div v-else-if="!shown.length" class="empty" style="padding:24px">没有找到匹配的{{ TYPE_LABEL[type] }}——换个关键词，或确认拼写（VRChat 搜索区分完整单词）</div>
     <div v-else class="sv-list">
-      <div v-for="x in shown" :key="x.kind + x.id" class="sv-row" v-clickable="(e) => (openResult(x))" >
+      <div class="sv-reshead">
+        <span>匹配结果</span>
+        <span class="ui-badge-cnt">{{ shown.length }}</span>
+      </div>
+      <div v-for="x in shown" :key="x.kind + x.id" class="sv-row" v-clickable="(e) => (openResult(x))">
         <img v-if="rowAvatar(x)" class="sv-av" :src="rowAvatar(x)" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
         <div v-else class="sv-av sv-av-empty">{{ avatarLabel('', x.name) }}</div>
         <div class="sv-body">
-          <b class="sv-name">{{ x.name }}</b>
-          <div v-if="x.sub" class="sv-sub">{{ x.sub }}</div>
+          <b class="sv-name" :title="x.name">{{ x.name }}</b>
+          <div v-if="x.sub" class="sv-sub" :title="x.sub">{{ x.sub }}</div>
         </div>
+        <span class="sv-kind" :class="'kind-' + (x.kind || 'user')">
+          <i class="pi" :class="KIND_ICON[x.kind] || 'pi-tag'" aria-hidden="true"></i>
+          {{ KIND_LABEL[x.kind] || TYPE_LABEL[type] || '结果' }}
+        </span>
         <i class="pi pi-angle-right sv-arrow" aria-hidden="true"></i>
       </div>
     </div>
@@ -154,31 +174,33 @@ onUnmounted(() => clearTimeout(debounceTimer));
 .sv { padding: 4px; }
 .sv-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .sv-types { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
-
-
-
-
 .sv-recent { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
 .sv-rlabel { font-size: 11px; color: var(--text-dim); }
 .sv-rchip { border: 1px solid var(--border); background: var(--surface-2); color: var(--text-dim); border-radius: 999px; padding: 3px 11px; font-size: 11px; cursor: pointer; transition: all 0.12s; font-family: inherit; display: inline-flex; align-items: center; gap: 4px; }
 .sv-rchip:hover { border-color: var(--accent); color: var(--text); }
 .sv-rchip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.sv-rchip i { font-size: 9px; }
+.sv-rchip i { font-size: 10px; }
 .sv-rclear { background: none; border: none; color: var(--text-dim); cursor: pointer; font-size: 10px; padding: 3px; }
 .sv-rclear:hover { color: var(--danger); }
 .sv-rclear:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 3px; }
-.sv-box { display: flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 0 12px; height: 38px; margin-bottom: 12px; transition: border-color 0.15s, box-shadow 0.15s; }
+.sv-searchbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.sv-box { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 0 10px; height: 36px; transition: border-color 0.15s, box-shadow 0.15s; }
 .sv-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent); }
-.sv-box > .pi-search { font-size: 13px; color: var(--text-dim); flex: none; }
-.sv-clear { font-size: 11px; color: var(--text-dim); cursor: pointer; padding: 2px; flex: none; }
+.sv-reshead { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-dim); margin-bottom: 2px; }
 .sv-list { display: flex; flex-direction: column; gap: 6px; }
-.sv-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border-soft); cursor: pointer; transition: border-color 0.12s; }
-.sv-row:hover { border-color: var(--accent); }
+.sv-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border-soft); cursor: pointer; transition: border-color 0.12s, background 0.12s; }
+.sv-row:hover { border-color: var(--accent); background: var(--surface-2); }
 .sv-av { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; flex: none; background: var(--surface-3); }
 .sv-av-empty { display: flex; align-items: center; justify-content: center; color: var(--text-dim); font-weight: 600; }
 .sv-body { min-width: 0; flex: 1; }
 .sv-name { font-size: 13px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sv-sub { font-size: 11px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sv-kind { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; border-radius: 999px; padding: 2px 8px; background: var(--surface-2); border: 1px solid var(--border-soft); color: var(--text-dim); }
+.sv-kind i { font-size: 10px; }
+.kind-user { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border-color: color-mix(in srgb, var(--accent) 28%, transparent); }
+.kind-world { color: var(--accent-2); background: color-mix(in srgb, var(--accent-2) 12%, transparent); border-color: color-mix(in srgb, var(--accent-2) 28%, transparent); }
+.kind-avatar { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); border-color: color-mix(in srgb, var(--ok) 28%, transparent); }
+.kind-group { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); border-color: color-mix(in srgb, var(--warn) 28%, transparent); }
 .sv-arrow { flex: none; color: var(--text-dim); }
 
 @media (max-width: 899px) {

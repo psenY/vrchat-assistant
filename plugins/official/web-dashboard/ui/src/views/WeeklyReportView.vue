@@ -105,6 +105,7 @@ onBeforeUnmount(() => {
     <div class="wr-head">
       <h2><i class="pi pi-calendar-clock"></i> 周报</h2>
       <span class="wr-count">{{ periodLabel || '我的 VRChat 活动报告' }} · 北京时间</span>
+      <span class="ui-badge-cnt">近 {{ days }} 天</span>
       <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="load" aria-label="刷新" />
     </div>
 
@@ -123,12 +124,12 @@ onBeforeUnmount(() => {
     <div v-else-if="report" class="wr-body">
       <!-- 概览卡片 -->
       <div class="stat-cards">
-        <div class="stat-box"><span class="sb-label">活跃天数</span><b class="sb-val">{{ ov.activeDays || 0 }}</b></div>
-        <div class="stat-box"><span class="sb-label">游玩总时长</span><b class="sb-val">{{ totalHour }}</b></div>
-        <div class="stat-box"><span class="sb-label">到访世界</span><b class="sb-val">{{ ov.worldsVisited || 0 }}</b></div>
-        <div class="stat-box"><span class="sb-label">同屏伙伴</span><b class="sb-val">{{ ov.companionUsers || 0 }}</b></div>
+        <div class="stat-box"><span class="sb-label"><i class="pi pi-calendar kpi-ico" aria-hidden="true"></i> 活跃天数</span><b class="sb-val">{{ ov.activeDays || 0 }}</b></div>
+        <div class="stat-box"><span class="sb-label"><i class="pi pi-clock kpi-ico" aria-hidden="true"></i> 游玩总时长</span><b class="sb-val">{{ totalHour }}</b></div>
+        <div class="stat-box"><span class="sb-label"><i class="pi pi-globe kpi-ico" aria-hidden="true"></i> 到访世界</span><b class="sb-val">{{ ov.worldsVisited || 0 }}</b></div>
+        <div class="stat-box"><span class="sb-label"><i class="pi pi-users kpi-ico" aria-hidden="true"></i> 同屏伙伴</span><b class="sb-val">{{ ov.companionUsers || 0 }}</b></div>
         <div v-if="ov.topCompanion" class="stat-box stat-wide">
-          <span class="sb-label">最佳玩伴</span>
+          <span class="sb-label"><i class="pi pi-star kpi-ico" aria-hidden="true"></i> 最佳玩伴</span>
           <button class="sb-link" @click="openUser(ov.topCompanion.userId)">
             <b>{{ ov.topCompanion.nickname || ov.topCompanion.displayName }}</b>
             <small>同屏 {{ ov.topCompanion.days }} 天 · {{ ov.topCompanion.matchCount }} 次</small>
@@ -138,7 +139,10 @@ onBeforeUnmount(() => {
 
       <!-- 每日世界足迹 -->
       <div class="wr-sec">
-        <h3 class="sec-title">每日世界足迹</h3>
+        <div class="sec-head">
+          <h3 class="sec-title">每日世界足迹</h3>
+          <span v-if="(report.daily || []).length" class="ui-badge-cnt">{{ report.daily.length }} 天</span>
+        </div>
         <div v-if="(report.daily || []).length" class="daily-list">
           <div v-for="d in report.daily" :key="d.day" class="daily-row">
             <span class="dl-day mono">{{ d.day }}</span>
@@ -162,10 +166,13 @@ onBeforeUnmount(() => {
 
       <!-- 世界 Top -->
       <div class="wr-sec">
-        <h3 class="sec-title">游玩世界排行</h3>
+        <div class="sec-head">
+          <h3 class="sec-title">游玩世界排行</h3>
+          <span v-if="(report.topWorlds || []).length" class="ui-badge-cnt">{{ Math.min(report.topWorlds.length, 10) }} 个</span>
+        </div>
         <div v-if="(report.topWorlds || []).length" class="tw-list">
           <button v-for="(w, i) in report.topWorlds.slice(0, 10)" :key="w.worldId" class="tw-row" @click="openWorld(w.worldId)">
-            <span class="tw-rank">{{ i + 1 }}</span>
+            <span class="tw-rank" :class="{ 'is-top': i < 3 }">{{ i + 1 }}</span>
             <span class="tw-name">{{ w.name || w.worldId }}</span>
             <span class="tw-sub">{{ w.visits }} 次</span>
             <span class="tw-min">{{ fmtMin(w.minutes) }}</span>
@@ -176,10 +183,13 @@ onBeforeUnmount(() => {
 
       <!-- 同屏伙伴 Top -->
       <div class="wr-sec">
-        <h3 class="sec-title">同屏伙伴排行</h3>
+        <div class="sec-head">
+          <h3 class="sec-title">同屏伙伴排行</h3>
+          <span v-if="(report.topCompanions || []).length" class="ui-badge-cnt">{{ Math.min(report.topCompanions.length, 10) }} 位</span>
+        </div>
         <div v-if="(report.topCompanions || []).length" class="cp-list">
           <button v-for="(c, i) in report.topCompanions.slice(0, 10)" :key="c.userId" class="cp-row" @click="openUser(c.userId)">
-            <span class="cp-rank">{{ i + 1 }}</span>
+            <span class="cp-rank" :class="{ 'is-top': i < 3 }">{{ i + 1 }}</span>
             <span class="cp-name" :title="c.nickname || c.displayName">{{ c.nickname || c.displayName }}</span>
             <span class="cp-sub">同屏 {{ c.days }} 天 · {{ c.matchCount }} 次</span>
           </button>
@@ -189,7 +199,10 @@ onBeforeUnmount(() => {
 
       <!-- 群组活动 -->
       <div v-if="groupRows.length" class="wr-sec">
-        <h3 class="sec-title">群组活动</h3>
+        <div class="sec-head">
+          <h3 class="sec-title">群组活动</h3>
+          <span class="ui-badge-cnt">{{ groupRows.length }} 个</span>
+        </div>
         <div class="ga-list">
           <button v-for="a in groupRows" :key="a.groupId" class="ga-row" @click="openGroup(a.groupId)">
             <i class="pi pi-users ga-icon"></i>
@@ -201,7 +214,10 @@ onBeforeUnmount(() => {
 
       <!-- 好友群组活跃（friendGroupCalendar：好友在哪些群组活动） -->
       <div v-if="(report.friendGroupCalendar || []).length" class="wr-sec">
-        <h3 class="sec-title">好友群组活跃</h3>
+        <div class="sec-head">
+          <h3 class="sec-title">好友群组活跃</h3>
+          <span class="ui-badge-cnt">{{ report.friendGroupCalendar.length }} 个</span>
+        </div>
         <div class="ga-list">
           <button v-for="c in report.friendGroupCalendar" :key="c.groupId" class="ga-row" @click="openGroup(c.groupId)">
             <i class="pi pi-users ga-icon"></i>
@@ -213,20 +229,24 @@ onBeforeUnmount(() => {
 
       <!-- 上线规律 -->
       <div v-if="report.ownPattern" class="wr-sec">
-        <h3 class="sec-title">上线规律</h3>
+        <div class="sec-head">
+          <h3 class="sec-title">上线规律</h3>
+        </div>
         <div class="pat-grid">
           <div class="pat-box"><span class="pb-label">30 天活跃天数</span><b>{{ report.ownPattern.activeDays30 || 0 }}</b></div>
           <div class="pat-box"><span class="pb-label">活跃高峰时段（北京时间）</span><b>{{ report.ownPattern.peakHour != null ? String(report.ownPattern.peakHour).padStart(2, '0') + ':00' : '—' }}</b></div>
           <div class="pat-box"><span class="pb-label">平均间隔</span><b>{{ report.ownPattern.avgGapDays != null ? report.ownPattern.avgGapDays + ' 天' : '—' }}</b></div>
           <div class="pat-box"><span class="pb-label">最长间隔</span><b>{{ report.ownPattern.longestGapDays != null ? report.ownPattern.longestGapDays + ' 天' : '—' }}</b></div>
         </div>
-        <div class="hr-chart" role="img" :aria-label="'每小时活跃次数（北京时间），峰值 ' + (report.ownPattern.peakHour != null ? String(report.ownPattern.peakHour).padStart(2, '0') + ':00' : '无')">
-          <div v-for="b in hourBars" :key="b.hour" class="hr-bar" :class="{ 'hr-peak': b.isPeak }" :data-value="b.value" :data-peak="b.isPeak ? String(b.hour) : undefined" :title="b.label + ':00 · ' + b.value + ' 次'">
-            <i :style="{ height: Math.round((b.value / hourMax) * 100) + '%' }"></i>
-            <span class="hr-tick">{{ b.hour % 6 === 0 ? b.label : '' }}</span>
+        <div class="hr-panel">
+          <div class="hr-chart" role="img" :aria-label="'每小时活跃次数（北京时间），峰值 ' + (report.ownPattern.peakHour != null ? String(report.ownPattern.peakHour).padStart(2, '0') + ':00' : '无')">
+            <div v-for="b in hourBars" :key="b.hour" class="hr-bar" :class="{ 'hr-peak': b.isPeak }" :data-value="b.value" :data-peak="b.isPeak ? String(b.hour) : undefined" :title="b.label + ':00 · ' + b.value + ' 次'">
+              <i :style="{ height: Math.max(4, Math.round((b.value / hourMax) * 100)) + '%' }"></i>
+              <span class="hr-tick">{{ b.hour % 6 === 0 ? b.label : '' }}</span>
+            </div>
           </div>
+          <p class="hr-hint">按北京时间每小时统计活跃次数，柱高为该小时占峰值的比例。</p>
         </div>
-        <p class="hr-hint">按北京时间每小时统计活跃次数，柱高为该小时占峰值的比例。</p>
       </div>
     </div>
   </div>
@@ -237,57 +257,55 @@ onBeforeUnmount(() => {
 .wr-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .wr-count { font-size: 11px; color: var(--text-dim); flex: 1; }
 .wr-chips { display: flex; gap: 6px; margin-bottom: 12px; }
-
-
-
-
-.wr-error { padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); overflow-wrap: anywhere; }
-.wr-body { display: flex; flex-direction: column; gap: 16px; }
-.stat-wide { grid-column: span 2; }
+.wr-error { padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); overflow-wrap: anywhere; margin-bottom: 12px; }
+.wr-body { display: flex; flex-direction: column; gap: 14px; }
+.kpi-ico { font-size: 11px; color: var(--accent); margin-right: 2px; }
+.stat-wide { grid-column: span 2; border-color: color-mix(in srgb, var(--accent) 28%, var(--border-soft)); }
 .sb-link { background: none; border: none; padding: 0; text-align: left; cursor: pointer; color: inherit; font-family: inherit; display: flex; flex-direction: column; }
-.sb-link b { font-size: 16px; }
+.sb-link b { font-size: 16px; color: var(--accent); }
 .sb-link small { font-size: 11px; color: var(--text-dim); }
 .sb-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-.wr-sec { background: var(--surface); border: 1px solid var(--border-soft); border-radius: 10px; padding: 12px 14px; }
-.sec-title { font-size: 13px; font-weight: 700; margin: 0 0 10px; }
-.daily-list { display: flex; flex-direction: column; gap: 6px; }
-.daily-row { display: flex; align-items: flex-start; gap: 10px; }
+.wr-sec { background: var(--surface); border: 1px solid var(--border-soft); border-radius: 10px; padding: 14px 16px; }
+.sec-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.sec-title { font-size: 13px; font-weight: 700; margin: 0; }
+.daily-list { display: flex; flex-direction: column; gap: 8px; }
+.daily-row { display: flex; align-items: flex-start; gap: 10px; background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 8px; padding: 8px 10px; }
 .dl-day { font-size: 11px; color: var(--text-dim); flex: none; padding-top: 7px; }
 .dl-content { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
 .dl-worlds, .dl-companions { display: flex; flex-wrap: wrap; gap: 5px; }
 .dl-companions { align-items: center; }
 .dl-label { font-size: 11px; color: var(--text-dim); }
 .dl-content .dl-chip { display: block; max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
-.dl-chip { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); border-radius: 999px; padding: 5px 13px; font-size: 12px; cursor: pointer; transition: border-color 0.12s; font-family: inherit; min-height: 32px; display: inline-flex; align-items: center; }
+.dl-chip { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 5px 13px; font-size: 12px; cursor: pointer; transition: border-color 0.12s; font-family: inherit; min-height: 32px; display: inline-flex; align-items: center; }
 .dl-chip:hover { border-color: var(--accent); }
 .dl-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.tw-list, .cp-list { display: flex; flex-direction: column; gap: 4px; }
-.tw-row, .cp-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border-soft); cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; transition: border-color 0.12s; }
-.tw-row:hover, .cp-row:hover { border-color: var(--accent); }
+.tw-list, .cp-list { display: flex; flex-direction: column; gap: 6px; }
+.tw-row, .cp-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border-soft); cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; transition: border-color 0.12s, background 0.12s; }
+.tw-row:hover, .cp-row:hover { border-color: var(--accent); background: var(--surface-3); }
 .tw-row:focus-visible, .cp-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.tw-rank, .cp-rank { font-size: 12px; font-weight: 700; color: var(--text-dim); width: 22px; flex: none; text-align: center; font-family: var(--font-mono, monospace); }
+.tw-rank, .cp-rank { font-size: 11px; font-weight: 700; color: var(--text-dim); width: 24px; height: 24px; border-radius: 6px; background: var(--surface-3); flex: none; display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-mono, monospace); }
+.tw-rank.is-top, .cp-rank.is-top { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent); }
 .tw-name, .cp-name { font-size: 13px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tw-sub, .cp-sub { font-size: 11px; color: var(--text-dim); flex: none; }
-.tw-min { font-size: 12px; font-weight: 600; flex: none; width: 80px; text-align: right; font-family: var(--font-mono, monospace); }
-.ga-list { display: flex; flex-direction: column; gap: 4px; }
-.ga-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border-soft); cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; transition: border-color 0.12s; }
-.ga-row:hover { border-color: var(--accent); }
+.tw-min { font-size: 12px; font-weight: 600; flex: none; width: 80px; text-align: right; font-family: var(--font-mono, monospace); color: var(--accent); }
+.ga-list { display: flex; flex-direction: column; gap: 6px; }
+.ga-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border-soft); cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; transition: border-color 0.12s, background 0.12s; }
+.ga-row:hover { border-color: var(--accent); background: var(--surface-3); }
 .ga-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.ga-icon { color: var(--text-dim); }
+.ga-icon { color: var(--accent); }
 .ga-name { font-size: 13px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ga-sub { font-size: 11px; color: var(--text-dim); flex: none; }
-.pat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
-.pat-box { background: var(--surface-2); border-radius: 8px; padding: 10px 12px; }
+.pat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.pat-box { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 8px; padding: 10px 12px; }
 .pb-label { display: block; font-size: 11px; color: var(--text-dim); margin-bottom: 4px; }
 .pat-box b { font-size: 16px; }
-.hr-chart { display: grid; grid-template-columns: repeat(24, 1fr); align-items: end; gap: 2px; height: 64px; margin-top: 10px; }
+.hr-panel { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 8px; padding: 10px 10px 8px; }
+.hr-chart { display: grid; grid-template-columns: repeat(24, 1fr); align-items: end; gap: 2px; height: 72px; }
 .hr-bar { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; min-width: 0; }
-.hr-bar i { display: block; width: 100%; background: var(--border); border-radius: 2px 2px 0 0; min-height: 1px; }
+.hr-bar i { display: block; width: 100%; background: color-mix(in srgb, var(--accent) 40%, var(--surface-3)); border-radius: 2px 2px 0 0; min-height: 2px; }
 .hr-peak i { background: var(--accent); }
-.hr-tick { font-size: 9px; color: var(--text-dim); margin-top: 2px; }
-.hr-hint { font-size: 11px; color: var(--text-dim); margin: 4px 0 0; }
-
-
+.hr-tick { font-size: 9px; color: var(--text-dim); margin-top: 3px; font-family: var(--font-mono, monospace); }
+.hr-hint { font-size: 11px; color: var(--text-dim); margin: 6px 0 0; }
 
 /* 移动端：stat-wide 不再跨列、每日足迹世界 chips 换行、ga-row 子项收缩 */
 @media (max-width: 899px) {

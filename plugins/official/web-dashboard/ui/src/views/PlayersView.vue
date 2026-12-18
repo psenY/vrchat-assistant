@@ -12,6 +12,7 @@ const statusText = (s) => statusLabels[s] || '';
 const data = ref(null);
 const loading = ref(false);
 const loadErr = ref('');   // 加载失败与「确实不在实例中」必须区分
+const q = ref('');
 
 async function load() {
   if (loading.value) return;
@@ -29,6 +30,17 @@ async function load() {
 }
 
 const players = computed(() => (data.value && Array.isArray(data.value.players) ? data.value.players : []));
+const filteredPlayers = computed(() => {
+  const kw = q.value.trim().toLowerCase();
+  if (!kw) return players.value;
+  return players.value.filter((p) => {
+    const name = String(p.displayName || '').toLowerCase();
+    const desc = String(p.statusDescription || '').toLowerCase();
+    const uid = String(p.userId || '').toLowerCase();
+    return name.includes(kw) || desc.includes(kw) || uid.includes(kw);
+  });
+});
+
 const trustDot = (t) => {
   const c = trustColor(t);
   return c ? { style: { background: c } } : {};
@@ -65,34 +77,106 @@ onUnmounted(() => { if (timer) clearInterval(timer); });
     <div v-else-if="data === null" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
 
     <template v-else-if="data && data.inInstance">
-      <button type="button" class="pl-world" @click="openWorld(data.world && data.world.worldId)">
-        <img v-if="data.world && data.world.imageUrl" class="pl-cover" :src="data.world.imageUrl" :alt="data.world.name" @error="(e) => { e.target.style.display = 'none'; }" />
+      <div class="pl-world" v-clickable="() => data.world && data.world.worldId && openWorld(data.world.worldId)">
+        <img
+          v-if="data.world && data.world.imageUrl"
+          class="pl-cover"
+          :src="data.world.imageUrl"
+          :alt="data.world.name || '世界封面'"
+          @error="(e) => { e.target.style.display = 'none'; }"
+        />
+        <div v-else class="pl-cover pl-cover-empty" aria-hidden="true">
+          <i class="pi pi-globe"></i>
+        </div>
         <div class="pl-winfo">
-          <b class="pl-wname" :title="(data.world && data.world.name) || (data.world && data.world.worldId) || '未知世界'">{{ (data.world && data.world.name) || (data.world && data.world.worldId) || '未知世界' }}</b>
+          <div class="pl-wtop">
+            <b class="pl-wname" :title="(data.world && data.world.name) || (data.world && data.world.worldId) || '未知世界'">
+              {{ (data.world && data.world.name) || (data.world && data.world.worldId) || '未知世界' }}
+            </b>
+            <span class="ui-badge-cnt">同房好友 {{ players.length }} 人</span>
+          </div>
           <small class="pl-wsub">
-            {{ locLabel(data.location) }} · {{ data.instance && data.instance.capacity ? '容量 ' + data.instance.capacity : '' }}
+            {{ locLabel(data.location) }}
+            <template v-if="data.instance && data.instance.capacity"> · 容量 {{ data.instance.capacity }}</template>
             <template v-if="data.instance && data.instance.platforms && data.instance.platforms.length"> · 平台 {{ data.instance.platforms.join('/') }}</template>
           </small>
-          <small class="pl-wsub">同房好友 {{ players.length }} 人</small>
         </div>
-        <Button v-if="data.world && data.world.worldId" text size="small" icon="pi pi-external-link" title="查看世界资料" @click.stop="openWorld(data.world.worldId)" aria-label="查看世界资料" />
-      </button>
+        <Button
+          v-if="data.world && data.world.worldId"
+          text
+          size="small"
+          icon="pi pi-external-link"
+          title="查看世界资料"
+          @click.stop="openWorld(data.world.worldId)"
+          aria-label="查看世界资料"
+        />
+      </div>
+
+      <div v-if="players.length > 0" class="ui-toolbar">
+        <div class="ui-search pl-search">
+          <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
+          <input
+            v-model="q"
+            type="text"
+            class="pl-filter-input"
+            placeholder="按昵称、状态或 ID 筛选同房好友…"
+            aria-label="筛选同房好友"
+          />
+          <button
+            v-if="q"
+            type="button"
+            class="ui-search-clear"
+            aria-label="清空筛选"
+            title="清空"
+            @click="q = ''"
+          >
+            <i class="pi pi-times"></i>
+          </button>
+        </div>
+        <span v-if="q" class="ui-badge-cnt">匹配 {{ filteredPlayers.length }} / {{ players.length }}</span>
+      </div>
 
       <div class="pl-list">
-        <button v-for="p in players" :key="p.userId" class="pl-row" @click="openUser(p.userId)">
-          <Button v-if="String(p.userId || '').startsWith('usr_')" class="pl-copy" icon="pi pi-link" text size="small" rounded :aria-label="'复制玩家链接 ' + (p.displayName || '')" title="复制玩家链接" @click.stop="copyPlayerLink(p)" />
+        <div
+          v-for="p in filteredPlayers"
+          :key="p.userId"
+          class="pl-row"
+          v-clickable="() => openUser(p)"
+        >
           <span class="pl-dot" v-bind="trustDot(p.trustLevel)" :title="p.trustLevel || ''"></span>
-          <Avatar :image="p.userIcon || p.avatarUrl || ''" :label="avatarLabel(p.userIcon || p.avatarUrl, p.displayName)" shape="circle" size="normal" />
+          <Avatar
+            :image="p.userIcon || p.avatarUrl || ''"
+            :label="avatarLabel(p.userIcon || p.avatarUrl, p.displayName)"
+            shape="circle"
+            size="normal"
+          />
           <div class="pl-info">
             <b class="pl-name" :title="p.displayName">{{ p.displayName }}</b>
-            <small class="pl-sub" :title="p.statusDescription || statusText(p.status) || p.userId">{{ p.statusDescription || statusText(p.status) || p.userId }}</small>
+            <small class="pl-sub" :title="p.statusDescription || statusText(p.status) || p.userId">
+              {{ p.statusDescription || statusText(p.status) || p.userId }}
+            </small>
           </div>
           <span class="pl-platform" :title="platformLabel(p.platform)">
             <i v-if="platformIcon(p.platform)" :class="'pi ' + platformIcon(p.platform)"></i>
             <template v-else>{{ platformLabel(p.platform) }}</template>
           </span>
-        </button>
+          <Button
+            v-if="String(p.userId || '').startsWith('usr_')"
+            class="pl-copy"
+            icon="pi pi-link"
+            text
+            size="small"
+            rounded
+            :aria-label="'复制玩家链接 ' + (p.displayName || '')"
+            title="复制玩家链接"
+            @click.stop="copyPlayerLink(p)"
+          />
+        </div>
         <div v-if="!players.length" class="empty" style="padding:20px">同房暂无私密好友（非好友玩家 API 不暴露）</div>
+        <div v-else-if="!filteredPlayers.length" class="empty" style="padding:20px">
+          没有匹配「{{ q }}」的同房好友——请尝试更换关键词或清除筛选
+          <div class="pl-clear-wrap"><Button size="small" label="清除筛选" icon="pi pi-filter-slash" @click="q = ''" /></div>
+        </div>
       </div>
     </template>
 
@@ -107,24 +191,54 @@ onUnmounted(() => { if (timer) clearInterval(timer); });
 .pl { padding: 4px; }
 .pl-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .pl-count { font-size: 11px; color: var(--text-dim); flex: 1; }
-.pl-world { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border-soft); margin-bottom: 10px; cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; }
+
+.pl-world {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  margin-bottom: 12px;
+  cursor: pointer;
+  width: 100%;
+  transition: border-color 0.15s;
+}
 .pl-world:hover { border-color: var(--accent); }
-.pl-world:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.pl-cover { width: 72px; height: 40px; object-fit: cover; border-radius: 6px; flex: none; }
-.pl-winfo { min-width: 0; flex: 1; }
-.pl-wname { font-size: 13px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-world:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pl-cover { width: 88px; height: 50px; object-fit: cover; border-radius: 8px; flex: none; background: var(--surface-3); }
+.pl-cover-empty { display: flex; align-items: center; justify-content: center; color: var(--text-dim); font-size: 18px; }
+.pl-winfo { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.pl-wtop { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pl-wname { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .pl-wsub { font-size: 11px; color: var(--text-dim); display: block; }
-.pl-list { display: flex; flex-direction: column; gap: 4px; }
-.pl-copy { flex: none; margin-left: auto; }
-.pl-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border-soft); cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; transition: border-color 0.12s; }
-.pl-row:hover { border-color: var(--accent); }
+
+.pl-search { flex: 1 1 220px; max-width: 420px; }
+.pl-filter-input { flex: 1; min-width: 0; }
+
+.pl-list { display: flex; flex-direction: column; gap: 5px; }
+.pl-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  cursor: pointer;
+  width: 100%;
+  transition: border-color 0.12s, background 0.12s;
+}
+.pl-row:hover { border-color: var(--accent); background: var(--surface-2); }
 .pl-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .pl-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--text-dim); }
 .pl-info { min-width: 0; flex: 1; }
 .pl-name { font-size: 13px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pl-sub { font-size: 11px; color: var(--text-dim); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pl-platform { font-size: 11px; color: var(--text-dim); flex: none; }
-
+.pl-copy { flex: none; }
+.pl-clear-wrap { margin-top: 10px; }
 
 @media (max-width: 899px) {
   .pl-world { flex-wrap: wrap; }

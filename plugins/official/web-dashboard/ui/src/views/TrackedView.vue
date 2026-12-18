@@ -245,12 +245,16 @@ onMounted(load);
   <div class="tk">
     <div class="tk-head">
       <div class="tk-title">
-        <h2><i class="pi pi-user-plus"></i> 非好友追踪</h2>
+        <h2><i class="pi pi-user-plus"></i> 非好友追踪 <span class="ui-badge-cnt">{{ loadErr ? '—' : trackedCount }} 人</span></h2>
         <!-- 2026-11-17 第 171 轮：加载失败时不能显示「0 人」（那是假信息 —— 库里其实有数据）。 -->
-        <span class="tk-count">{{ loadErr ? '—' : trackedCount }} 人 · 每小时自动刷新资料，记录 bio/状态/头像变化</span>
+        <span class="tk-count">每小时自动刷新资料，记录 bio/状态/头像变化</span>
       </div>
       <div class="tk-tools">
-        <InputText v-model="q" placeholder="搜索昵称 / ID…" class="tk-search" aria-label="搜索追踪用户" />
+        <div class="ui-search tk-search">
+          <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
+          <input v-model="q" placeholder="搜索昵称 / ID…" class="tk-input" aria-label="搜索追踪用户" />
+          <button v-if="q" type="button" class="ui-search-clear" title="清空" aria-label="清空搜索" @click="q = ''"><i class="pi pi-times"></i></button>
+        </div>
         <Button size="small" :icon="addOpen ? 'pi pi-times' : 'pi pi-user-plus'" :label="addOpen ? '收起' : '添加追踪'" :severity="addOpen ? 'secondary' : undefined" @click="addOpen = !addOpen" />
         <Button size="small" icon="pi pi-sync" :loading="refreshing" label="立即刷新" title="手动触发全部追踪用户资料刷新（限流队列执行）" @click="refreshNow" />
         <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新列表" @click="load" aria-label="刷新列表" />
@@ -261,10 +265,13 @@ onMounted(load);
     <div v-if="addOpen" class="tk-add">
       <div class="tk-addbox">
         <div class="ta-inputrow">
-          <i class="pi pi-search"></i>
-          <input v-model="addQuery" class="ta-input" placeholder="搜索用户名 / ID，选择要追踪的用户…" aria-label="搜索要追踪的用户"
-            @input="onAddInput" @keydown.enter="searchUsers" />
-          <i v-if="addBusy" class="pi pi-spin pi-spinner"></i>
+          <div class="ta-box ta-box-grow">
+            <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
+            <input v-model="addQuery" class="ta-input" placeholder="搜索用户名 / ID，选择要追踪的用户…" aria-label="搜索要追踪的用户"
+              @input="onAddInput" @keydown.enter="searchUsers" />
+            <i v-if="addBusy" class="pi pi-spin pi-spinner ta-spin" aria-hidden="true"></i>
+            <button v-if="addQuery" type="button" class="ui-search-clear" title="清空" aria-label="清空搜索" @click="addQuery = ''; addResults = null"><i class="pi pi-times"></i></button>
+          </div>
         </div>
         <div v-if="addResults === null" class="ta-hint">输入至少一个字符搜索 VRChat 用户；搜索结果点击「追踪」即加入（加入后立即拉取资料快照）。</div>
         <div v-else-if="!addResults.length" class="ta-hint">无匹配用户，试试其他关键词。</div>
@@ -281,11 +288,13 @@ onMounted(load);
         </div>
         <div class="ta-direct">
           <span class="ta-dlabel">或直接粘贴 ID</span>
-          <input v-model="directId" class="ta-input" placeholder="usr_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-                 aria-label="直接粘贴用户 ID"
-                 :aria-invalid="directErr ? 'true' : undefined"
-                 :aria-describedby="directErr ? 'tk-direct-err' : undefined"
-                 @input="directErr = ''" @keydown.enter="addDirectId" />
+          <div class="ta-box ta-box-grow">
+            <input v-model="directId" class="ta-input" placeholder="usr_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                   aria-label="直接粘贴用户 ID"
+                   :aria-invalid="directErr ? 'true' : undefined"
+                   :aria-describedby="directErr ? 'tk-direct-err' : undefined"
+                   @input="directErr = ''" @keydown.enter="addDirectId" />
+          </div>
           <Button size="small" :loading="directBusy" label="添加" @click="addDirectId" />
           <span v-if="directErr" id="tk-direct-err" class="ta-err" role="alert">{{ directErr }}</span>
         </div>
@@ -302,7 +311,7 @@ onMounted(load);
       <div style="margin-top:8px;font-size:12px;opacity:0.8">这不代表没有追踪用户 —— 是请求本身失败了。可点「立即刷新」重试。</div>
     </div>
     <div v-else-if="!filtered.length" class="empty" style="padding:24px">
-        <i class="pi pi-user-plus empty-icon" aria-hidden="true"></i>
+      <i class="pi pi-user-plus empty-icon" aria-hidden="true"></i>
       {{ q ? '无匹配的追踪用户' : '暂无追踪用户——好友动态中出现过的非好友会自动加入，也可点「添加追踪」手动指定' }}
       <div style="margin-top:10px">
         <Button v-if="q" size="small" label="清除搜索" icon="pi pi-times" @click="q = ''" />
@@ -317,27 +326,26 @@ onMounted(load);
         <!-- 2026-09-22 用户：把好友页的整个样式抄过来 ✓；多出来的信息与按钮**先不加** ✓（由用户决定怎么加）
              因此本卡＝好友页 .friend-card 的等价物：头像 + 名字 + 备注 + 状态；**展开入口保留**（2026-10-16 审查 🔴1 恢复），
              资料/移除入口迁到 UserDialog（卡片内不再放这两个按钮）✓ -->
-        <div class="friend-card" v-clickable="(e) => (openUser(x.userId))" >
+        <div class="friend-card" v-clickable="(e) => (openUser(x.userId))">
           <Avatar :image="x.avatarUrl || ''" :label="avatarLabel(x.avatarUrl, x.displayName)" shape="circle" />
           <div class="fc-text">
             <b :style="{ color: trustColor(x.trustLevel) }" :title="(x.displayName || x.userId) + (x.trustLevel ? '（信任等级：' + x.trustLevel + '）' : '')">{{ x.displayName || x.userId }}</b><!-- 2026-09-22：非好友现在也有信任等级了（来自 tags ✓）⇒ 名字配色自动生效 ✓ + 悬停可看等级名 ✓（与好友页口径一致 ✓）-->
             <small><span class="fc-dot" :style="statusDotStyle(x.location)"></span><span class="fc-st">{{ x.statusDescription || statusText(x.status) }}</span><i v-if="platformIcon(x.platform)" class="pi fc-plat" :class="platformIcon(x.platform)" :title="platformLabel(x.platform)"></i><!-- 2026-09-22 用户报「平台图标是乱码」✗：漏了 pi（图标字体基础类）与 fc-plat（尺寸样式）⇒ 渲染成豆腐块 ✓；现与好友页写法完全一致 ✓ --></small>
             <small v-if="memoOf(x)" class="fc-memo" :title="memoOf(x)">{{ memoOf(x) }}</small>   <!-- 2026-09-22 用户：备注行放到在线行下面 ✓ -->
-<small :title="[lastChangeAt(x) ? '变化 ' + reltime(lastChangeAt(x)) : '', x.lastRefreshAt ? '上次检测 ' + fmtRefresh(x.lastRefreshAt) : ''].filter(Boolean).join(' · ') || '暂无记录'">
-                          <span v-if="lastChangeAt(x)">变化 {{ reltime(lastChangeAt(x)) }}</span><!-- 2026-09-22 用户：卡片一行放不下「上次资料变化」⇒ 用短的「变化」✓（弹窗空间够，那边保留全称 ✓） -->
-                          <span v-if="lastChangeAt(x) && x.lastRefreshAt">·</span>
-                          <span v-if="x.lastRefreshAt">上次检测 {{ fmtRefresh(x.lastRefreshAt) }}</span>
-                          <span v-if="!lastChangeAt(x) && !x.lastRefreshAt">暂无记录</span>
-                        </small>
-            
+            <small :title="[lastChangeAt(x) ? '变化 ' + reltime(lastChangeAt(x)) : '', x.lastRefreshAt ? '上次检测 ' + fmtRefresh(x.lastRefreshAt) : ''].filter(Boolean).join(' · ') || '暂无记录'">
+              <span v-if="lastChangeAt(x)">变化 {{ reltime(lastChangeAt(x)) }}</span><!-- 2026-09-22 用户：卡片一行放不下「上次资料变化」⇒ 用短的「变化」✓（弹窗空间够，那边保留全称 ✓） -->
+              <span v-if="lastChangeAt(x) && x.lastRefreshAt">·</span>
+              <span v-if="x.lastRefreshAt">上次检测 {{ fmtRefresh(x.lastRefreshAt) }}</span>
+              <span v-if="!lastChangeAt(x) && !x.lastRefreshAt">暂无记录</span>
+            </small>
           </div>
-                  <!-- 2026-10-16（审查 🔴1）：恢复展开入口 —— 卡片点击已改为「打开资料」，若不给展开留入口，`expanded` 永不置位 ⇒ 变化时间线与类型筛选（以及 /api/dashboard/tracked-changes）整体不可达 ✗ -->
+          <!-- 2026-10-16（审查 🔴1）：恢复展开入口 —— 卡片点击已改为「打开资料」，若不给展开留入口，`expanded` 永不置位 ⇒ 变化时间线与类型筛选（以及 /api/dashboard/tracked-changes）整体不可达 ✗ -->
           <Button class="tk-expand" size="small" text rounded
             :icon="expanded === x.userId ? 'pi pi-chevron-up' : 'pi pi-chevron-down'"
             :title="expanded === x.userId ? '收起变化历史' : '展开变化历史'"
             :aria-label="expanded === x.userId ? '收起变化历史' : '展开变化历史'"
             @click.stop="toggle(x.userId)" />
-</div>
+        </div>
         <!-- 展开：变化时间线 -->
         <div v-if="expanded === x.userId" class="tk-detail">
           <div v-if="loadingChanges === x.userId" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
@@ -345,90 +353,92 @@ onMounted(load);
           <div v-else-if="!filteredChanges(x.userId).length" class="tk-empty">该类型暂无变化记录——每小时快照一次，有差异才会记</div>
           <div v-else>
             <div class="tc-filters" role="group" aria-label="变化类型筛选">
-              <button v-for="t in CHANGE_TYPES" :key="t.v" class="chip tc-chip" :class="{ active: changeFilter === t.v }" @click="changeFilter = t.v">{{ t.l }}</button>
+              <button v-for="t in CHANGE_TYPES" :key="t.v" class="chip tc-chip" :class="{ active: changeFilter === t.v }" :aria-pressed="(changeFilter === t.v).toString()" @click="changeFilter = t.v">{{ t.l }}</button>
             </div>
             <div v-if="filteredChanges(x.userId).length" class="tk-timeline">
-            <div v-for="c in filteredChanges(x.userId)" :key="c.eventId" class="tk-change">
-              <div class="tc-rail">
-                <span class="tc-time mono" :title="dateTime(c.createdAt)">{{ time(c.createdAt) }}</span>
-                <small class="tc-date">{{ date(c.createdAt) }}</small>
-              </div>
-              <div class="tc-card">
-                <Tag :value="CHANGE_LABEL[c.type] || c.type || '资料变化'" severity="info" rounded />
-                <div class="tc-body">
-                  <template v-if="c.type === 'avatar'">
-                    <div class="tc-avatars">
-                      <div class="tc-avpair">
-                        <img v-if="c.previousAvatarImageUrl" :src="c.previousAvatarImageUrl" class="tc-av" alt="旧头像" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
-                        <span v-else class="tc-av tc-avnone">无</span>
-                        <small class="tc-avlabel">旧</small>
+              <div v-for="c in filteredChanges(x.userId)" :key="c.eventId" class="tk-change">
+                <div class="tc-rail">
+                  <span class="tc-time mono" :title="dateTime(c.createdAt)">{{ time(c.createdAt) }}</span>
+                  <small class="tc-date">{{ date(c.createdAt) }}</small>
+                </div>
+                <div class="tc-card">
+                  <Tag :value="CHANGE_LABEL[c.type] || c.type || '资料变化'" severity="info" rounded />
+                  <div class="tc-body">
+                    <template v-if="c.type === 'avatar'">
+                      <div class="tc-avatars">
+                        <div class="tc-avpair">
+                          <img v-if="c.previousAvatarImageUrl" :src="c.previousAvatarImageUrl" class="tc-av" alt="旧头像" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
+                          <span v-else class="tc-av tc-avnone">无</span>
+                          <small class="tc-avlabel">旧</small>
+                        </div>
+                        <i class="pi pi-arrow-right tc-avarrow"></i>
+                        <div class="tc-avpair">
+                          <img v-if="c.avatarImageUrl" :src="c.avatarImageUrl" class="tc-av" alt="新头像" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
+                          <span v-else class="tc-av tc-avnone">无</span>
+                          <small class="tc-avlabel">新</small>
+                        </div>
                       </div>
-                      <i class="pi pi-arrow-right tc-avarrow"></i>
-                      <div class="tc-avpair">
-                        <img v-if="c.avatarImageUrl" :src="c.avatarImageUrl" class="tc-av" alt="新头像" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
-                        <span v-else class="tc-av tc-avnone">无</span>
-                        <small class="tc-avlabel">新</small>
-                      </div>
-                    </div>
-                  </template>
-                  <template v-else-if="c.type === 'bio'">
-                    <span v-if="c.previousBio" class="tc-old" :title="c.previousBio">旧：{{ c.previousBio }}</span>
-                    <span class="tc-new" :title="c.bio">新：{{ c.bio || '（已清空）' }}</span>
-                  </template>
-                  <template v-else-if="c.type === 'status'">
-                    <!-- 对齐动态页状态灯样式：[旧灯]→[新灯] 新签名（种类未变时只显新灯；旧种类/旧签名在灯 title） -->
-                    <span class="tc-statusrow">
-                      <template v-if="c.previousStatus && c.previousStatus !== c.status">
-                        <span class="tc-slamp" :style="{ background: statusColor(c.previousStatus) }" :title="'旧：' + statusText(c.previousStatus) + (c.previousStatusDescription ? ' · ' + c.previousStatusDescription : '')"></span>
-                        <span class="tc-sarr">→</span>
-                      </template>
-                      <span class="tc-slamp" :style="{ background: statusColor(c.status) }" :title="'新：' + statusText(c.status)"></span>
-                      <span v-if="c.statusDescription" class="tc-sdesc" :title="c.statusDescription">{{ c.statusDescription }}</span>
-                      <span v-else-if="c.status" class="tc-sdesc dim">{{ statusText(c.status) }}</span>
-                    </span>
-                  </template>
-                  <template v-else-if="c.type === 'location'">
-                    <span class="tc-old">旧：{{ locLabel(c.previousLocation) }}</span>
-                    <span class="tc-new">新：{{ locLabel(c.location) }}<span
-                      v-if="c.worldName"
-                      class="tc-wlink"
-                      role="button"
-                      tabindex="0"
-                      :title="'查看世界：' + c.worldName"
-                      v-clickable="(e) => (c.worldId && openWorld(c.worldId))"
-                    >（{{ c.worldName }}）</span></span>
-                  </template>
-                  <span v-else class="tc-new">{{ JSON.stringify(c).slice(0, 120) }}</span>
+                    </template>
+                    <template v-else-if="c.type === 'bio'">
+                      <span v-if="c.previousBio" class="tc-old" :title="c.previousBio">旧：{{ c.previousBio }}</span>
+                      <span class="tc-new" :title="c.bio">新：{{ c.bio || '（已清空）' }}</span>
+                    </template>
+                    <template v-else-if="c.type === 'status'">
+                      <!-- 对齐动态页状态灯样式：[旧灯]→[新灯] 新签名（种类未变时只显新灯；旧种类/旧签名在灯 title） -->
+                      <span class="tc-statusrow">
+                        <template v-if="c.previousStatus && c.previousStatus !== c.status">
+                          <span class="tc-slamp" :style="{ background: statusColor(c.previousStatus) }" :title="'旧：' + statusText(c.previousStatus) + (c.previousStatusDescription ? ' · ' + c.previousStatusDescription : '')"></span>
+                          <span class="tc-sarr">→</span>
+                        </template>
+                        <span class="tc-slamp" :style="{ background: statusColor(c.status) }" :title="'新：' + statusText(c.status)"></span>
+                        <span v-if="c.statusDescription" class="tc-sdesc" :title="c.statusDescription">{{ c.statusDescription }}</span>
+                        <span v-else-if="c.status" class="tc-sdesc dim">{{ statusText(c.status) }}</span>
+                      </span>
+                    </template>
+                    <template v-else-if="c.type === 'location'">
+                      <span class="tc-old">旧：{{ locLabel(c.previousLocation) }}</span>
+                      <span class="tc-new">新：{{ locLabel(c.location) }}<span
+                        v-if="c.worldName"
+                        class="tc-wlink"
+                        role="button"
+                        tabindex="0"
+                        :title="'查看世界：' + c.worldName"
+                        v-clickable="(e) => (c.worldId && openWorld(c.worldId))"
+                      >（{{ c.worldName }}）</span></span>
+                    </template>
+                    <span v-else class="tc-new">{{ JSON.stringify(c).slice(0, 120) }}</span>
+                  </div>
                 </div>
               </div>
-            </div>
-            </div>
             </div>
           </div>
         </div>
       </div>
     </div>
-
-
+  </div>
 </template>
 
 <style scoped>
 .tk { padding: 4px; }
 .tk-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-.tk-title h2 { font-size: 15px; font-weight: 700; margin: 0 0 2px; }
+.tk-title h2 { font-size: 15px; font-weight: 700; margin: 0 0 2px; display: flex; align-items: center; gap: 6px; }
+.tk-title h2 .pi { color: var(--accent); font-size: 14px; }
 .tk-count { font-size: 11px; color: var(--text-dim); }
 .tk-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.tk-search { width: 170px; }
+.tk-search { width: 190px; }
+.tk-input { flex: 1; min-width: 0; }
 
 /* 添加追踪面板 */
 .tk-add { margin-bottom: 12px; }
-.tk-addbox { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
-.ta-inputrow { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
-.ta-inputrow i { color: var(--text-dim); }
+.tk-addbox { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+.ta-inputrow { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+.ta-box { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; transition: border-color 0.15s, box-shadow 0.15s; min-width: 0; }
+.ta-box-grow { flex: 1; }
+.ta-spin { color: var(--text-dim); font-size: 12px; flex: none; }
 /* 2026-11-17 第 103 轮：格式错误的内联提示（此前只有 toast） */
-.ta-err { font-size: 11px; color: var(--danger); margin-left: 8px; }
+.ta-err { font-size: 11px; color: var(--danger); margin-left: 4px; }
 .ta-hint { font-size: 12px; color: var(--text-dim); padding: 8px 2px; }
-.ta-direct { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); }
+.ta-direct { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 10px; border-top: 1px dashed var(--border); flex-wrap: wrap; }
 .ta-dlabel { font-size: 11px; color: var(--text-dim); flex: none; }
 .ta-results { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; max-height: 240px; overflow-y: auto; }
 .ta-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; }
@@ -441,65 +451,46 @@ onMounted(load);
 
 .tk-detail { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 10px; padding: 10px 12px; margin-left: 34px; }
 .tk-empty { font-size: 12px; color: var(--text-dim); padding: 6px 2px; }
-.tc-filters { display: flex; gap: 5px; margin-bottom: 8px; flex-wrap: wrap; }
-.tc-chip { padding: 4px 12px; font-size: 12px; height: 32px; }
+/* 1) 筛选 chip 行：允许换行、均匀间距，避免「头像」被拆成孤字 */
+.tc-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.tc-chip { padding: 4px 12px; font-size: 12px; height: 32px; white-space: nowrap; }
 .tk-timeline { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; }
 .tk-change { display: flex; gap: 10px; }
-.tc-rail { flex: none; width: 74px; display: flex; flex-direction: column; align-items: flex-end; padding-top: 2px; }
+/* 2) 时间列：等宽数字 + 稍宽，时间与内容对齐 */
+.tc-rail { flex: none; width: 86px; display: flex; flex-direction: column; align-items: flex-end; padding-top: 2px; font-variant-numeric: tabular-nums; }
 .tc-time { font-size: 11px; color: var(--text); font-weight: 600; }
-.tc-date { font-size: 9px; color: var(--text-dim); }
-.tc-card { min-width: 0; flex: 1; background: var(--surface); border: 1px solid var(--border-soft); border-radius: 8px; padding: 7px 9px; }
-.tc-body { margin-top: 5px; display: flex; flex-direction: column; gap: 3px; }
+.tc-date { font-size: 10px; color: var(--text-dim); }
+/* 5) 卡片：与其它列表一致的分隔与悬停反馈 */
+.tc-card { min-width: 0; flex: 1; background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 7px 9px; }
+.tc-card:hover { border-color: var(--border); }
+/* 3) 内容列：占满剩余宽度、正文用主文本色（旧值仍为 dim + 删除线）*/
+.tc-body { margin-top: 5px; display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; color: var(--text); }
+.tc-body > * { min-width: 0; }
 /* 状态变更行：对齐动态页（FeedView）状态灯视觉，横排 [旧灯]→[新灯] 签名 */
 .tc-avatars { display: flex; align-items: center; gap: 8px; }
 .tc-avpair { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.tc-av { width: 42px; height: 42px; border-radius: 8px; object-fit: cover; }
-.tc-avnone { display: flex; align-items: center; justify-content: center; background: var(--surface-2); font-size: 10px; color: var(--text-dim); }
+/* 4) 头像对：统一 24px 圆角，与全站 .av-thumb 一致 */
+.tc-av { width: 24px; height: 24px; border-radius: 6px; object-fit: cover; border: 1px solid var(--border-soft); }
+.tc-avnone { display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); font-size: 10px; color: var(--text-dim); }
 .tc-avlabel { font-size: 10px; color: var(--text-dim); }
 .tc-avarrow { color: var(--text-dim); font-size: 11px; }
 
-@media (max-width: 899px) {
-  .tk-search { width: 100%; order: 2; }
-  .tk-tools { order: 3; }
-  .tk-detail { margin-left: 0; }
-  /* 2026-10-16 审查 ⚠️1：这条来自 main（原第 495 行），本轮重构时漏还原 ⇒ 窄屏下长 bio/状态旧值
-     从「换行」退化成「单行省略号截断」= 信息可见性下降，已还原 ✓ */
-  .tc-old, .tc-wlink { color: var(--accent); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
+.tc-wlink { color: var(--accent); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
 .tc-wlink:hover { text-decoration: underline solid; }
 .tc-wlink:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 3px; }
-.tc-new { white-space: normal; }
+
+@media (max-width: 899px) {
+  .tk-search { width: 100%; order: 2; }
+  .tk-tools { order: 3; width: 100%; }
+  .ta-box { height: 36px; }
+  .tk-detail { margin-left: 0; }
+  .tc-old, .tc-new { white-space: normal; }
 }
 
-/* ── tk-polish-2026-09-22（用户："非好友追踪这个界面是不是太丑了"）────────────────
-   只加样式、不动结构：修「筛选 chip 被挤成孤字」「详情内容贴左留白」「时间列不对齐」「头像对尺寸不一」。
-   全部使用项目令牌（--surface/--border-soft/--text/--text-dim）✓ 不引入新颜色 ✓ */
-/* 1) 筛选 chip 行：允许换行、均匀间距，避免「头像」被拆成孤字 */
-.tc-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.tc-chip { white-space: nowrap; }
 .tk-expand { flex: none; margin-left: auto; }
 /* 2026-10-16（审查 3）：.tk-expand 就在 Button 根元素上 ⇒ 后代选择器匹配不到自身 ✓ */
 .tk-expand.p-button { padding: 2px 6px; }
-/* 2) 时间列：等宽数字 + 稍宽，时间与内容对齐 */
-.tc-rail { width: 86px; font-variant-numeric: tabular-nums; }
-.tc-rail b, .tc-rail strong { font-size: 12.5px; color: var(--text); }
-.tc-date { font-size: 10px; color: var(--text-dim); }
-/* 3) 内容列：占满剩余宽度、正文用主文本色（旧值仍为 dim + 删除线）*/
-.tc-body { flex: 1; min-width: 0; color: var(--text); }
-.tc-body > * { min-width: 0; }
-/* 4) 头像对：统一 24px 圆角，与全站 .av-thumb 一致 */
-.tc-av { width: 24px; height: 24px; border-radius: 6px; object-fit: cover; border: 1px solid var(--border-soft); }
-.tc-avnone { display: inline-flex; align-items: center; justify-content: center; font-size: 10px; color: var(--text-dim); }
-.tc-avlabel { font-size: 9px; color: var(--text-dim); }
-/* 5) 卡片：与其它列表一致的分隔与悬停反馈 */
-.tc-card { border: 1px solid var(--border-soft); border-radius: var(--radius); }
-.tc-card:hover { border-color: var(--border); }
 
-/* ── tk-grid-2026-09-22（用户：「PC 端你不觉得一条太长了吗？」）────────────────
-   宽屏改为多列卡片网格：一屏 2 列（≥1200px）/ 3 列（≥1700px），窄屏保持 1 列。
-   展开的详情用 :has() 自动占满整行（Chromium 支持 ✓），避免详情被挤在 570px 里。*/
-/* 2026-09-22 用户：与好友页**同一套网格**（.fg-body 同款 auto-fill minmax(240px,1fr) ⇒ 宽屏约 5 个/行 ✓）*/
-/* 2026-09-22 用户：有备注和没备注的块高度不一样 ✗ => 去掉我自加的 align-items:start，
-   与好友页 .fg-body 完全一致（默认 stretch = 同一行卡片自动等高 ✓）*/
 /* 2026-11-17 第 85 轮：minmax 从 240px 降到 216px（与好友页 .fg-body 同修）。
    900px 桌面时主区 484px，扣 padding 32 = **452px** 可用；minmax(240)+gap6 需 486 > 452
    ⇒ 掉成 1 列，卡片被拉到 452px 宽。2×216+6 = 438 ≤ 452 才有 2 列。 */
@@ -507,24 +498,16 @@ onMounted(load);
 /* 2026-10-16（审查 2）：原写法引用已消失的 .tk-row.open ⇒ 永不命中、展开详情被挤在单列；改为按 .tk-detail 命中 ✓ */
 .tk-item:has(.tk-detail) { grid-column: 1 / -1; }
 
-/* ── tk-sub-oneline-2026-09-22（用户：「最近变化和上次检测可以放到一行吧？」）───────────
-   元信息强制单行、超出省略；动作按钮随行尾对齐 ✓ */
-
 /* ── friend-page-2026-09-22（用户：「先按好友页的样式统一」）──────────────────
-   以下 6 条与 FriendsView.vue:242-258 **完全一致**（同变量同数值 ✓），仅作用域在本组件 ✓ */
+   以下样式与 FriendsView.vue 一致（同变量同数值 ✓），仅作用域在本组件 ✓ */
 .friend-card { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); cursor: pointer; transition: background 0.12s, border-color 0.12s; }
 .friend-card:hover { background: var(--surface-2); border-color: var(--border); }
 .fc-text { min-width: 0; flex: 1; }
-.fc-text b { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fc-text b { display: block; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fc-text small { color: var(--text-dim); font-size: 11px; display: flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fc-memo { display: block; font-size: 10px; color: var(--accent); opacity: 0.85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; cursor: pointer; }
-/* 增量：动作区右推（好友页卡内没有动作按钮 ✓）*/
-/* ==== 以下样式整块抄自 FriendsView（用户 2026-09-22 要求「整个样式都抄过来」） ==== */
-
-/* 搜索框与右侧好友栏搜索统一 32px；几何全写死不随字体加载伸缩 */
 .fc-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; transform: translateY(1px); }
-/* 2026-11-17 第 82 轮：状态文本单独成 flex item 才能截断（与好友页 .fc-st 同义）。
-   裸文本是匿名 flex item，text-overflow 对它无效 ⇒ 长状态会把 flex:none 的平台图标挤出容器。 */
+/* 2026-11-17 第 82 轮：状态文本单独成 flex item 才能截断（与好友页 .fc-st 同义）。 */
 .fc-st { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .fc-plat {
@@ -538,18 +521,13 @@ onMounted(load);
 @media (max-width: 899px) {
   .friend-card { padding: 10px 11px; }
   .fc-text b { font-size: 13px; }
-  .fc-text small { font-size: 11.5px; }
+  .fc-text small { font-size: 12px; }
 }
 
-
-/* 2026-09-22 用户：有备注和没备注的块高度不一样 ✗
-   网格项 .tk-item 会被 stretch 拉齐 ✓，但项内的卡片不跟着撑满 ✗ ⇒ 补这几条：
-   让 .tk-item 变成等高列、卡片 height:100% 填满 ✓（等价于"同排卡片一样高"✓） */
 .tk-list > .tk-item { display: flex; flex-direction: column; }
 .tk-list > .tk-item > .friend-card { height: 100%; }
 
-
-/* 2026-10-16（审查 1 修正）：机械清理时误删了这些**仍被模板引用**的定义（.tc-slamp / .tc-sdesc / .tc-old / .tc-new / .tc-statusrow / .tc-sarr）⇒ 从 main 原样还原。教训：「已用类」的提取必须覆盖动态来源 ✓ */
+/* 2026-10-16（审查 1 修正）：保留被模板引用的动态类定义 */
 .tc-slamp { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none; box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 12%, transparent); border: 1.5px solid var(--shadow-soft); }
 .tc-sdesc { color: var(--text); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tc-sdesc.dim { color: var(--text-dim); font-weight: 400; }

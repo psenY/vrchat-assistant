@@ -9,20 +9,24 @@ import { confirm } from '../confirm.js';
 // 屏蔽管理（对齐 VRCX Moderation）：黑名单 / 静音列表，可解除（按 userId+type，
 // VRChat 无按 moderationId 删除端点，PUT /auth/user/unplayermoderate）。
 const tab = ref('blocked');
+const q = ref('');
 const blocked = ref([]);
 const muted = ref([]);
 const loading = ref(false);
 const acting = ref('');
 // 2026-11-17 第 55 轮：后端在 VRChat 端点失败时返回 { blocked: null, muted: null }（不是 []）。
-// 实测 /auth/user/blocked 与 /auth/user/muted 稳定 404（VRChat 已改端点），
-// 而前端 (r && r.blocked) || [] 把 null 变成 [] ⇒ 界面显示「暂无屏蔽记录」，
-// 把「接口不可用」说成「你没有屏蔽任何人」。
-// 2026-12-07：后端数据源已改为 GET /auth/user/playermoderations?type=block|mute
-// （server/routes/avatars.js），不再请求那两个 404 端点。此处 null/undefined 判据保留——
 // 上游仍可能整体失败（限流/网络/401），此时必须继续走错误态而不是空态。
 const loadErr = ref('');
 
 const list = computed(() => (tab.value === 'blocked' ? blocked.value : muted.value));
+const filtered = computed(() => {
+  const kw = q.value.trim().toLowerCase();
+  if (!kw) return list.value;
+  return list.value.filter((x) =>
+    String(x.displayName || '').toLowerCase().includes(kw) ||
+    String(x.userId || '').toLowerCase().includes(kw)
+  );
+});
 const kindLabel = computed(() => (tab.value === 'blocked' ? '屏蔽' : '静音'));
 
 async function load() {
@@ -51,10 +55,7 @@ async function load() {
 
 async function remove(x) {
   const type = tab.value === 'blocked' ? 'block' : 'mute';
-    // 2026-11-17 第 72 轮：acceptLabel 从「确认」改为具体动作，与其余 6 处确认弹窗一致
-    // （AvatarsView/FavoritesView 用「取消收藏」、PrintsView 用「删除」、XWorldsView 用「移除」）——
-    // 「确认」不告诉用户点下去会发生什么。
-    if (!await confirm({ message: `确认解除对「${x.displayName || x.userId}」的${kindLabel.value}？解除后需在 VRChat 里重新操作才能恢复。`, header: '解除屏蔽', acceptLabel: '解除' })) return;
+  if (!await confirm({ message: `确认解除对「${x.displayName || x.userId}」的${kindLabel.value}？解除后需在 VRChat 里重新操作才能恢复。`, header: '解除屏蔽', acceptLabel: '解除' })) return;
   const key = x.userId + ':' + type;
   if (acting.value === key) return;
   acting.value = key;
@@ -86,32 +87,61 @@ onMounted(load);
   <div class="md">
     <div class="md-head">
       <h2><i class="pi pi-ban"></i> 屏蔽管理</h2>
-      <span class="md-count">黑名单 / 静音列表 · 后端 30 分钟缓存</span>
+      <span class="ui-badge-cnt md-count">当前 {{ list.length }} 条 · 30 分钟缓存</span>
       <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="load" aria-label="刷新" />
     </div>
 
-    <div class="md-chips" role="group" aria-label="列表筛选">
-      <button class="chip" :class="{ active: tab === 'blocked' }" :aria-pressed="(tab === 'blocked').toString()" @click="tab = 'blocked'">黑名单 ({{ blocked.length }})</button>
-      <button class="chip" :class="{ active: tab === 'muted' }" :aria-pressed="(tab === 'muted').toString()" @click="tab = 'muted'">静音列表 ({{ muted.length }})</button>
+    <div class="ui-toolbar">
+      <div class="md-chips" role="group" aria-label="列表筛选">
+        <button class="chip" :class="{ active: tab === 'blocked' }" :aria-pressed="(tab === 'blocked').toString()" @click="tab = 'blocked'">黑名单 ({{ blocked.length }})</button>
+        <button class="chip" :class="{ active: tab === 'muted' }" :aria-pressed="(tab === 'muted').toString()" @click="tab = 'muted'">静音列表 ({{ muted.length }})</button>
+      </div>
+      <div class="ui-search md-search">
+        <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
+        <input
+          v-model="q"
+          type="text"
+          class="md-filter-input"
+          placeholder="按玩家名或 usr_ ID 筛选…"
+          aria-label="筛选屏蔽记录"
+        />
+        <button
+          v-if="q"
+          type="button"
+          class="ui-search-clear"
+          aria-label="清空筛选"
+          title="清空"
+          @click="q = ''"
+        >
+          <i class="pi pi-times"></i>
+        </button>
+      </div>
     </div>
 
     <div v-if="loading && !list.length" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
-    <!-- 2026-11-17 第 55 轮：错误态插在空态之前。后端返回 null（上游 404）时，
-         旧代码把 null 变成 [] ⇒ 显示「暂无屏蔽记录」，把「接口不可用」说成「你没屏蔽人」。 -->
+    <!-- 2026-11-17 第 55 轮：错误态插在空态之前 -->
     <div v-else-if="loadErr" role="status" class="empty" style="padding:24px">
       <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
       屏蔽列表加载失败：{{ loadErr }}
       <div style="margin-top:12px"><Button size="small" icon="pi pi-refresh" label="重试" :loading="loading" @click="load" /></div>
     </div>
     <div v-else-if="!list.length" class="empty" style="padding:24px">暂无{{ kindLabel }}记录——在 VRChat 里{{ kindLabel === '屏蔽' ? '屏蔽' : '静音' }}玩家后会显示在这里</div>
+    <div v-else-if="!filtered.length" class="empty" style="padding:24px">
+      没有匹配「{{ q }}」的{{ kindLabel }}记录——请尝试更换关键词或清除筛选
+      <div class="md-clear-wrap"><Button size="small" icon="pi pi-filter-slash" label="清除筛选" @click="q = ''" /></div>
+    </div>
     <div v-else class="md-list">
-      <div v-for="x in list" :key="x.userId" class="md-row">
+      <div v-for="x in filtered" :key="x.userId" class="md-row">
         <span class="md-dot" v-bind="dot(x.trustLevel)" :title="x.trustLevel || ''"></span>
         <Avatar :image="x.avatarImageUrl || ''" :label="avatarLabel(x.avatarImageUrl, x.displayName)" shape="circle" size="normal" />
-        <button class="md-info" @click="openUser(x.userId)">
+        <button type="button" class="md-info" @click="openUser(x.userId)">
           <b class="md-name" :title="x.displayName || x.userId">{{ x.displayName || x.userId }}</b>
-          <small class="md-sub" :title="x.userId">{{ x.userId }} · {{ statusLabels[x.status] || x.status || '' }}</small>
+          <small class="md-sub" :title="x.userId">{{ x.userId }}<template v-if="statusLabels[x.status] || x.status"> · {{ statusLabels[x.status] || x.status }}</template></small>
         </button>
+        <span class="md-kind-badge" :class="tab === 'blocked' ? 'is-block' : 'is-mute'">
+          <i class="pi" :class="tab === 'blocked' ? 'pi-ban' : 'pi-volume-off'" aria-hidden="true"></i>
+          {{ tab === 'blocked' ? '已屏蔽' : '已静音' }}
+        </span>
         <Button size="small" severity="danger" text :loading="acting === x.userId + ':' + (tab === 'blocked' ? 'block' : 'mute')" label="解除" @click="remove(x)" />
       </div>
     </div>
@@ -120,25 +150,67 @@ onMounted(load);
 
 <style scoped>
 .md { padding: 4px; }
-.md-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-.md-count { font-size: 11px; color: var(--text-dim); flex: 1; }
-.md-chips { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; overflow-x: auto; scrollbar-width: none; }
+.md-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.md-count { margin-right: auto; }
+.md-chips { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .md-chips::-webkit-scrollbar { display: none; }
+.md-search { flex: 1 1 200px; max-width: 340px; margin-left: auto; }
+.md-filter-input { flex: 1; min-width: 0; }
 
-
-
-
-.md-list { display: flex; flex-direction: column; gap: 4px; }
-.md-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border-soft); }
-.md-row:hover { border-color: var(--accent); }
+.md-list { display: flex; flex-direction: column; gap: 5px; }
+.md-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  transition: border-color 0.12s, background 0.12s;
+}
+.md-row:hover { border-color: var(--accent); background: var(--surface-2); }
 .md-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--text-dim); }
-.md-info { min-width: 0; flex: 1; text-align: left; background: none; border: none; padding: 0; color: inherit; font-family: inherit; cursor: pointer; }
-.md-info:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 4px; }
+.md-info {
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+.md-info:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .md-name { font-size: 13px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .md-sub { font-size: 11px; color: var(--text-dim); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+.md-kind-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  flex: none;
+  border: 1px solid var(--border-soft);
+}
+.md-kind-badge .pi { font-size: 10px; }
+.md-kind-badge.is-block {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--danger) 30%, var(--border));
+}
+.md-kind-badge.is-mute {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 12%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--warn) 30%, var(--border));
+}
+.md-clear-wrap { margin-top: 10px; }
 
 @media (max-width: 899px) {
-  .md-chips { flex-wrap: wrap; }
+  .md-chips { flex-wrap: nowrap; }
+  .md-search { max-width: none; width: 100%; margin-left: 0; }
 }
 </style>
