@@ -55,29 +55,29 @@ export function waitForPresent(selector, timeoutMs = 15000) {
 //
 // 每个视图必须用**自己的**标志。这张表是唯一来源，改视图时同步更新。
 export const VIEW_READY = {
-  feed: '.ev-row',
-  friends: '.friend-card',
-  tracked: '.tk-item, .empty',
-  players: '.pl-row, .empty',
-  notifications: '.nt, .empty',
-  search: '.sv-input',
-  favorites: '[class*="fav-"]',
-  worlds: '[class*="ws-"]',
-  avatars: '.av-card, .empty',
-  prints: '.pr-card, .pr-grid, .empty',   // 第 196 轮：.pr-card（相册/画廊卡片）与 .pr-grid（网格容器）都存在，两个都留
-  booth: '.bh-hint, .bh-grid',
-  groups: '.mg-row, .empty',
-  announcements: '.ga-item, .empty',
-  recommend: '.rc-list, .rc-card, .empty',   // 第 196 轮浏览器实测校正（原 .rec-card 不存在）
-  xworlds: '.xw-card, .empty',
-  events: '.ev-list, .ev-card, .empty',      // 同上（原 .ce-item 不存在）
-  logs: '.lv-list, .empty',
-  charts: '.chart-sec',
-  report: '.wr-body, .empty',                // 同上（原 .wr-card 不存在）
-  moderation: '.md-count, .empty',           // 同上（原 .md-tab 不存在）
-  tools: '.tw-grid, .empty',                   // 同上（原 .tl-sec 不存在）
-  settings: '.set-card',
-  open: '.op-input',   // 第 196 轮校正：.op-form 不存在（实际是 .op > .op-box > .op-input）
+  feed: '[data-view-ready="feed"]',
+  friends: '[data-view-ready="friends"]',
+  tracked: '[data-view-ready="tracked"]',
+  players: '[data-view-ready="players"]',
+  notifications: '[data-view-ready="notifications"]',
+  search: '[data-view-ready="search"]',
+  favorites: '[data-view-ready="favorites"]',
+  worlds: '[data-view-ready="worlds"]',
+  avatars: '[data-view-ready="avatars"]',
+  prints: '[data-view-ready="prints"]',
+  booth: '[data-view-ready="booth"]',
+  groups: '[data-view-ready="groups"]',
+  announcements: '[data-view-ready="announcements"]',
+  recommend: '[data-view-ready="recommend"]',
+  xworlds: '[data-view-ready="xworlds"]',
+  events: '[data-view-ready="events"]',
+  logs: '[data-view-ready="logs"]',
+  charts: '[data-view-ready="charts"]',
+  report: '[data-view-ready="report"]',
+  moderation: '[data-view-ready="moderation"]',
+  tools: '[data-view-ready="tools"]',
+  settings: '[data-view-ready="settings"]',
+  open: '[data-view-ready="open"]',
 };
 
 // 等某个视图就绪（用上表的标志，而不是文本长度）

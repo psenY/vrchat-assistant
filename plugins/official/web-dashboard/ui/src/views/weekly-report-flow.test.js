@@ -7,7 +7,7 @@ import { toast } from '../toast.js';
 import { openUser } from '../store.js';
 
 vi.mock('../api.js', () => ({ get: vi.fn() }));
-vi.mock('../store.js', () => ({ openUser: vi.fn(), openWorld: vi.fn(), openGroup: vi.fn() }));
+vi.mock('../store.js', () => ({ openUser: vi.fn(), openWorld: vi.fn(), openGroup: vi.fn(), copyText: vi.fn() }));
 vi.mock('../toast.js', () => ({ toast: vi.fn() }));
 
 const report = (activeDays) => ({ overview: { activeDays } });
@@ -141,12 +141,12 @@ describe('周报请求状态', () => {
     const w = mountReport();
     await w.vm.$nextTick();
     expect(get).toHaveBeenCalledWith('/api/dashboard/weekly-report?days=7');
-    expect(w.find('.loading-mini').exists()).toBe(true);
+    expect(w.find('.ui-state--loading').exists()).toBe(true);
     expect(w.find('.wr-body').exists()).toBe(false);
     resolve(report(0));
     await flushPromises();
-    expect(w.find('.loading-mini').exists()).toBe(false);
-    expect(w.get('.sb-val').text()).toBe('0');
+    expect(w.find('.ui-state--loading').exists()).toBe(false);
+    expect(w.get('.ui-stat__value').text()).toBe('0');
   });
 
   it('切换时间范围时先隐藏旧范围的指标，再展示新报告', async () => {
@@ -154,14 +154,14 @@ describe('周报请求状态', () => {
     const { resolve } = pendingReport();
     const w = mountReport();
     await flushPromises();
-    expect(w.get('.sb-val').text()).toBe('3');
+    expect(w.get('.ui-stat__value').text()).toBe('3');
     await w.get('.wr-chips button:nth-child(2)').trigger('click');
     expect(get).toHaveBeenLastCalledWith('/api/dashboard/weekly-report?days=14');
     expect(w.find('.wr-body').exists()).toBe(false);
-    expect(w.find('.loading-mini').exists()).toBe(true);
+    expect(w.find('.ui-state--loading').exists()).toBe(true);
     resolve(report(8));
     await flushPromises();
-    expect(w.get('.sb-val').text()).toBe('8');
+    expect(w.get('.ui-stat__value').text()).toBe('8');
   });
 
   it('较晚返回的旧报告不会覆盖当前范围', async () => {
@@ -175,11 +175,11 @@ describe('周报请求状态', () => {
     ]);
     current.resolve(report(12));
     await flushPromises();
-    expect(w.get('.sb-val').text()).toBe('12');
+    expect(w.get('.ui-stat__value').text()).toBe('12');
     older.resolve(report(3));
     await flushPromises();
-    expect(w.get('.wr-chips button[aria-pressed="true"]').text()).toBe('近 30 天');
-    expect(w.get('.sb-val').text()).toBe('12');
+    expect(w.get('.wr-chips button[aria-selected="true"]').text()).toBe('30 天');
+    expect(w.get('.ui-stat__value').text()).toBe('12');
   });
 
   it('旧请求失败时当前请求继续加载且不提示旧错误', async () => {
@@ -190,10 +190,10 @@ describe('周报请求状态', () => {
     older.reject(new Error('过期请求失败'));
     await flushPromises();
     expect(toast).not.toHaveBeenCalled();
-    expect(w.find('.loading-mini').exists()).toBe(true);
+    expect(w.find('.ui-state--loading').exists()).toBe(true);
     current.resolve(report(9));
     await flushPromises();
-    expect(w.get('.sb-val').text()).toBe('9');
+    expect(w.get('.ui-stat__value').text()).toBe('9');
   });
 
   it('同一范围刷新时保留报告，响应后更新指标', async () => {
@@ -203,10 +203,10 @@ describe('周报请求状态', () => {
     await flushPromises();
     await w.get('button[aria-label="刷新"]').trigger('click');
     expect(get.mock.calls.map(([url]) => url)).toEqual(Array(2).fill('/api/dashboard/weekly-report?days=7'));
-    expect(w.get('.sb-val').text()).toBe('3');
+    expect(w.get('.ui-stat__value').text()).toBe('3');
     resolve(report(4));
     await flushPromises();
-    expect(w.get('.sb-val').text()).toBe('4');
+    expect(w.get('.ui-stat__value').text()).toBe('4');
   });
 
   it('同范围刷新失败后保留报告并提示旧数据，重试成功后撤下提示', async () => {
@@ -218,12 +218,12 @@ describe('周报请求状态', () => {
     await w.get('button[aria-label="刷新"]').trigger('click');
     await flushPromises();
     expect(w.find('.wr-body').exists()).toBe(true);
-    expect(w.get('.sb-val').text()).toBe('3');
+    expect(w.get('.ui-stat__value').text()).toBe('3');
     expect(w.text()).toContain('仍显示上次成功加载的报告');
     expect(w.text()).toContain('测试刷新失败');
     await w.get('button[aria-label="刷新"]').trigger('click');
     await flushPromises();
-    expect(w.get('.sb-val').text()).toBe('5');
+    expect(w.get('.ui-stat__value').text()).toBe('5');
     expect(w.text()).not.toContain('测试刷新失败');
   });
 
@@ -251,10 +251,10 @@ describe('周报请求状态', () => {
     older.reject(new Error('离开周报后的请求失败'));
     await flushPromises();
     expect(toast).not.toHaveBeenCalled();
-    expect(w.find('.loading-mini').exists()).toBe(true);
+    expect(w.find('.ui-state--loading').exists()).toBe(true);
     current.resolve(report(2));
     await flushPromises();
-    expect(w.get('.sb-val').text()).toBe('2');
+    expect(w.get('.ui-stat__value').text()).toBe('2');
   });
 
   it('失败后显示原因，点击刷新可恢复当前范围', async () => {
@@ -266,6 +266,6 @@ describe('周报请求状态', () => {
     await w.get('button[aria-label="刷新"]').trigger('click');
     await flushPromises();
     expect(get).toHaveBeenCalledTimes(2);
-    expect(w.get('.sb-val').text()).toBe('2');
+    expect(w.get('.ui-stat__value').text()).toBe('2');
   });
 });

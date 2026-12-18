@@ -3,6 +3,15 @@
 > 由 filesystem-context 技能（Plan Persistence 模式）维护。跨会话/上下文压缩后先读本文件恢复状态。
 > 最后更新：2026-12-18
 
+## 2026-12-18 Web Dashboard v2 Ground-Up Rewrite（前端完整重写）
+
+围绕 `plugins/official/web-dashboard/ui/src/` 完成前端 v2 全面架构重写，剥离 PrimeVue 表单/布局组件重度覆盖与遗留 DOM-正则脚本测试，重构为自洽设计系统、共享原语层、三栏空间驾驶舱与现代跨平台组件测试矩阵：
+
+- **设计系统与双主题底座（`src/style.css`）**：建立纯黑碳黑（`--bg: #070709`）与纯白浅色（`--bg: #f5f5f7`）双主题分离令牌及 WCAG AA（`>= 4.5:1`）文本/语义/信任等级对比度（同步校直 `--info`、`--status-joinme`、`--trust-basic` 与 `--trust-vip`）；固化单调断点（`<= 1280px` 收起右栏至抽屉、`<= 860px` 切换底栏导航）；将 PrimeVue 样式收敛为仅覆盖浮层（`Dialog`、`Drawer`、`Popover`、`Toast`、`ConfirmDialog`、`DatePicker`）。
+- **10 个共享 Vue 3 组件原语（`src/components/ui/`）**：新增 `UiButton`、`UiSegmented`、`UiChipGroup`、`UiSearchInput`、`UiPageHeader`、`UiAvatar`、`UiBadge`、`UiStatePanel`、`UiFactList`、`UiStatCard` 并在 `src/main.js` 全局注册，统一按钮层级、键盘分段切换、代理头像降级与可复制信息网格。
+- **三栏空间驾驶舱外壳、五大详情弹窗与全部 24 视图**：重写 `App.vue`、`LoginView.vue`、`TrustBadge.vue`、`RightBar.vue`、`QuickSearch.vue`，五大详情弹窗（`UserDialog`、`WorldDialog`、`GroupDialog`、`InstanceDialog`、`AvatarDialog`），以及全站 23 个路由视图 + `PlaceholderView.vue`；统一声明 `[data-view-ready="<id>"]` 就绪探针与非破坏性 `loadErr` + 重试恢复面板，杜绝接口失败覆盖已有数据或回退假空态。
+- **现代跨平台 Vitest 测试体系与护栏同步**：清理 188 个遗留 DOM-正则脚本测试，保留 23 个纯单测/基础护栏文件并在 `src/__tests__/` 新建 6 个现代测试套件（`api-route-parity`、`design-system-contrast`、`ui-hygiene`、`ui-primitives`、`shell-and-modals`、`views-smoke-and-states`，总计 `29` 文件 / `378` 用例全绿，0 失败）；同步更新 `scripts/browser-wait.mjs` 的 `VIEW_READY` 映射及根目录护栏 `test/frontend-catch-guard.test.mjs`、`test/dashboard-swarm-ui.test.mjs`、`scripts/check-deident.mjs`。
+
 ## 2026-12-18 Wave 10 全站顶栏工具栏结构、双层筛选态与卡片边界统一
 
 围绕 `plugins/official/web-dashboard/ui/src/`（`style.css` 与全部 23 个视图）完成跨页设计原语收敛、双层筛选层级区分与两行式顶栏/工具栏统一：

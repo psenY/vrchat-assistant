@@ -1,56 +1,91 @@
 <script setup>
 import { ref, onMounted, computed, onUnmounted } from 'vue';
 import { get, post } from '../api.js';
-import { time, date, dateTime, avatarLabel , reltime, statusLabels, trustColor, platformIcon, platformLabel } from '../utils.js';
+import { time, date, dateTime, reltime, statusLabels, trustColor, platformIcon, platformLabel } from '../utils.js';
 import { statusColor } from '../composables/useFriendGroups.js';
 import { openUser, openWorld } from '../store.js';
 import { toast } from '../toast.js';
 import { cleanList } from '../utils/listShapes.js';
+import { createSeqGuard } from '../utils/seq-guard.js';
+import UiPageHeader from '../components/ui/UiPageHeader.vue';
+import UiButton from '../components/ui/UiButton.vue';
+import UiSegmented from '../components/ui/UiSegmented.vue';
+import UiChipGroup from '../components/ui/UiChipGroup.vue';
+import UiSearchInput from '../components/ui/UiSearchInput.vue';
+import UiAvatar from '../components/ui/UiAvatar.vue';
+import UiBadge from '../components/ui/UiBadge.vue';
+import UiStatePanel from '../components/ui/UiStatePanel.vue';
 
-// 非好友追踪（VRCX-Luo 对齐）：历史非好友 + 手动添加追踪的用户，
-// 服务端每小时拉取资料/头像并记录 bio/status 变化（events 表 friend-update + source=poll）。
-// 列表卡片 + 展开变化时间线（前后值对比）+ 添加/移除管理。
+// 非好友追踪：历史非好友 + 手动添加追踪的用户。
+// 服务端定时拉取资料并记录 bio / status / avatar 变化（events 表 friend-update + source=poll）。
+// 本视图：卡片网格 + 展开变化时间线（前后值对比）+ 添加追踪面板。
+// 加载失败只落持久错误态（loadErr），不覆盖旧数据，也不把失败说成「没有追踪任何人」。
+
 const items = ref(null);
 const q = ref('');
+const sortBy = ref('recent');
 const loading = ref(false);
-const loadErr = ref('');   // 2026-11-17 第 171 轮：持久错误态（toast 只存在 3 秒）
+const loadErr = ref('');
 const expanded = ref('');
 const changesMap = ref({});
 const loadingChanges = ref('');
 const refreshing = ref(false);
 
-// ── 添加追踪 ──
+const SORT_OPTIONS = [
+  { value: 'recent', label: '最近变化', icon: 'pi-clock' },
+  { value: 'name', label: '名称', icon: 'pi-sort-alpha-down' },
+];
+
+// ---- 添加追踪 ----
 const addOpen = ref(false);
 const addQuery = ref('');
 const addResults = ref(null);
 const addBusy = ref(false);
-let addSeq = 0;
+const addErr = ref('');
+const addGuard = createSeqGuard();
 let addTimer = null;
-let refreshTimer = null;   // 触发刷新后的延迟重载句柄：卸载必须清
+let refreshTimer = null;
+
 async function searchUsers() {
   const query = addQuery.value.trim();
-  const mySeq = ++addSeq;
-  if (!query) { addResults.value = null; return; }
+  const rec = addGuard.begin(query);
+  if (!query) {
+    addResults.value = null;
+    addErr.value = '';
+    addBusy.value = false;
+    return;
+  }
   addBusy.value = true;
   try {
     const r = await get('/api/dashboard/search?type=users&q=' + encodeURIComponent(query) + '&limit=8');
-    if (mySeq !== addSeq) return;
+    if (!addGuard.isCurrent(rec)) return;
+    addErr.value = '';
     addResults.value = cleanList((r && r.results) || []);
   } catch (e) {
-    if (mySeq === addSeq) { addResults.value = null; toast('搜索失败：' + (e.message || e), 'error'); }
+    if (addGuard.isCurrent(rec)) {
+      addErr.value = String((e && e.message) || e);
+      toast('搜索失败：' + addErr.value, 'error');
+    }
   } finally {
-    if (mySeq === addSeq) addBusy.value = false;
+    if (addGuard.isCurrent(rec)) addBusy.value = false;
   }
 }
 function onAddInput() {
   clearTimeout(addTimer);
   addTimer = setTimeout(searchUsers, 500);
 }
+function clearAddQuery() {
+  addQuery.value = '';
+  addResults.value = null;
+  addErr.value = '';
+  addGuard.begin('');
+  addBusy.value = false;
+}
 function isTracked(userId) {
   return (items.value || []).some((x) => x.userId === userId);
 }
 async function addTracked(user) {
-  // 搜索接口统一返回 id 字段（dashboard/search 各类型同形），兼容旧 userId 字段
+  // 搜索接口统一返回 id 字段，兼容旧 userId 字段
   const uid = user.id || user.userId;
   if (addBusy.value || !uid) return;
   addBusy.value = true;
@@ -59,20 +94,18 @@ async function addTracked(user) {
     if (r && r.error) throw new Error(r.error);
     toast(r.added ? `已添加追踪「${user.name}」，正在拉取资料…` : `「${user.name}」已在追踪列表中`, r.added ? 'success' : 'info');
     addOpen.value = false;
-    addQuery.value = '';
-    addResults.value = null;
+    clearAddQuery();
     await load();
   } catch (e) {
-    toast('添加失败：' + (e.message || e), 'error');
+    toast('添加失败：' + ((e && e.message) || e), 'error');
   } finally {
     addBusy.value = false;
   }
 }
 
-// 直接粘贴 userId 添加（搜索结果里找不到时用）
+// 直接粘贴 userId 添加（搜索结果里找不到时使用）
 const directId = ref('');
 const directBusy = ref(false);
-// 2026-11-17 第 103 轮：格式错误时的内联反馈（此前只有 toast）
 const directErr = ref('');
 async function addDirectId() {
   const id = directId.value.trim();
@@ -86,34 +119,33 @@ async function addDirectId() {
     if (r && r.error) throw new Error(r.error);
     toast(r.added ? '已添加追踪（正在拉取资料…）' : '该用户已在追踪列表中', r.added ? 'success' : 'info');
     directId.value = '';
-    directErr.value = '';
     addOpen.value = false;
     await load();
   } catch (e) {
-    toast('添加失败：' + (e.message || e), 'error');
+    directErr.value = String((e && e.message) || e);
+    toast('添加失败：' + directErr.value, 'error');
   } finally {
     directBusy.value = false;
   }
 }
 
-
 onUnmounted(() => { clearTimeout(addTimer); clearTimeout(refreshTimer); });
 
-// ── 刷新 ──
+// ---- 巡检 / 加载 ----
 async function refreshNow() {
   if (refreshing.value) return;
   refreshing.value = true;
   try {
     const r = await post('/api/dashboard/tracked/refresh');
     if (r && r.ok) {
-      toast('已触发资料刷新（限流队列中，稍后自动更新列表）', 'info');
+      toast('已触发资料巡检（限流队列中，稍后自动更新列表）', 'info');
       refreshTimer = setTimeout(async () => { await load(); refreshing.value = false; }, 6000);
     } else {
-      toast((r && r.error) || '刷新失败', 'error');
+      toast((r && r.error) || '巡检触发失败', 'error');
       refreshing.value = false;
     }
   } catch (e) {
-    toast('刷新失败：' + (e.message || e), 'error');
+    toast('巡检触发失败：' + ((e && e.message) || e), 'error');
     refreshing.value = false;
   }
 }
@@ -122,51 +154,67 @@ async function load() {
   if (loading.value) return;
   loading.value = true;
   try {
-    loadErr.value = '';
     const r = await get('/api/dashboard/tracked?limit=500');
     items.value = cleanList((r && r.tracked) || []);
+    loadErr.value = '';
   } catch (e) {
-    // 2026-11-17 第 171 轮：除了 toast 还要持久错误态。
-    // 实测断网时 toast 3 秒后消失，界面显示「暂无追踪用户」——
-    // 而实际有 15 条数据 ⇒ 把加载失败说成了「你没有追踪任何人」。
-    items.value = items.value || [];
     loadErr.value = String((e && e.message) || e);
-    toast('加载非好友追踪失败：' + (e.message || e), 'error');
+    toast('加载非好友追踪失败：' + loadErr.value, 'error');
   } finally {
     loading.value = false;
   }
 }
 
-// 排序：在线优先（按 location 判定在游戏中），其次有变化的，最后按最近刷新倒序
-function sortTracked(list) {
-  const rank = (x) => {
-    const online = isOnline(x.location);
-    return (online ? 0 : 1) * 100 + (x.lastRefreshAt ? 0 : 1) * 10;
-  };
-  return [...list].sort((a, b) => rank(a) - rank(b) || String(b.lastRefreshAt || '').localeCompare(String(a.lastRefreshAt || '')));
+// 真实在线判定：只看 location（status 是用户偏好，离线保留）。
+// offline=真离线、offline:offline=网页在线不在世界、traveling=转场，均不算在游戏中。
+const isOnline = (loc) => {
+  const v = String(loc || '').trim().toLowerCase();
+  return v !== '' && !['offline', 'offline:offline', 'traveling'].includes(v);
+};
+
+// 最近一次真实资料变更时间（非检测时间）：展开时取已加载时间线最新一条，
+// 折叠时用后端 lastChangeAt（events 表 friend-update/source=poll 的 MAX）。
+const lastChangeAt = (x) => {
+  const cs = changesMap.value[x.userId];
+  if (cs && cs.length && cs[0].createdAt) return cs[0].createdAt;
+  return x.lastChangeAt || '';
+};
+
+const nameOf = (x) => x.displayName || x.userId || '';
+
+function sortTracked(list, mode) {
+  const arr = [...list];
+  if (mode === 'name') {
+    return arr.sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'zh-CN'));
+  }
+  const rank = (x) => (isOnline(x.location) ? 0 : 100) + (lastChangeAt(x) ? 0 : 10);
+  return arr.sort((a, b) =>
+    rank(a) - rank(b)
+    || String(lastChangeAt(b)).localeCompare(String(lastChangeAt(a)))
+    || String(b.lastRefreshAt || '').localeCompare(String(a.lastRefreshAt || '')));
 }
 
 const filtered = computed(() => {
   const query = q.value.trim().toLowerCase();
-  const list = (items.value || []);
+  const list = items.value || [];
   const matched = query
-    ? list.filter((x) => (x.displayName || '').toLowerCase().includes(query) || (x.userId || '').includes(query))
+    ? list.filter((x) => (x.displayName || '').toLowerCase().includes(query) || (x.userId || '').toLowerCase().includes(query))
     : list;
-  return sortTracked(matched);
+  return sortTracked(matched, sortBy.value);
 });
 
-const trackedCount = computed(() => (items.value || []).length);
+const countBadge = computed(() => (items.value && !loadErr.value ? `${items.value.length} 人` : ''));
 
-const memoOf = (x) => String(x && x.memo || '').trim();
+const memoOf = (x) => String((x && x.memo) || '').trim();
 
-// 变化时间线类型筛选（全部/头像/简介/状态）
+// ---- 变化时间线 ----
 const changeFilter = ref('all');
 const CHANGE_TYPES = [
-  { v: 'all', l: '全部' },
-  { v: 'avatar', l: '头像' },
-  { v: 'bio', l: '简介' },
-  { v: 'status', l: '状态' },
-  { v: 'location', l: '位置' },
+  { value: 'all', label: '全部' },
+  { value: 'avatar', label: '头像' },
+  { value: 'bio', label: '简介' },
+  { value: 'status', label: '状态' },
+  { value: 'location', label: '位置' },
 ];
 const filteredChanges = (userId) => {
   const cs = changesMap.value[userId] || [];
@@ -175,34 +223,19 @@ const filteredChanges = (userId) => {
 };
 
 function fmtRefresh(s) {
-  if (!s) return '从未刷新';
+  if (!s) return '从未检测';
   return reltime(s) || (time(s) + ' ' + date(s));
 }
 
-// 最近一次真实资料变更时间（非检测/刷新时间）：展开时用已加载的变化时间线最新一条；
-// 折叠时用后端 trackedNonFriends 返回的 lastChangeAt（events 表 friend-update/source=poll 的 MAX）。
-// 不回退到 lastRefreshAt——那是"上次检测"时间，语义不同（用户 2026-09-01 修正）。
-const lastChangeAt = (x) => {
-  const cs = changesMap.value[x.userId];
-  if (cs && cs.length && cs[0].createdAt) return cs[0].createdAt;
-  return x.lastChangeAt || '';
-};
-
 const CHANGE_LABEL = { bio: '简介变更', status: '状态变更', avatar: '头像更新', user_icon: '头像图标更新', pronouns: '代词更新', trust_level: '等级变更', displayName: '改名', location: '位置/上下线' };
-// 位置可读化：offline=离线 / offline:offline=网页在线 / traveling=传送中 / wrld_xxx=世界（世界名在 c.worldName 里附加）
-const locLabel = (l) => { const v = String(l || ''); if (!v || v === 'offline') return '离线'; if (v === 'offline:offline') return '网页在线'; if (v === 'traveling') return '传送中'; return v; };
-const statusText = (s) => statusLabels[s] || s || '—';
-// 状态圆点颜色（对齐好友页视觉）：在线系绿色，离线灰色
-function statusDotStyle(loc) {
-  // 2026-09-22 用户报「状态那行被缩进、圆点看不见」✗：原来用的 var(--border-strong) **项目里没有这个令牌** ✗
-  // ⇒ 背景无效 ⇒ 圆点透明但照样占 8px+间隙 ⇒ 文字看着被缩进 ✓。改用项目真实令牌（与好友页同色系 ✓）。
-  return { background: isOnline(loc) ? 'var(--ok)' : 'var(--text-dim)' };
-}
-// 真实在线判定：只看 location（status 是用户偏好，离线保留）。offline=真离线、offline:offline=网页在线不在世界、traveling=转场，均不算在游戏中。
-const isOnline = (loc) => {
-  const v = String(loc || '').trim().toLowerCase();
-  return v !== '' && !['offline', 'offline:offline', 'traveling'].includes(v);
+const locLabel = (l) => {
+  const v = String(l || '');
+  if (!v || v === 'offline') return '离线';
+  if (v === 'offline:offline') return '网页在线';
+  if (v === 'traveling') return '传送中';
+  return v;
 };
+const statusText = (s) => statusLabels[s] || s || '—';
 
 function toggle(userId) {
   if (expanded.value === userId) {
@@ -213,11 +246,7 @@ function toggle(userId) {
   if (!changesMap.value[userId]) loadChanges(userId);
 }
 
-// 2026-11-24：两处缺陷一起修
-//  ① 原来用全局 `if (loadingChanges.value) return` 当守卫：A 的请求还在飞时展开 B，
-//     B 的加载被直接丢弃且不会重试（changesMap[B] 永远空）—— 快速展开两个人就能复现。
-//  ② catch 里写 changesMap[userId] = [] 把加载失败说成「没有变化记录」。
-// 改为按 userId 记录在飞状态（互不阻塞），失败只提示不写空值。
+// 按 userId 记录在飞状态（互不阻塞）；失败只提示，不写空数组（失败不等于没有变化记录）。
 const inflight = ref(new Set());
 async function loadChanges(userId) {
   if (inflight.value.has(userId)) return;
@@ -228,8 +257,7 @@ async function loadChanges(userId) {
     if (r && r.error) throw new Error(r.error);
     changesMap.value = { ...changesMap.value, [userId]: cleanList(r && r.changes) };
   } catch (e) {
-    // 不写空数组：失败 ≠ 没有变化记录
-    toast('加载变化历史失败：' + (e.message || e), 'error');
+    toast('加载变化历史失败：' + ((e && e.message) || e), 'error');
   } finally {
     const next = new Set(inflight.value);
     next.delete(userId);
@@ -242,322 +270,311 @@ onMounted(load);
 </script>
 
 <template>
-  <div class="tk">
-    <div class="tk-head">
-      <h2><i class="pi pi-user-plus"></i> 非好友追踪</h2>
-      <span class="ui-badge-cnt">{{ loadErr ? '—' : trackedCount }} 人</span>
-      <!-- 2026-11-17 第 171 轮：加载失败时不能显示「0 人」（那是假信息 —— 库里其实有数据）。 -->
-      <span class="tk-count ui-page-sub">每小时自动刷新资料，记录 bio / 状态 / 头像变化</span>
-      <div class="tk-tools">
-        <div class="ui-search tk-search">
-          <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
-          <input v-model="q" placeholder="搜索昵称 / ID…" class="tk-input" aria-label="搜索追踪用户" />
-          <button v-if="q" type="button" class="ui-search-clear" title="清空" aria-label="清空搜索" @click="q = ''"><i class="pi pi-times"></i></button>
+  <div class="ui-page tk" data-view-ready="tracked">
+    <UiPageHeader
+      title="非好友追踪"
+      icon="pi-eye"
+      :badge="countBadge"
+      :loading="loading"
+      subtitle="定时巡检非好友公开资料，自动记录简介、状态与头像变更历史"
+    >
+      <template #actions>
+        <UiButton
+          :icon="addOpen ? 'pi-times' : 'pi-user-plus'"
+          :active="addOpen"
+          @click="addOpen = !addOpen"
+        >{{ addOpen ? '收起' : '添加追踪' }}</UiButton>
+        <UiButton
+          icon="pi-sync"
+          :loading="refreshing"
+          title="手动触发全部追踪用户资料巡检（限流队列执行）"
+          @click="refreshNow"
+        >立即巡检</UiButton>
+        <UiButton icon="pi-refresh" :loading="loading" title="刷新列表" @click="load">刷新</UiButton>
+      </template>
+      <template #toolbar>
+        <div class="ui-toolbar-row">
+          <UiSearchInput v-model="q" class="tk-search" placeholder="搜索昵称 / ID…" aria-label="搜索追踪用户" />
+          <UiSegmented v-model="sortBy" :options="SORT_OPTIONS" aria-label="排序方式" />
         </div>
-        <Button size="small" :icon="addOpen ? 'pi pi-times' : 'pi pi-user-plus'" :label="addOpen ? '收起' : '添加追踪'" :severity="addOpen ? 'secondary' : undefined" @click="addOpen = !addOpen" />
-        <Button size="small" icon="pi pi-sync" :loading="refreshing" label="立即刷新" title="手动触发全部追踪用户资料刷新（限流队列执行）" @click="refreshNow" />
-        <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新列表" @click="load" aria-label="刷新列表" />
-      </div>
-    </div>
+      </template>
+    </UiPageHeader>
 
     <!-- 添加追踪面板 -->
-    <div v-if="addOpen" class="tk-add">
-      <div class="tk-addbox">
-        <div class="ta-inputrow">
-          <div class="ta-box ta-box-grow">
-            <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
-            <input v-model="addQuery" class="ta-input" placeholder="搜索用户名 / ID，选择要追踪的用户…" aria-label="搜索要追踪的用户"
-              @input="onAddInput" @keydown.enter="searchUsers" />
-            <i v-if="addBusy" class="pi pi-spin pi-spinner ta-spin" aria-hidden="true"></i>
-            <button v-if="addQuery" type="button" class="ui-search-clear" title="清空" aria-label="清空搜索" @click="addQuery = ''; addResults = null"><i class="pi pi-times"></i></button>
-          </div>
+    <section v-if="addOpen" class="ui-card tk-add" aria-label="添加追踪">
+      <div class="ui-section">
+        <div class="ui-section-head">
+          <strong>搜索 VRChat 用户并加入追踪</strong>
+          <span class="tk-hint">加入后立即拉取一次资料快照</span>
         </div>
-        <div v-if="addResults === null" class="ta-hint">输入至少一个字符搜索 VRChat 用户；搜索结果点击「追踪」即加入（加入后立即拉取资料快照）。</div>
-        <div v-else-if="!addResults.length" class="ta-hint">无匹配用户，试试其他关键词。</div>
-        <div v-else class="ta-results">
-          <div v-for="u in addResults" :key="u.id" class="ta-row">
-            <Avatar :image="u.image || ''" :label="avatarLabel(u.image, u.name)" shape="circle" size="large" />
-            <div class="ta-info">
-              <b class="ta-name">{{ u.name }}</b>
-              <small class="ta-sub">{{ u.id }}{{ u.sub ? ' · ' + u.sub : '' }}</small>
+        <UiSearchInput
+          v-model="addQuery"
+          :loading="addBusy"
+          placeholder="搜索用户名 / ID，选择要追踪的用户…"
+          aria-label="搜索要追踪的用户"
+          @update:model-value="onAddInput"
+          @submit="searchUsers"
+          @clear="clearAddQuery"
+        />
+        <UiStatePanel
+          v-if="addErr"
+          state="error"
+          compact
+          title="用户搜索失败"
+          :description="addErr"
+          @retry="searchUsers"
+        />
+        <p v-if="addResults === null && !addErr" class="tk-hint">输入至少一个字符搜索 VRChat 用户；点击「追踪」即加入。</p>
+        <p v-else-if="addResults && !addResults.length && !addErr" class="tk-hint">无匹配用户，试试其他关键词。</p>
+        <ul v-if="addResults && addResults.length" class="tk-results">
+          <li v-for="u in addResults" :key="u.id" class="tk-result">
+            <UiAvatar :src="u.image || ''" :name="u.name" size="md" />
+            <div class="tk-result__info">
+              <strong class="tk-result__name" :title="u.name">{{ u.name }}</strong>
+              <span class="tk-result__sub t-mono">{{ u.id }}{{ u.sub ? ' · ' + u.sub : '' }}</span>
             </div>
-            <Button v-if="isTracked(u.id)" size="small" text disabled label="已追踪" />
-            <Button v-else size="small" label="追踪" icon="pi pi-plus" @click="addTracked(u)" />
-          </div>
-        </div>
-        <div class="ta-direct">
-          <span class="ta-dlabel">或直接粘贴 ID</span>
-          <div class="ta-box ta-box-grow">
-            <input v-model="directId" class="ta-input" placeholder="usr_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-                   aria-label="直接粘贴用户 ID"
-                   :aria-invalid="directErr ? 'true' : undefined"
-                   :aria-describedby="directErr ? 'tk-direct-err' : undefined"
-                   @input="directErr = ''" @keydown.enter="addDirectId" />
-          </div>
-          <Button size="small" :loading="directBusy" label="添加" @click="addDirectId" />
-          <span v-if="directErr" id="tk-direct-err" class="ta-err" role="alert">{{ directErr }}</span>
+            <UiButton v-if="isTracked(u.id)" disabled>已追踪</UiButton>
+            <UiButton v-else variant="primary" icon="pi-plus" @click="addTracked(u)">追踪</UiButton>
+          </li>
+        </ul>
+        <div class="tk-direct">
+          <span class="tk-hint">或直接粘贴 ID</span>
+          <input
+            v-model="directId"
+            class="tk-input t-mono"
+            type="text"
+            placeholder="usr_xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+            aria-label="直接粘贴用户 ID"
+            :aria-invalid="directErr ? 'true' : undefined"
+            :aria-describedby="directErr ? 'tk-direct-err' : undefined"
+            @input="directErr = ''"
+            @keydown.enter="addDirectId"
+          />
+          <UiButton variant="primary" :loading="directBusy" @click="addDirectId">添加</UiButton>
+          <span v-if="directErr" id="tk-direct-err" class="tk-direct__err" role="alert">{{ directErr }}</span>
         </div>
       </div>
-    </div>
+    </section>
 
-    <div v-if="items === null && !loadErr" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
-    <!-- 2026-11-17 第 171 轮：错误态排在「暂无追踪用户」之前。
-         实测断网时 toast 3 秒后消失，界面显示「暂无追踪用户」，
-         而那时库里其实有 15 条 —— 把加载失败说成了「你没追踪任何人」。 -->
-    <div v-else-if="loadErr" role="status" class="empty" style="padding:24px">
-      <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
-      加载追踪列表失败：{{ loadErr }}
-      <div style="margin-top:8px;font-size:12px;opacity:0.8">这不代表没有追踪用户 —— 是请求本身失败了。可点「立即刷新」重试。</div>
-    </div>
-    <div v-else-if="!filtered.length" class="empty" style="padding:24px">
-      <i class="pi pi-user-plus empty-icon" aria-hidden="true"></i>
-      {{ q ? '无匹配的追踪用户' : '暂无追踪用户——好友动态中出现过的非好友会自动加入，也可点「添加追踪」手动指定' }}
-      <div style="margin-top:10px">
-        <Button v-if="q" size="small" label="清除搜索" icon="pi pi-times" @click="q = ''" />
-        <Button v-else size="small" label="添加追踪" icon="pi pi-user-plus" @click="addOpen = true" />
-      </div>
-    </div>
-    <div v-else class="tk-list">
-      <div v-for="x in filtered" :key="x.userId" class="tk-item">
-        <!-- 2026-09-22：由 button 改为 div[role=button] —— 用户要求「资料/移除」放到本行末尾，而 button 内不能嵌套 button ✗（动态流页同做法）-->
-        <!-- 2026-09-22 用户：「先把这一页按好友页的样式统一」✓ —— 行结构与样式对齐 FriendsView 的 .friend-card：
-             Avatar + .fc-text（名字 → 备注 → uid/状态 → 最近变化·上次检测），动作区右推在本行末尾 ✓ -->
-        <!-- 2026-09-22 用户：把好友页的整个样式抄过来 ✓；多出来的信息与按钮**先不加** ✓（由用户决定怎么加）
-             因此本卡＝好友页 .friend-card 的等价物：头像 + 名字 + 备注 + 状态；**展开入口保留**（2026-10-16 审查 🔴1 恢复），
-             资料/移除入口迁到 UserDialog（卡片内不再放这两个按钮）✓ -->
-        <div class="friend-card" v-clickable="(e) => (openUser(x.userId))">
-          <Avatar :image="x.avatarUrl || ''" :label="avatarLabel(x.avatarUrl, x.displayName)" shape="circle" />
-          <div class="fc-text">
-            <b :style="{ color: trustColor(x.trustLevel) }" :title="(x.displayName || x.userId) + (x.trustLevel ? '（信任等级：' + x.trustLevel + '）' : '')">{{ x.displayName || x.userId }}</b><!-- 2026-09-22：非好友现在也有信任等级了（来自 tags ✓）⇒ 名字配色自动生效 ✓ + 悬停可看等级名 ✓（与好友页口径一致 ✓）-->
-            <small><span class="fc-dot" :style="statusDotStyle(x.location)"></span><span class="fc-st">{{ x.statusDescription || statusText(x.status) }}</span><i v-if="platformIcon(x.platform)" class="pi fc-plat" :class="platformIcon(x.platform)" :title="platformLabel(x.platform)"></i><!-- 2026-09-22 用户报「平台图标是乱码」✗：漏了 pi（图标字体基础类）与 fc-plat（尺寸样式）⇒ 渲染成豆腐块 ✓；现与好友页写法完全一致 ✓ --></small>
-            <small v-if="memoOf(x)" class="fc-memo" :title="memoOf(x)">{{ memoOf(x) }}</small>   <!-- 2026-09-22 用户：备注行放到在线行下面 ✓ -->
-            <small :title="[lastChangeAt(x) ? '变化 ' + reltime(lastChangeAt(x)) + '（' + dateTime(lastChangeAt(x)) + '）' : '', x.lastRefreshAt ? '上次检测 ' + dateTime(x.lastRefreshAt) : ''].filter(Boolean).join(' · ') || '暂无记录'" class="fc-meta">
-              <span class="fc-meta-txt">{{ [lastChangeAt(x) ? '变化 ' + reltime(lastChangeAt(x)) : '', x.lastRefreshAt ? '检测 ' + fmtRefresh(x.lastRefreshAt) : ''].filter(Boolean).join(' · ') || '暂无记录' }}</span>
-            </small>
+    <!-- 加载失败：持久错误态，保留旧数据；失败不等于「没有追踪任何人」 -->
+    <UiStatePanel
+      v-if="loadErr"
+      state="error"
+      title="加载追踪列表失败"
+      :description="loadErr + '（这不代表没有追踪用户，是请求本身失败了）'"
+      @retry="load"
+    />
+    <UiStatePanel v-else-if="items === null" state="loading" title="正在加载追踪列表..." />
+    <UiStatePanel
+      v-else-if="!filtered.length"
+      state="empty"
+      icon="pi-user-plus"
+      :title="q ? '无匹配的追踪用户' : '暂无追踪用户'"
+      :description="q ? '换个关键词试试。' : '好友动态中出现过的非好友会自动加入，也可点「添加追踪」手动指定。'"
+    >
+      <template #actions>
+        <UiButton v-if="q" icon="pi-times" @click="q = ''">清除搜索</UiButton>
+        <UiButton v-else variant="primary" icon="pi-user-plus" @click="addOpen = true">添加追踪</UiButton>
+      </template>
+    </UiStatePanel>
+
+    <div v-if="filtered.length" class="ui-grid-cards tk-grid">
+      <article
+        v-for="x in filtered"
+        :key="x.userId"
+        class="ui-card tk-card"
+        :class="{ 'is-expanded': expanded === x.userId }"
+      >
+        <div class="tk-card__main">
+          <UiAvatar
+            :src="x.userIcon || x.avatarUrl || ''"
+            :name="nameOf(x)"
+            size="lg"
+            :status="isOnline(x.location) ? x.status : ''"
+            :online="isOnline(x.location)"
+          />
+          <div class="tk-card__body">
+            <div class="tk-card__top">
+              <strong
+                class="clickable-name tk-name"
+                :style="{ color: trustColor(x.trustLevel) || undefined }"
+                :title="nameOf(x) + (x.trustLevel ? '（信任等级：' + x.trustLevel + '）' : '')"
+                v-clickable="() => openUser(x.userId)"
+              >{{ nameOf(x) }}</strong>
+              <UiButton
+                class="tk-expand"
+                size="xs"
+                :icon="expanded === x.userId ? 'pi-chevron-up' : 'pi-chevron-down'"
+                :title="expanded === x.userId ? '收起变化历史' : '展开变化历史'"
+                :aria-label="expanded === x.userId ? '收起变化历史' : '展开变化历史'"
+                @click="toggle(x.userId)"
+              />
+            </div>
+            <div class="tk-status">
+              <i
+                v-if="platformIcon(x.platform)"
+                class="pi tk-plat"
+                :class="platformIcon(x.platform)"
+                :title="platformLabel(x.platform)"
+                aria-hidden="true"
+              ></i>
+              <span class="tk-status__text" :title="x.statusDescription || statusText(x.status)">{{ x.statusDescription || statusText(x.status) }}</span>
+            </div>
+            <div v-if="memoOf(x)" class="tk-memo" :title="memoOf(x)">{{ memoOf(x) }}</div>
           </div>
-          <!-- 2026-10-16（审查 🔴1）：恢复展开入口 —— 卡片点击已改为「打开资料」，若不给展开留入口，`expanded` 永不置位 ⇒ 变化时间线与类型筛选（以及 /api/dashboard/tracked-changes）整体不可达 ✗ -->
-          <Button class="tk-expand" size="small" text rounded
-            :icon="expanded === x.userId ? 'pi pi-chevron-up' : 'pi pi-chevron-down'"
-            :title="expanded === x.userId ? '收起变化历史' : '展开变化历史'"
-            :aria-label="expanded === x.userId ? '收起变化历史' : '展开变化历史'"
-            @click.stop="toggle(x.userId)" />
         </div>
+        <dl class="tk-times">
+          <div class="tk-times__row" :title="lastChangeAt(x) ? dateTime(lastChangeAt(x)) : '暂无变化记录'">
+            <dt>变化</dt>
+            <dd class="t-num">{{ lastChangeAt(x) ? reltime(lastChangeAt(x)) : '暂无记录' }}</dd>
+          </div>
+          <div class="tk-times__row" :title="x.lastRefreshAt ? dateTime(x.lastRefreshAt) : '从未检测'">
+            <dt>检测</dt>
+            <dd class="t-num">{{ fmtRefresh(x.lastRefreshAt) }}</dd>
+          </div>
+        </dl>
+
         <!-- 展开：变化时间线 -->
         <div v-if="expanded === x.userId" class="tk-detail">
-          <div v-if="loadingChanges === x.userId" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
-          <div v-else-if="!(changesMap[x.userId] || []).length" class="tk-empty">暂无资料变化记录（bio/状态稳定，或尚未开始每小时快照）</div>
-          <div v-else-if="!filteredChanges(x.userId).length" class="tk-empty">该类型暂无变化记录——每小时快照一次，有差异才会记</div>
-          <div v-else>
-            <div class="ui-seg tc-filters" role="group" aria-label="变化类型筛选">
-              <button
-                v-for="t in CHANGE_TYPES"
-                :key="t.v"
-                type="button"
-                class="ui-seg-btn"
-                :class="{ active: changeFilter === t.v }"
-                :aria-pressed="(changeFilter === t.v).toString()"
-                @click="changeFilter = t.v"
-              >{{ t.l }}</button>
-            </div>
-            <div v-if="filteredChanges(x.userId).length" class="tk-timeline">
-              <div v-for="c in filteredChanges(x.userId)" :key="c.eventId" class="tk-change">
-                <div class="tc-rail">
-                  <span class="tc-time mono" :title="dateTime(c.createdAt)">{{ time(c.createdAt) }}</span>
-                  <small class="tc-date">{{ date(c.createdAt) }}</small>
+          <UiStatePanel v-if="loadingChanges === x.userId" state="loading" compact title="正在加载变化历史..." />
+          <p v-else-if="!changesMap[x.userId]" class="tk-hint">变化历史尚未加载，请再次展开重试。</p>
+          <p v-else-if="!changesMap[x.userId].length" class="tk-hint">暂无资料变化记录（简介/状态稳定，或尚未开始定时快照）</p>
+          <template v-else>
+            <UiChipGroup v-model="changeFilter" :options="CHANGE_TYPES" aria-label="变化类型筛选" />
+            <p v-if="!filteredChanges(x.userId).length" class="tk-hint">该类型暂无变化记录，有差异才会记录。</p>
+            <ol v-else class="tk-timeline">
+              <li v-for="c in filteredChanges(x.userId)" :key="c.eventId" class="tk-change">
+                <div class="tk-change__rail">
+                  <span class="tk-change__time t-mono t-num" :title="dateTime(c.createdAt)">{{ time(c.createdAt) }}</span>
+                  <span class="tk-change__date t-num">{{ date(c.createdAt) }}</span>
                 </div>
-                <div class="tc-card">
-                  <Tag :value="CHANGE_LABEL[c.type] || c.type || '资料变化'" severity="info" rounded />
-                  <div class="tc-body">
+                <div class="tk-change__card">
+                  <UiBadge tone="info">{{ CHANGE_LABEL[c.type] || c.type || '资料变化' }}</UiBadge>
+                  <div class="tk-diff">
                     <template v-if="c.type === 'avatar'">
-                      <div class="tc-avatars">
-                        <div class="tc-avpair">
-                          <img v-if="c.previousAvatarImageUrl" :src="c.previousAvatarImageUrl" class="tc-av" alt="旧头像" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
-                          <span v-else class="tc-av tc-avnone">无</span>
-                          <small class="tc-avlabel">旧</small>
-                        </div>
-                        <i class="pi pi-arrow-right tc-avarrow"></i>
-                        <div class="tc-avpair">
-                          <img v-if="c.avatarImageUrl" :src="c.avatarImageUrl" class="tc-av" alt="新头像" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
-                          <span v-else class="tc-av tc-avnone">无</span>
-                          <small class="tc-avlabel">新</small>
-                        </div>
+                      <div class="tk-diff__avatars">
+                        <figure class="tk-diff__av">
+                          <UiAvatar :src="c.previousAvatarImageUrl || ''" name="旧" shape="rounded" size="md" />
+                          <figcaption>旧</figcaption>
+                        </figure>
+                        <i class="pi pi-arrow-right tk-diff__arrow" aria-hidden="true"></i>
+                        <figure class="tk-diff__av">
+                          <UiAvatar :src="c.avatarImageUrl || ''" name="新" shape="rounded" size="md" />
+                          <figcaption>新</figcaption>
+                        </figure>
                       </div>
                     </template>
                     <template v-else-if="c.type === 'bio'">
-                      <span v-if="c.previousBio" class="tc-old" :title="c.previousBio">旧：{{ c.previousBio }}</span>
-                      <span class="tc-new" :title="c.bio">新：{{ c.bio || '（已清空）' }}</span>
+                      <p v-if="c.previousBio" class="tk-diff__old" :title="c.previousBio">{{ c.previousBio }}</p>
+                      <i v-if="c.previousBio" class="pi pi-arrow-down tk-diff__arrow" aria-hidden="true"></i>
+                      <p class="tk-diff__new" :title="c.bio">{{ c.bio || '（已清空）' }}</p>
                     </template>
                     <template v-else-if="c.type === 'status'">
-                      <!-- 对齐动态页状态灯样式：[旧灯]→[新灯] 新签名（种类未变时只显新灯；旧种类/旧签名在灯 title） -->
-                      <span class="tc-statusrow">
+                      <div class="tk-diff__row">
                         <template v-if="c.previousStatus && c.previousStatus !== c.status">
-                          <span class="tc-slamp" :style="{ background: statusColor(c.previousStatus) }" :title="'旧：' + statusText(c.previousStatus) + (c.previousStatusDescription ? ' · ' + c.previousStatusDescription : '')"></span>
-                          <span class="tc-sarr">→</span>
+                          <span
+                            class="tk-lamp"
+                            :style="{ background: statusColor(c.previousStatus) }"
+                            :title="'旧：' + statusText(c.previousStatus) + (c.previousStatusDescription ? ' · ' + c.previousStatusDescription : '')"
+                          ></span>
+                          <i class="pi pi-arrow-right tk-diff__arrow" aria-hidden="true"></i>
                         </template>
-                        <span class="tc-slamp" :style="{ background: statusColor(c.status) }" :title="'新：' + statusText(c.status)"></span>
-                        <span v-if="c.statusDescription" class="tc-sdesc" :title="c.statusDescription">{{ c.statusDescription }}</span>
-                        <span v-else-if="c.status" class="tc-sdesc dim">{{ statusText(c.status) }}</span>
-                      </span>
+                        <span class="tk-lamp" :style="{ background: statusColor(c.status) }" :title="'新：' + statusText(c.status)"></span>
+                        <span v-if="c.statusDescription" class="tk-diff__new" :title="c.statusDescription">{{ c.statusDescription }}</span>
+                        <span v-else-if="c.status" class="tk-diff__dim">{{ statusText(c.status) }}</span>
+                      </div>
                     </template>
                     <template v-else-if="c.type === 'location'">
-                      <span class="tc-old">旧：{{ locLabel(c.previousLocation) }}</span>
-                      <span class="tc-new">新：{{ locLabel(c.location) }}<span
-                        v-if="c.worldName"
-                        class="tc-wlink"
-                        role="button"
-                        tabindex="0"
-                        :title="'查看世界：' + c.worldName"
-                        v-clickable="(e) => (c.worldId && openWorld(c.worldId))"
-                      >（{{ c.worldName }}）</span></span>
+                      <div class="tk-diff__row">
+                        <span class="tk-diff__old">{{ locLabel(c.previousLocation) }}</span>
+                        <i class="pi pi-arrow-right tk-diff__arrow" aria-hidden="true"></i>
+                        <span class="tk-diff__new">{{ locLabel(c.location) }}</span>
+                        <span
+                          v-if="c.worldName"
+                          class="world-link"
+                          :title="'查看世界：' + c.worldName"
+                          v-clickable="() => c.worldId && openWorld(c.worldId)"
+                        >{{ c.worldName }}</span>
+                      </div>
                     </template>
-                    <span v-else class="tc-new">{{ JSON.stringify(c).slice(0, 120) }}</span>
+                    <span v-else class="tk-diff__new">{{ JSON.stringify(c).slice(0, 120) }}</span>
                   </div>
                 </div>
-              </div>
-            </div>
-          </div>
+              </li>
+            </ol>
+          </template>
         </div>
-      </div>
+      </article>
     </div>
   </div>
 </template>
 
 <style scoped>
-.tk { padding: 4px; }
-.tk-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-.tk-count { min-width: 0; }
-.tk-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: auto; }
-.tk-search { width: 190px; }
-.tk-input { flex: 1; min-width: 0; }
+.tk-search { flex: 1 1 220px; max-width: 320px; }
+.tk-hint { margin: 0; font-size: 12px; color: var(--text-dim); }
 
 /* 添加追踪面板 */
-.tk-add { margin-bottom: 12px; }
-.tk-addbox { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
-.ta-inputrow { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
-.ta-box { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; transition: border-color 0.15s, box-shadow 0.15s; min-width: 0; }
-.ta-box-grow { flex: 1; }
-.ta-spin { color: var(--text-dim); font-size: 12px; flex: none; }
-/* 2026-11-17 第 103 轮：格式错误的内联提示（此前只有 toast） */
-.ta-err { font-size: 11px; color: var(--danger); margin-left: 4px; }
-.ta-hint { font-size: 12px; color: var(--text-dim); padding: 8px 2px; }
-.ta-direct { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 10px; border-top: 1px dashed var(--border); flex-wrap: wrap; }
-.ta-dlabel { font-size: 11px; color: var(--text-dim); flex: none; }
-.ta-results { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; max-height: 240px; overflow-y: auto; }
-.ta-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; }
-.ta-row:hover { background: var(--surface-3); }
-.ta-info { min-width: 0; flex: 1; }
-.ta-name { font-size: 13px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ta-sub { font-size: 11px; color: var(--text-dim); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 280px; overflow-y: auto; }
+.tk-result { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--r-md); }
+.tk-result:hover { background: var(--surface-2); }
+.tk-result__info { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.tk-result__name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-result__sub { font-size: 11px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-direct { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 10px; border-top: 1px dashed var(--border); }
+.tk-input {
+  flex: 1 1 260px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+.tk-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tk-direct__err { font-size: 11px; color: var(--danger); }
 
-.tk-item { display: flex; flex-direction: column; gap: 3px; }
+/* 追踪卡片：最小 290px，元数据不裁切 */
+.tk-grid { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); align-items: start; }
+.tk-card { display: flex; flex-direction: column; gap: 10px; }
+.tk-card.is-expanded { grid-column: 1 / -1; }
+.tk-card__main { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.tk-card__body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.tk-card__top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tk-name { flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-expand { flex: none; }
+.tk-status { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; color: var(--text-2); }
+.tk-plat { flex: none; font-size: 11px; color: var(--text-dim); cursor: help; }
+.tk-status__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-memo { font-size: 11px; color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.tk-detail { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 10px; padding: 10px 12px; margin-left: 34px; }
-.tk-empty { font-size: 12px; color: var(--text-dim); padding: 6px 2px; }
-/* 1) 筛选分段条：允许换行 */
-.tc-filters { flex-wrap: wrap; margin-bottom: 10px; }
-.tk-timeline { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; padding-left: 2px; }
+.tk-times { margin: 0; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; background: var(--surface-2); border-radius: var(--r-md); }
+.tk-times__row { display: flex; align-items: baseline; gap: 10px; font-size: 12px; }
+.tk-times__row dt { flex: none; width: 28px; color: var(--text-dim); }
+.tk-times__row dd { margin: 0; min-width: 0; color: var(--text); overflow-wrap: anywhere; }
+
+/* 变化时间线 */
+.tk-detail { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 1px solid var(--border-soft); }
+.tk-timeline { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 380px; overflow-y: auto; }
 .tk-change { display: flex; gap: 12px; position: relative; }
-.tk-change::before {
-  content: '';
-  position: absolute;
-  left: 85px;
-  top: 14px;
-  bottom: -14px;
-  width: 1px;
-  background: var(--border);
-}
-.tk-change:last-child::before { display: none; }
-/* 2) 时间列：等宽数字 + 稍宽，时间与内容对齐 + 时间线节点圆点 */
-.tc-rail { flex: none; width: 86px; display: flex; flex-direction: column; align-items: flex-end; padding: 2px 12px 0 0; font-variant-numeric: tabular-nums; position: relative; }
-.tc-rail::after {
-  content: '';
-  position: absolute;
-  right: -3px;
-  top: 7px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 2px var(--surface-2);
-  z-index: 1;
-}
-.tc-time { font-size: 11px; color: var(--text); font-weight: 600; }
-.tc-date { font-size: 10px; color: var(--text-dim); }
-/* 5) 卡片：与其它列表一致的分隔与悬停反馈 */
-.tc-card { min-width: 0; flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 7px 9px; }
-.tc-card:hover { border-color: var(--border); }
-/* 3) 内容列：占满剩余宽度、正文用主文本色（旧值仍为 dim + 删除线）*/
-.tc-body { margin-top: 5px; display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; color: var(--text); }
-.tc-body > * { min-width: 0; }
-/* 状态变更行：对齐动态页（FeedView）状态灯视觉，横排 [旧灯]→[新灯] 签名 */
-.tc-avatars { display: flex; align-items: center; gap: 8px; }
-.tc-avpair { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-/* 4) 头像对：统一 24px 圆角，与全站 .av-thumb 一致 */
-.tc-av { width: 24px; height: 24px; border-radius: 6px; object-fit: cover; border: 1px solid var(--border-soft); }
-.tc-avnone { display: inline-flex; align-items: center; justify-content: center; background: var(--surface-2); font-size: 10px; color: var(--text-dim); }
-.tc-avlabel { font-size: 10px; color: var(--text-dim); }
-.tc-avarrow { color: var(--text-dim); font-size: 11px; }
-
-.tc-wlink { color: var(--accent); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
-.tc-wlink:hover { text-decoration: underline solid; }
-.tc-wlink:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 3px; }
+.tk-change__rail { flex: none; width: 64px; display: flex; flex-direction: column; align-items: flex-end; padding-top: 2px; }
+.tk-change__time { font-size: 12px; font-weight: 600; color: var(--text); }
+.tk-change__date { font-size: 11px; color: var(--text-dim); }
+.tk-change__card { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: var(--r-md); }
+.tk-diff { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--text); font-size: 12.5px; }
+.tk-diff__row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.tk-diff__old { margin: 0; color: var(--text-dim); text-decoration: line-through; overflow-wrap: anywhere; white-space: pre-wrap; }
+.tk-diff__new { margin: 0; color: var(--text); overflow-wrap: anywhere; white-space: pre-wrap; }
+.tk-diff__dim { color: var(--text-dim); }
+.tk-diff__arrow { color: var(--text-dim); font-size: 11px; flex: none; }
+.tk-diff__avatars { display: flex; align-items: center; gap: 10px; }
+.tk-diff__av { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.tk-diff__av figcaption { font-size: 10px; color: var(--text-dim); }
+.tk-lamp { width: 12px; height: 12px; border-radius: 50%; flex: none; display: inline-block; border: 1.5px solid var(--shadow-soft); }
 
 @media (max-width: 899px) {
-  .tk-search { width: 100%; order: 2; }
-  .tk-tools { order: 3; width: 100%; margin-left: 0; }
-  .ta-box { height: 36px; }
-  .tk-detail { margin-left: 0; }
-  .tc-old, .tc-new { white-space: normal; }
+  .tk-search { max-width: none; flex-basis: 100%; }
+  .tk-change__rail { width: 52px; }
 }
-
-.tk-expand { flex: none; margin-left: auto; }
-/* 2026-10-16（审查 3）：.tk-expand 就在 Button 根元素上 ⇒ 后代选择器匹配不到自身 ✓ */
-.tk-expand.p-button { padding: 2px 6px; }
-
-/* 2026-11-17 第 85 轮：minmax 从 240px 降到 216px（与好友页 .fg-body 同修）。
-   900px 桌面时主区 484px，扣 padding 32 = **452px** 可用；minmax(240)+gap6 需 486 > 452
-   ⇒ 掉成 1 列，卡片被拉到 452px 宽。2×216+6 = 438 ≤ 452 才有 2 列。 */
-.tk-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(216px, 1fr)); gap: 6px; }
-/* 2026-10-16（审查 2）：原写法引用已消失的 .tk-row.open ⇒ 永不命中、展开详情被挤在单列；改为按 .tk-detail 命中 ✓ */
-.tk-item:has(.tk-detail) { grid-column: 1 / -1; }
-
-/* ── friend-page-2026-09-22（用户：「先按好友页的样式统一」）──────────────────
-   以下样式与 FriendsView.vue 一致（同变量同数值 ✓），仅作用域在本组件 ✓ */
-.friend-card { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; transition: background 0.12s, border-color 0.12s; }
-.friend-card:hover { background: var(--surface-2); border-color: var(--accent); }
-.fc-text { min-width: 0; flex: 1; }
-.fc-text b { display: block; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fc-text small { color: var(--text-dim); font-size: 11px; display: flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fc-memo { display: block; font-size: 10px; color: var(--accent); opacity: 0.85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; cursor: pointer; }
-.fc-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; transform: translateY(1px); }
-/* 2026-11-17 第 82 轮：状态文本单独成 flex item 才能截断（与好友页 .fc-st 同义）。 */
-.fc-st { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fc-meta { min-width: 0; }
-.fc-meta-txt { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.fc-plat {
-  flex: none;
-  font-size: 10px;
-  color: var(--text-dim);
-  line-height: 1;
-  cursor: help;
-}
-.fc-plat:hover { color: var(--text); }
-@media (max-width: 899px) {
-  .friend-card { padding: 10px 11px; }
-  .fc-text b { font-size: 13px; }
-  .fc-text small { font-size: 12px; }
-}
-
-.tk-list > .tk-item { display: flex; flex-direction: column; }
-.tk-list > .tk-item > .friend-card { height: 100%; }
-
-/* 2026-10-16（审查 1 修正）：保留被模板引用的动态类定义 */
-.tc-slamp { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none; box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 12%, transparent); border: 1.5px solid var(--shadow-soft); }
-.tc-sdesc { color: var(--text); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tc-sdesc.dim { color: var(--text-dim); font-weight: 400; }
-.tc-old { color: var(--text-dim); text-decoration: line-through; opacity: 0.75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tc-new { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tc-statusrow { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.tc-sarr { color: var(--text-dim); font-size: 11px; flex: none; }
 </style>

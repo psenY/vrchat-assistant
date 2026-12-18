@@ -1,20 +1,40 @@
 <script setup>
+// FeedView: real-time friend activity stream.
+// Agent note: ground-up rewrite on top of the shared Ui* primitives. All store bindings, API routes
+// (events via store.resetFeed / loadMoreFeed, /api/dashboard/tracked), privacy rules for private rooms and
+// the day-separator logic are preserved from the previous implementation.
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
-import { store, setView, openUser, openWorld, openPreview, loadMoreFeed, copyText, openGroup, resetFeed } from '../store.js';
-import { time, date, locLabel, specialLocationLabel, prevLocationLabel, parseLoc, isPrivateInstance, statusLabels, trustColor, instanceLabel, avatarLabel } from '../utils.js';
+import {
+  store, setView, openUser, openWorld, openInstance, openPreview, loadMoreFeed, copyText, openGroup,
+  resetFeed, load, loadTracked,
+} from '../store.js';
+import {
+  time, date, locLabel, specialLocationLabel, prevLocationLabel, parseLoc, isPrivateInstance,
+  statusLabels, trustColor, instanceLabel,
+} from '../utils.js';
 import { post } from '../api.js';
 import { toast } from '../toast.js';
 import { statusColor } from '../composables/useFriendGroups.js';
-import { typeOf, isNotiUpdate, TYPE_LABELS, TYPE_ICONS, TYPE_SEVERITIES } from '../constants/event-types.js';
+import {
+  typeOf, isNotiUpdate, TYPE_LABELS, TYPE_ICONS, TYPE_SEVERITIES,
+} from '../constants/event-types.js';
 import { daySepLabel } from '../utils/feed-day-label.js';
+import UiPageHeader from '../components/ui/UiPageHeader.vue';
+import UiButton from '../components/ui/UiButton.vue';
+import UiChipGroup from '../components/ui/UiChipGroup.vue';
+import UiSearchInput from '../components/ui/UiSearchInput.vue';
+import UiAvatar from '../components/ui/UiAvatar.vue';
+import UiBadge from '../components/ui/UiBadge.vue';
+import UiStatePanel from '../components/ui/UiStatePanel.vue';
 
 const datePop = ref(null);
+const loadErr = ref('');
 
-/* ── B3 行展开详情：点击行展开/收起（桌面+移动端一致）── */
+/* Row expansion: click a row to expand or collapse its details (desktop only). */
 const expanded = ref(null);
 function rowId(x) { return x.eventId || (x.type + '|' + x.userId + '|' + x.createdAt); }
 function toggleRow(x) {
-  // 移动端禁用展开（卡片流里详情意义不大且易误触）
+  // Mobile renders rows as cards; expansion is disabled there to avoid accidental taps.
   if (store.isMobile) return;
   const id = rowId(x);
   expanded.value = expanded.value === id ? null : id;
@@ -25,32 +45,29 @@ function sourceLabel(s) {
   if (s === 'api') return 'API';
   return s || '—';
 }
+function hideImg(e) {
+  if (e && e.target) e.target.style.display = 'none';
+}
 
-// 左端「从哪来」：只认紧邻的上一个位置（判据见 utils.prevLocationLabel，有纯函数单测）
+// Origin of the move: only the immediately previous location counts (rule lives in utils.prevLocationLabel).
 function prevLabelOf(e) { return prevLocationLabel(e.previousLocation, e.previousWorldName); }
 function curIsWorld(e) { return String(e.worldId || '').startsWith('wrld_'); }
-// 位置行左右两端共用同一私人实例判据（utils.isPrivateInstance；别再各写一份，2026-10-18 复审 💡1）
+// Both ends of a location row share the same private-instance rule (utils.isPrivateInstance).
 function destPrivate(e) { return isPrivateInstance(e.location); }
 function prevPrivate(e) { return isPrivateInstance(e.previousLocation); }
-// 左端（上一个位置）的实例信息：公开 · US · 36146（用户 2026-09-24 定「公开房间那侧要显示图像世界名和房间号」）。
-// 与目的地那侧的 inst 口径一致：都走 parseLoc + instanceLabel（不再用 locLabelFull 的整串文案）。
-// 与 locLabelFull 的**有意差异**（2026-10-16 审查 nixi-agent 2，已确认）：
-// 对「有 region、但没有实例类型 token、房间号为空」的畸形串（如 wrld_abc:~region(us) / local:~region(jp)），
-// locLabelFull 会渲染一个**只含国家**的 chip（US），实测 288 条语料里 14 条属这一类；本函数**不产出 chip**（返回空）——
-// 理由：只写国家没有信息量，且真实 VRChat 位置串形如 wrld_x:12345~region(us)、不会命中这一类。
-// 这是刻意的行为差异，不是「同口径替换」的遗漏。
+// Origin instance chip: type + region + room number. Deliberately yields nothing for malformed strings that
+// only carry a region (a country-only chip carries no information); differs from locLabelFull on purpose.
 function prevInstLabel(e) {
   const p = parseLoc(e.previousLocation || '');
   if (!p || !p.type) return '';
   return [instanceLabel(p.type), p.region ? p.region.toUpperCase() : '', p.instanceId || ''].filter(Boolean).join(' · ');
 }
+function destInstLabel(e) {
+  if (!(e.instanceType || e.region || e.instanceId)) return '';
+  return instanceLabel(e.instanceType) + (e.region ? ' · ' + e.region.toUpperCase() : '') + (e.instanceId ? ' · ' + e.instanceId : '');
+}
 
-
-/* ── 类型定义（对齐 VRCX Feed filters：GPS/Online/Offline/Status/Avatar/Bio）── */
-// 2026-11-17：补上生产实测里出现但此前**没有筛选入口**的类型 ——
-// boop(14 条) / twitchdrop.fulfilled / hypetrain.reward / instanceAnnouncement。
-// 它们此前被判成笼统的「通知」，既无独立标签也无法筛选；现在 typeOf 已区分，
-// 这里同步补上筛选按钮（label 与 TYPE_LABELS 保持一致）。
+/* Event type filter options (aligned with VRCX feed filters). Labels mirror TYPE_LABELS. */
 const filterOptions = [
   { value: 'all', label: '所有' },
   { value: 'location', label: '位置变动' },
@@ -65,10 +82,18 @@ const filterOptions = [
   { value: 'hypeTrain', label: 'HypeTrain 奖励' },
   { value: 'instanceAnnouncement', label: '实例公告' },
 ];
+const typeChipOptions = filterOptions.map((o) => ({
+  value: o.value,
+  label: o.value === 'all' ? o.label : (TYPE_LABELS[o.value] || o.label),
+  icon: o.value === 'all' ? 'pi-list' : (TYPE_ICONS[o.value] || ''),
+}));
+function setTypeFilter(v) { store.feedFilter = Array.isArray(v) ? v : []; }
 
-/* ── 日期范围筛选（VRCX 式日历范围选择：只选首尾，中间某天没数据也可选）── */
-const dateRange = ref(null); // Calendar selectionMode="range" 的 [Date, Date]
-// 动态数据时间范围（最早/最新日期）→ 日历可选范围（VRCX 对齐）
+const TONE_OF = { success: 'success', info: 'info', warn: 'warn', danger: 'danger', secondary: 'neutral' };
+function toneOf(x) { return TONE_OF[TYPE_SEVERITIES[typeOf(x)]] || 'neutral'; }
+
+/* Date range filter (VRCX-style: pick first and last day only). */
+const dateRange = ref(null); // Calendar selectionMode="range" -> [Date, Date]
 const evMinDate = computed(() => (store.eventsRange && store.eventsRange.min) ? new Date(store.eventsRange.min) : null);
 const dateLabel = computed(() => {
   if (!store.feedDateFrom && !store.feedDateTo) return '全部时间';
@@ -77,8 +102,8 @@ const dateLabel = computed(() => {
   return store.feedDateFrom ? `${fmt(store.feedDateFrom)} 起` : `至 ${fmt(store.feedDateTo)}`;
 });
 const hasDateFilter = computed(() => !!(store.feedDateFrom || store.feedDateTo));
-// 任一筛选激活（类型/日期/星标/关注/我的/此世界/此人/追踪）
-const hasAnyFilter = computed(() => store.feedFilter.length > 0 || hasDateFilter.value || store.feedOnlyFav || store.feedOnlyWatch || store.feedOnlyMe || store.feedOnlyWorld || store.feedOnlyUser || store.feedOnlyTracked);
+// Any filter active (type / date / favorites / watch / me / world / user / tracked).
+const hasAnyFilter = computed(() => store.feedFilter.length > 0 || hasDateFilter.value || store.feedOnlyFav || store.feedOnlyWatch || store.feedOnlyMe || !!store.feedOnlyWorld || !!store.feedOnlyUser || store.feedOnlyTracked);
 function clearAllFilters() {
   store.feedFilter = [];
   store.feedDateFrom = '';
@@ -90,13 +115,12 @@ function clearAllFilters() {
   store.feedOnlyUser = '';
   store.feedOnlyTracked = false;
   dateRange.value = [];
-  setView(store.view);   // 同步 URL hash（清除 filter/fav 参数，刷新不再恢复旧筛选）
-  // 筛选字段变化由下方 watch 自动触发 resetFeed（避免双重加载）
+  setView(store.view); // sync the URL hash so a reload does not restore old filters
+  // Filter changes trigger resetFeed through the watcher below (no double load).
 }
-// 日历范围选满两个端点才可应用
 const canApplyRange = computed(() => Array.isArray(dateRange.value) && dateRange.value.length === 2 && !!dateRange.value[0] && !!dateRange.value[1]);
 
-function applyDateRange() {
+function loadFeedRange() {
   const r = dateRange.value;
   if (r && r[0]) {
     const d0 = new Date(r[0]);
@@ -106,63 +130,49 @@ function applyDateRange() {
   }
   if (r && r[1]) {
     const d1 = new Date(r[1]);
-    // 到所选日期的 23:59:59.999
-    const end = new Date(d1.getFullYear(), d1.getMonth(), d1.getDate(), 23, 59, 59, 999);
-    store.feedDateTo = end.toISOString();
+    // Up to 23:59:59.999 of the selected end date.
+    store.feedDateTo = new Date(d1.getFullYear(), d1.getMonth(), d1.getDate(), 23, 59, 59, 999).toISOString();
   } else {
     store.feedDateTo = '';
   }
-  datePop.value && datePop.value.hide();
-  // 日期范围变化由下方 watch(feedDateFrom/To) → resetFeed 统一处理
+  if (datePop.value) datePop.value.hide();
+  // The watcher on feedDateFrom/feedDateTo performs the reload.
 }
-function clearDateRange() {
+function clearFeedRange() {
   dateRange.value = null;
   store.feedDateFrom = '';
   store.feedDateTo = '';
-  datePop.value && datePop.value.hide();
+  if (datePop.value) datePop.value.hide();
+}
+function applyPreset(days) {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1));
+  dateRange.value = [start, now];
+  loadFeedRange();
+}
+function toggleDatePop(e) {
+  if (datePop.value) datePop.value.toggle(e);
 }
 
-/* ── 类型判定 ── */
-
-/* ── 状态灯颜色（VRChat 官方状态色，共享自 useFriendGroups）── */
 function statusText(s) {
   return statusLabels[s] || s || '';
 }
 
-/* ── 筛选 ── */
-function isFilterActive(v) {
-  if (v === 'all') return store.feedFilter.length === 0;
-  return store.feedFilter.includes(v);
-}
-function toggleFilter(v) {
-  if (v === 'all') {
-    store.feedFilter = [];
-    return;
-  }
-  const cur = store.feedFilter.slice();
-  const i = cur.indexOf(v);
-  if (i >= 0) cur.splice(i, 1);
-  else cur.push(v);
-  store.feedFilter = cur; // 空数组 = 显示所有
-}
-function toggleFav() {
-  store.feedOnlyFav = !store.feedOnlyFav;
-}
-function toggleWatchFilter() {
-  store.feedOnlyWatch = !store.feedOnlyWatch;
-}
-
+/* Scope toggles */
+function toggleFav() { store.feedOnlyFav = !store.feedOnlyFav; }
+function toggleWatchFilter() { store.feedOnlyWatch = !store.feedOnlyWatch; }
+function toggleMeFilter() { store.feedOnlyMe = !store.feedOnlyMe; }
 function toggleTrackedFilter() {
   store.feedOnlyTracked = !store.feedOnlyTracked;
+  // Turning the scope on refreshes the tracked-id set from /api/dashboard/tracked.
+  if (store.feedOnlyTracked) loadTracked();
 }
-function toggleMeFilter() {
-  store.feedOnlyMe = !store.feedOnlyMe;
-}
-// 追踪非好友快捷：非好友且不在追踪列表时显示（复用 /api/dashboard/tracked）
+
+// Quick "track" action for non-friends that are not tracked yet (reuses /api/dashboard/tracked).
 const trackingId = ref('');
 function canTrack(x) {
   if (!x.userId) return false;
-  if ((store.friends || []).some((f) => f.userId === x.userId)) return false;  // 好友不需要追踪
+  if ((store.friends || []).some((f) => f.userId === x.userId)) return false; // friends need no tracking
   return !store.trackedIds.has(x.userId);
 }
 async function trackUser(x) {
@@ -195,13 +205,8 @@ function worldNameOf() {
   const hit = rows.value.find((x) => x.worldId === wid || x.previousWorldId === wid);
   return (hit && (hit.worldName || hit.previousWorldName)) || '';
 }
-function clearWorldFilter() {
-  store.feedOnlyWorld = '';
-}
-
-function clearUserFilter() {
-  store.feedOnlyUser = '';
-}
+function clearWorldFilter() { store.feedOnlyWorld = ''; }
+function clearUserFilter() { store.feedOnlyUser = ''; }
 
 function isFav(x) {
   return store.favFriendIds && store.favFriendIds.has(x.userId);
@@ -209,14 +214,11 @@ function isFav(x) {
 function nameFor(x) {
   return store.nicknameMap[x.userId] || x.displayName || '?';
 }
-/* ── 通知事件：玩家列显示发送者/群组 ── */
+
+/* Notification events: the player column shows the sender or the group. */
 function isNoti(x) {
   return x.type === 'notification' || x.type === 'notification-v2'
     || x.type === 'notification-v2-update' || x.type === 'notification-update';
-}
-function playerIdOf(x) {
-  if (isNoti(x)) return x.senderUserId || x.notiGroupId || '';
-  return x.userId;
 }
 function playerNameOf(x) {
   if (!isNoti(x)) return nameFor(x);
@@ -229,7 +231,7 @@ function playerAvatarOf(x) {
   if (!isNoti(x)) return x.userIcon || x.avatarUrl || '';
   if (typeOf(x) === 'group') return x.notiImageUrl || '';
   if (x.senderUserId) {
-    const f = store.friends.find((f) => f.userId === x.senderUserId);
+    const f = store.friends.find((fr) => fr.userId === x.senderUserId);
     if (f) return f.userIcon || f.avatarUrl || '';
   }
   return x.userIcon || x.avatarUrl || '';
@@ -239,7 +241,7 @@ function playerOpen(x) {
     if (typeOf(x) === 'group' && x.notiGroupId) return openGroup(x.notiGroupId);
     if (x.senderUserId) return openUser({ userId: x.senderUserId, displayName: x.senderName || x.displayName || x.senderUserId, avatarUrl: x.avatarUrl || '' });
   }
-  // 带事件信息打开资料：非好友（不在好友列表）时也能显示名字/头像，而不是裸 userId
+  // Open with event info so non-friends still show a name/avatar instead of a bare userId.
   return openUser({ userId: x.userId, displayName: x.displayName || x.userId, avatarUrl: x.avatarUrl || '' });
 }
 
@@ -265,26 +267,25 @@ const rows = computed(() => {
   const q = store.feedSearch.trim().toLowerCase();
   if (q) {
     list = list.filter((x) =>
-      (x.displayName || '').toLowerCase().includes(q) ||
-      (x.senderUsername || '').toLowerCase().includes(q) ||
-      (x.worldName || '').toLowerCase().includes(q) ||
-      (x.summary || '').toLowerCase().includes(q) ||
-      (x.statusDescription || '').toLowerCase().includes(q) ||
-      (x.avatarName || '').toLowerCase().includes(q) ||
-      (x.notiMessage || '').toLowerCase().includes(q) ||
-      (x.notiGroupName || '').toLowerCase().includes(q)
+      (x.displayName || '').toLowerCase().includes(q)
+      || (x.senderUsername || '').toLowerCase().includes(q)
+      || (x.worldName || '').toLowerCase().includes(q)
+      || (x.summary || '').toLowerCase().includes(q)
+      || (x.statusDescription || '').toLowerCase().includes(q)
+      || (x.avatarName || '').toLowerCase().includes(q)
+      || (x.notiMessage || '').toLowerCase().includes(q)
+      || (x.notiGroupName || '').toLowerCase().includes(q),
     );
   }
   return list;
 });
 
-// 按天分组（今天/昨天/MM-DD）：纯函数在 utils/feed-day-label.js（可注入 nowMs ⇒ 跨午夜边界可测）
+const filteredCountLabel = computed(() => `${rows.value.length} / ${store.feedEvents.length} / ${store.feedTotal}`);
+
+// Group by day (today / yesterday / MM-DD). Day clock is reactive so the label flips after midnight.
 const feedRows = computed(() => {
   const out = [];
   let lastDay = '';
-  // 「现在」取自 store.dayClock（响应式）：普通 Date.now() 不是响应式依赖，
-  // 跨午夜时 computed 不会重算 ⇒ 过零点仍显示「今天」（复审 💡2）。
-  // 代价是 tick 落在零点后 1s，可接受。
   const nowMs = store.dayClock;
   for (const x of rows.value) {
     const d = daySepLabel(x.createdAt, nowMs);
@@ -294,20 +295,14 @@ const feedRows = computed(() => {
   return out;
 });
 
-/* ── 自动加载 ── */
+/* Auto loading */
 const FEED_TARGET = 50;
-// 性能保护（无虚拟滚动）：移动端 DOM 行数上限收紧（中端机挂 400 个复杂行滚动掉帧），
-// 桌面 400。到上限后**只停止自动触底补拉**（静默保护 DOM）；手动"加载更多"按钮始终可用 ✓（2026-09-22 用户要求撤掉对用户可见的上限语义）
+// DOM protection (no virtual scroll): lower hard cap on mobile. Only the automatic bottom fill stops at the cap;
+// the manual "load more" button always works.
 const isMobileDev = () => (typeof window !== 'undefined' && window.innerWidth < 900);
-// 2026-11-17 第 106 轮：桌面从 400 降到 200。
-// 实测依据（桌面 1280px，无筛选）：
-//   250 行 / 4500 节点   p95 33ms   max 83ms   超33ms 11 帧
-//   450 行 / 7955 节点   p95 67ms   max 367ms  超33ms 40 帧  ← 明显卡顿
-// 200 行在节点数上留出余量，同时仍是「一屏看很多」的量级。
 const feedHardCap = computed(() => (isMobileDev() ? 120 : 200));
 
-// 2026-11-17 第 110 轮：把「当前生效的筛选」拼成人话，用于空态提示。
-// 用户选了一个没人有的类型筛选时，之前只看到「暂无动态」，不知道是哪条筛掉的。
+// Human-readable list of active filters, used by the empty state.
 const activeFilters = computed(() => {
   const out = [];
   if (store.feedFilter.length) {
@@ -315,7 +310,8 @@ const activeFilters = computed(() => {
   }
   if (store.feedSearch.trim()) out.push('搜索「' + store.feedSearch.trim() + '」');
   if (store.feedDateFrom || store.feedDateTo) {
-    const f = store.feedDateFrom || '最早', t = store.feedDateTo || '最新';
+    const f = store.feedDateFrom || '最早';
+    const t = store.feedDateTo || '最新';
     out.push('日期 ' + f + ' ~ ' + t);
   }
   if (store.feedOnlyFav) out.push('仅星标');
@@ -328,42 +324,47 @@ function hasFilter() {
 function fillFeed() {
   if (store.feedLoading || store.feedLoadingMore || !store.feedHasMore) return;
   if (hasFilter()) {
-    // 有筛选：持续加载直到凑够 FEED_TARGET 条匹配（或数据库到底/硬上限）
+    // With filters: keep loading until FEED_TARGET matches (or the database ends / hard cap).
     if (rows.value.length >= FEED_TARGET) return;
     if (store.feedEvents.length >= feedHardCap.value) return;
     loadMoreFeed({ target: FEED_TARGET, countMatch: () => rows.value.length });
   } else {
-    // 无筛选（所有）：普通分页，一次一批。
-    // 2026-11-17 第 106 轮（第 105 轮改错过一次，这次有调试出口能验证）：
-    // 实测无筛选时确实无上限 —— 450 行 / 7955 节点 / 23310px，
-    // 滚动 p95 66.7ms、p99 233ms、max 367ms、40 帧超 33ms。
-    // 但注意：`feedHasMore` 无法区分「还有更多」与「已到软上限」——
-    // 直接 return 会让「加载更多」按钮也失效（因为按钮自己也判断不了）。
-    // 正确做法：**不动 fillFeed，改为降低硬上限本身**（400 → 200），
-    // 并对已有的超限列表做一次修剪。
-    // 到软上限后停止**自动**补拉（按钮走 loadMoreForce，不受此限）
+    // Without filters: plain paging, one batch at a time, stopping automatically at the soft cap.
     if (store.feedEvents.length >= feedHardCap.value) return;
     loadMoreFeed();
   }
 }
-// 2026-11-17 第 106 轮：手动「加载更多」走这里，**不受 feedHardCap 限制**。
-// 起因：第 105 轮我在 fillFeed 里加 cap，结果按钮也失效（因为按钮原本直接调 fillFeed 的兄弟）。
-// 现在自动补拉受 cap 保护 DOM，手动加载保留用户意愿。
-function loadMoreForce() {
+// Manual "load more": not limited by feedHardCap.
+function loadFeedMore() {
   if (store.feedLoading || store.feedLoadingMore) return;
   loadMoreFeed();
 }
 
-// 有筛选时列表匹配不足自动补齐（无筛选靠触底/按钮手动加载，避免死循环）
+async function refresh() {
+  loadErr.value = '';
+  try {
+    if (hasFilter()) {
+      await resetFeed();
+      fillFeed();
+    } else {
+      await load(true);
+    }
+  } catch (e) {
+    loadErr.value = String(e?.message || e);
+  }
+}
+// Error shown only when there is nothing to display; existing rows are never dropped on failure.
+const errText = computed(() => loadErr.value || (store.feedEvents.length ? '' : (store.loadError || '')));
+
+// Top up when filtered matches are insufficient (without filters, scroll or the button load more).
 watch(rows, () => { if (hasFilter()) fillFeed(); });
-// 筛选条件变化 → 重置列表（只留当前筛选下的最新数据，不堆积为凑数加载的无关事件）再补齐
-// 筛选/搜索变化：搜索输入防抖 300ms（避免每键请求），其它筛选即时
+// Filter changes reset the list; search input is debounced 300 ms, other filters apply right away.
 let filterTimer = null;
 watch(() => [store.feedFilter, store.feedSearch, store.feedDateFrom, store.feedDateTo, store.feedOnlyFav, store.feedOnlyWatch, store.feedOnlyMe, store.feedOnlyUser, store.feedOnlyTracked, store.feedOnlyWorld], () => {
   clearTimeout(filterTimer);
   filterTimer = setTimeout(() => {
     if (store.feedLoading) return;
-    setView(store.view);   // 筛选变化同步 URL hash（刷新后保持筛选状态）
+    setView(store.view); // keep URL hash in sync with the filters
     resetFeed().then(() => fillFeed());
   }, 300);
 });
@@ -371,7 +372,7 @@ let observer = null;
 let onScroll = null;
 onMounted(() => {
   const el = document.getElementById('feed-sentinel');
-  // 关键：页面滚动发生在 .main-viewport（内部滚动容器），不是 window —— root 必须指向它
+  // Scrolling happens inside .main-viewport, not window.
   const rootEl = document.querySelector('.main-viewport');
   if (el && rootEl && 'IntersectionObserver' in window) {
     observer = new IntersectionObserver((entries) => {
@@ -379,14 +380,8 @@ onMounted(() => {
     }, { root: rootEl, rootMargin: '200px' });
     observer.observe(el);
   }
-  // 滚动监听兜底：双保险确保触底一定触发（observer 在某些滚动容器下可能失效）
+  // Scroll listener as a fallback; throttled by rAF plus a 200 ms window (at most 5 fills per screen).
   if (rootEl) {
-    // 2026-11-17 第 104 轮：滚动触发必须节流。
-    // 实测（feed 视图，1758 节点 / 5532px）：不节流时连续滚动会产生
-    //   longtask 5-11 个，单个 123-354ms，p95 帧耗时 66.8ms，max 450ms（明显卡顿）。
-    // 原因：fillFeed 的守卫（store.feedLoadingMore）只能挡住「请求进行中」的重复调用，
-    // 请求返回后守卫复位，下一帧 scroll 又发一次 ⇒ 滚动期间反复触发完整重渲染。
-    // 修法：rAF + 200ms 时间窗，一屏最多触发 5 次。
     let scrollRaf = 0;
     let lastFill = 0;
     onScroll = () => {
@@ -405,7 +400,7 @@ onMounted(() => {
   }
 });
 onUnmounted(() => {
-  if (filterTimer) clearTimeout(filterTimer); // 筛选防抖定时器卸载清理（评审建议）
+  if (filterTimer) clearTimeout(filterTimer);
   if (observer) observer.disconnect();
   const rootEl = document.querySelector('.main-viewport');
   if (rootEl && onScroll) rootEl.removeEventListener('scroll', onScroll);
@@ -413,457 +408,380 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="feed-view">
-    <!-- 日历弹层（唯一实例，append 到 body；桌面/移动的日期按钮共用） -->
+  <div class="ui-page feed-view" data-view-ready="feed">
+    <!-- Single calendar popover instance, anchored to the date button -->
     <Popover ref="datePop">
       <div class="date-cal">
-        <Calendar v-model="dateRange" selectionMode="range" :numberOfMonths="store.isMobile ? 1 : 2" :minDate="evMinDate" :maxDate="new Date()" inline showIcon />
+        <div class="date-presets">
+          <UiButton size="xs" icon="pi-calendar" @click="applyPreset(1)">今天</UiButton>
+          <UiButton size="xs" icon="pi-calendar" @click="applyPreset(7)">近 7 天</UiButton>
+        </div>
+        <Calendar v-model="dateRange" selectionMode="range" :numberOfMonths="store.isMobile ? 1 : 2" :minDate="evMinDate" :maxDate="new Date()" inline />
         <div class="dc-actions">
-          <Button v-if="hasDateFilter" label="清除" text size="small" @click="clearDateRange" />
-          <Button label="应用" size="small" :disabled="!canApplyRange" @click="applyDateRange" />
+          <UiButton v-if="hasDateFilter" size="xs" @click="clearFeedRange">清除</UiButton>
+          <UiButton size="xs" variant="primary" :disabled="!canApplyRange" @click="loadFeedRange">应用</UiButton>
         </div>
       </div>
     </Popover>
 
-    <div class="feed-head">
-      <h2><i class="pi pi-bolt"></i> 动态</h2>
-      <span class="ui-badge-cnt feed-count" :title="'当前筛选 ' + rows.length + ' / 已加载 ' + store.feedEvents.length + ' / 当前条件下共 ' + store.feedTotal + ' 条'">{{ rows.length }} / {{ store.feedEvents.length }} / {{ store.feedTotal }}</span>
-      <Tag v-if="store.feedLoading" value="同步中…" severity="secondary" rounded />
-      <!-- 日期+星标在标题行（双端统一）；弹层锚定到点击的按钮 -->
-      <span class="vt-actions">
-        <button class="chip date-btn" :class="{ active: hasDateFilter }" @click="datePop.toggle($event)" :aria-label="'日期筛选：' + dateLabel" :title="'日期筛选'">
-          <i :class="hasDateFilter ? 'pi pi-calendar-times' : 'pi pi-calendar'"></i>
-          {{ dateLabel }}
-        </button>
-        <button class="chip star-btn" :class="{ 'star-on': store.feedOnlyFav }" :aria-pressed="store.feedOnlyFav.toString()" @click="toggleFav" :title="'仅显示星标好友'" aria-label="仅显示星标好友">
-          <i :class="store.feedOnlyFav ? 'pi pi-star-fill' : 'pi pi-star'"></i><span class="vt-lbl">星标</span>
-        </button>
-        <button class="chip star-btn" :class="{ 'star-on': store.feedOnlyWatch }" :aria-pressed="store.feedOnlyWatch.toString()" @click="toggleWatchFilter" :title="'仅显示关注名单'" aria-label="仅显示关注名单">
-          <i :class="store.feedOnlyWatch ? 'pi pi-eye' : 'pi pi-eye-slash'"></i><span class="vt-lbl">关注</span>
-        </button>
-        <button class="chip star-btn" :class="{ 'star-on': store.feedOnlyMe }" :aria-pressed="store.feedOnlyMe.toString()" @click="toggleMeFilter" :title="'仅显示我的事件'" aria-label="仅显示我的事件">
-          <i :class="store.feedOnlyMe ? 'pi pi-verified' : 'pi pi-user'"></i><span class="vt-lbl">我的</span>
-        </button>
-        <button v-if="hasAnyFilter" class="chip star-btn" title="清除全部筛选" aria-label="清除全部筛选" @click="clearAllFilters"><i class="pi pi-filter-slash"></i> 清除全部</button>
-        <button v-if="store.feedOnlyWorld" class="chip star-btn star-on" @click="clearWorldFilter" :title="'清除「只看此世界」筛选'" aria-label="清除只看此世界筛选">
-          <i class="pi pi-globe"></i> 只看此世界{{ worldNameOf() ? '：' + worldNameOf().slice(0, 16) : '' }}
-        </button>
-        <button v-if="store.feedOnlyUser" class="chip star-btn star-on" @click="clearUserFilter" :title="'清除「只看此人」筛选'" aria-label="清除只看此人筛选">
-          <i class="pi pi-filter"></i> 此人 {{ store.feedOnlyUser.slice(0, 8) }}…
-        </button>
-        <button class="chip star-btn" :class="{ 'star-on': store.feedOnlyTracked }" :aria-pressed="store.feedOnlyTracked.toString()" @click="toggleTrackedFilter" :title="'仅显示追踪非好友的事件'" aria-label="仅显示追踪非好友的事件">
-          <i class="pi pi-users"></i><span class="vt-lbl">追踪</span>
-        </button>
-      </span>
-    </div>
-
-    <!-- 类型筛选横条 + 搜索（所有元素弹性收缩换行） -->
-    <div class="feed-toolbar">
-      <div class="ft-row">
-        <div class="ft-chips" role="group" aria-label="事件类型筛选">
-          <button v-for="o in filterOptions" :key="o.value" class="chip" :class="{ active: isFilterActive(o.value) }" :aria-pressed="(isFilterActive(o.value)).toString()" @click="toggleFilter(o.value)">{{ o.label }}</button>
-        </div>
-        <div class="ft-search">
-          <i class="pi pi-search"></i>
-          <input v-model="store.feedSearch" placeholder="搜索玩家 / 世界 / 摘要…" class="search-input" aria-label="搜索动态" />
-          <i v-if="store.feedSearch" class="pi pi-times search-clear" title="清空" @click="store.feedSearch = ''"></i>
-        </div>
-      </div>
-    </div>
-
-    <!-- 加载态 -->
-    <div v-if="store.feedLoading && !store.feedEvents.length" class="feed-loading">
-      <ProgressSpinner style="width:32px;height:32px" strokeWidth="4" />
-      <div class="text-dim">正在加载动态…</div>
-    </div>
-    <div v-else-if="!rows.length" class="empty">
-      <i class="pi pi-bolt empty-icon" aria-hidden="true"></i>
-      <!-- 2026-11-17 第 110 轮：原来只有 5 个分支（Watch/Me/User/Tracked/默认），
-           漏了 feedFilter（12 种类型多选）/ feedSearch / 日期范围 / feedOnlyFav / feedOnlyWorld。
-           用户选了一个没人有的类型筛选，只看到「暂无动态」——不知道是哪一条筛掉的。
-           现在 v-else 里把「生效的筛选」逐条列出来。 -->
-      <template v-if="store.feedOnlyWatch">暂无动态——关注名单为空或没有新动态，去资料弹窗点「关注」添加</template>
-      <template v-else-if="store.feedOnlyMe">暂无我的事件（位置/资料变化会出现在这里）</template>
-      <template v-else-if="store.feedOnlyUser">该用户暂无匹配事件，或调整筛选条件</template>
-      <template v-else-if="store.feedOnlyTracked">暂无追踪用户事件——去「非好友追踪」页添加追踪，或调整筛选</template>
-      <template v-else>
-        暂无动态
-        <small v-if="activeFilters.length">当前筛选：{{ activeFilters.join(' · ') }}——试试放宽条件</small>
-        <small v-else>等待好友活动（上线、位置、状态、模型变化）</small>
+    <UiPageHeader
+      title="实时动态"
+      icon="pi-bolt"
+      :badge="filteredCountLabel"
+      :loading="store.feedLoading"
+      subtitle="好友上下线、房间切换、状态与模型变更实时流"
+    >
+      <template #actions>
+        <UiButton
+          :icon="hasDateFilter ? 'pi-calendar-times' : 'pi-calendar'"
+          :active="hasDateFilter"
+          :aria-label="'日期筛选：' + dateLabel"
+          title="日期筛选"
+          @click="toggleDatePop($event)"
+        >{{ dateLabel }}</UiButton>
+        <UiButton icon="pi-refresh" :loading="store.feedLoading" title="刷新动态" @click="refresh">刷新</UiButton>
       </template>
-    </div>
+      <template #toolbar>
+        <div class="ui-toolbar-row">
+          <UiSearchInput v-model="store.feedSearch" placeholder="搜索玩家 / 世界 / 摘要…" aria-label="搜索动态" class="feed-search" />
+          <div class="scope-group" role="group" aria-label="范围筛选">
+            <UiButton :icon="store.feedOnlyFav ? 'pi-star-fill' : 'pi-star'" :active="store.feedOnlyFav" title="仅显示星标好友" @click="toggleFav">星标</UiButton>
+            <UiButton :icon="store.feedOnlyWatch ? 'pi-eye' : 'pi-eye-slash'" :active="store.feedOnlyWatch" title="仅显示关注名单" @click="toggleWatchFilter">关注</UiButton>
+            <UiButton :icon="store.feedOnlyMe ? 'pi-verified' : 'pi-user'" :active="store.feedOnlyMe" title="仅显示我的事件" @click="toggleMeFilter">我的</UiButton>
+            <UiButton icon="pi-users" :active="store.feedOnlyTracked" title="仅显示追踪非好友的事件" @click="toggleTrackedFilter">追踪</UiButton>
+          </div>
+          <UiButton v-if="store.feedOnlyWorld" icon="pi-globe" active title="清除只看此世界筛选" @click="clearWorldFilter">只看此世界{{ worldNameOf() ? '：' + worldNameOf().slice(0, 16) : '' }}</UiButton>
+          <UiButton v-if="store.feedOnlyUser" icon="pi-filter" active title="清除只看此人筛选" @click="clearUserFilter">此人 {{ store.feedOnlyUser.slice(0, 8) }}…</UiButton>
+          <UiButton v-if="hasAnyFilter" icon="pi-filter-slash" title="清除全部筛选" @click="clearAllFilters">清除全部</UiButton>
+        </div>
+        <div class="ui-toolbar-row">
+          <UiChipGroup
+            :model-value="store.feedFilter"
+            :options="typeChipOptions"
+            multiple
+            aria-label="事件类型筛选"
+            @update:model-value="setTypeFilter"
+          />
+        </div>
+      </template>
+    </UiPageHeader>
 
-    <!-- 表格 -->
-    <div v-else class="feed-table">
+    <UiStatePanel v-if="store.feedLoading && !store.feedEvents.length" state="loading" title="正在加载动态…" />
+    <UiStatePanel v-else-if="errText && !rows.length" state="error" :description="errText" @retry="refresh" />
+    <UiStatePanel v-else-if="!rows.length" class="empty" state="empty" icon="pi-bolt" title="暂无动态">
+      <p v-if="store.feedOnlyWatch" class="empty-hint">暂无动态——关注名单为空或没有新动态，去资料弹窗点「关注」添加</p>
+      <p v-else-if="store.feedOnlyMe" class="empty-hint">暂无我的事件（位置/资料变化会出现在这里）</p>
+      <p v-else-if="store.feedOnlyUser" class="empty-hint">该用户暂无匹配事件，或调整筛选条件</p>
+      <p v-else-if="store.feedOnlyTracked" class="empty-hint">暂无追踪用户事件——去「非好友追踪」页添加追踪，或调整筛选</p>
+      <p v-else-if="activeFilters.length" class="empty-hint">当前筛选：{{ activeFilters.join(' · ') }}——试试放宽条件</p>
+      <p v-else class="empty-hint">等待好友活动（上线、位置、状态、模型变化）</p>
+    </UiStatePanel>
+
+    <div v-else class="feed-table ui-card">
+      <div v-if="errText" class="feed-inline-err">
+        <span>刷新失败：{{ errText }}</span>
+        <UiButton size="xs" icon="pi-refresh" @click="refresh">重试</UiButton>
+      </div>
       <div class="ft-head">
         <span>时间</span><span>类型</span><span>玩家</span><span>详细信息</span>
       </div>
 
       <template v-for="x in feedRows" :key="x.__sep ? 'sep-' + x.__sep : rowId(x)">
-      <div v-if="x.__sep" class="ev-daysep"><span>{{ x.__sep }}</span></div>
-      <!-- 2026-11-17 第 254 轮：ev-row 与内部 c-player 都是 role=button（嵌套），
-     但两者都缺 aria-label ⇒ 读屏只报「按钮」，不知点它会做什么。 -->
-<div v-else class="ev-row" :class="{ open: expanded === rowId(x) }"
-         :aria-label="(expanded === rowId(x) ? '收起' : '展开') + '这条活动详情'"
-         v-clickable="(e) => (toggleRow(x))" >
-        <div v-if="!store.isMobile" class="c-time mono"><span class="ct-hm">{{ time(x.createdAt) }}</span><small>{{ date(x.createdAt) }}</small></div>
-        <div v-else class="c-time mono"><span class="ct-hm">{{ time(x.createdAt) }}</span><small>{{ date(x.createdAt) }}</small></div>
-        <div class="c-type"><Tag :value="TYPE_LABELS[typeOf(x)]" :severity="TYPE_SEVERITIES[typeOf(x)]" rounded><i class="pi ctype-ico" :class="TYPE_ICONS[typeOf(x)] || 'pi-circle'"></i></Tag></div>
-        <div class="c-player" :aria-label="'打开 ' + playerNameOf(x) + ' 的资料'" v-clickable.stop="(e) => (playerOpen(x))" >
-          <Avatar :image="playerAvatarOf(x)" shape="circle" size="small" :label="avatarLabel(playerAvatarOf(x), playerNameOf(x))" />
-          <span class="pl-name" :style="{ color: trustColor(x.trustLevel) }" :title="playerNameOf(x)">{{ playerNameOf(x) }}</span>
-          <i v-if="isFav(x)" class="pi pi-star-fill pl-star" title="收藏好友"></i>
-          <i v-if="store.watchlistIds.has(x.userId)" class="pi pi-eye pl-watch" title="关注名单"></i>
-        </div>
-        <div class="c-detail" @click.stop>
-          <!-- 位置变动 -->
-          <template v-if="typeOf(x) === 'location'">
-            <!-- 离线/传送等特殊位置：offline:offline 是 VRChat 网页端在线的表示（真离线推 friend-offline），对齐 VRCX 显示"网页端在线" -->
-            <template v-if="x.location === 'offline' || x.location === 'offline:offline'">
-              <span class="dim">网页端在线</span>
+        <div v-if="x.__sep" class="ev-daysep"><span>{{ x.__sep }}</span></div>
+        <div
+          v-else
+          class="ev-row"
+          :class="{ open: expanded === rowId(x) }"
+          :aria-label="(expanded === rowId(x) ? '收起' : '展开') + '这条活动详情'"
+          v-clickable="() => toggleRow(x)"
+        >
+          <div class="c-time t-mono"><span class="ct-hm">{{ time(x.createdAt) }}</span><small>{{ date(x.createdAt) }}</small></div>
+          <div class="c-type">
+            <UiBadge :tone="toneOf(x)" :icon="TYPE_ICONS[typeOf(x)] || 'pi-circle'">{{ TYPE_LABELS[typeOf(x)] }}</UiBadge>
+          </div>
+          <div class="c-player" :aria-label="'打开 ' + playerNameOf(x) + ' 的资料'" v-clickable.stop="() => playerOpen(x)">
+            <UiAvatar :src="playerAvatarOf(x)" :name="playerNameOf(x)" size="xs" />
+            <span class="pl-name" :style="{ color: trustColor(x.trustLevel) }" :title="playerNameOf(x)">{{ playerNameOf(x) }}</span>
+            <i v-if="isFav(x)" class="pi pi-star-fill pl-star" title="收藏好友"></i>
+            <i v-if="store.watchlistIds.has(x.userId)" class="pi pi-eye pl-watch" title="关注名单"></i>
+          </div>
+          <div class="c-detail" @click.stop>
+            <!-- Location change -->
+            <template v-if="typeOf(x) === 'location'">
+              <!-- offline:offline means web-only online in VRChat (a real offline is pushed as friend-offline) -->
+              <template v-if="x.location === 'offline' || x.location === 'offline:offline'">
+                <span class="dim">网页端在线</span>
+              </template>
+              <template v-else-if="x.location === 'traveling'">
+                <span class="dim">传送中</span>
+              </template>
+              <template v-else>
+                <template v-if="prevLabelOf(x) && (curIsWorld(x) ? prevLabelOf(x) !== x.worldName : true)">
+                  <span class="src-group">
+                    <img v-if="x.previousWorldImageUrl" class="wthumb" :src="x.previousWorldImageUrl" alt="上一个世界缩略图" loading="lazy" @error="hideImg" />
+                    <!-- Previous room was private/invite-only: always render the private-room label, even when the world name is cached -->
+                    <span v-if="prevPrivate(x)" class="dim">私人房间</span>
+                    <span v-else-if="x.previousWorldId" class="world-link" :title="x.previousWorldName" v-clickable="() => openWorld(x.previousWorldId)">{{ x.previousWorldName }}</span>
+                    <span v-else class="dim">{{ prevLabelOf(x) }}</span>
+                    <span v-if="prevInstLabel(x)" class="inst mono" :title="prevInstLabel(x)">{{ prevInstLabel(x) }}</span>
+                    <span class="arr">→</span>
+                  </span>
+                </template>
+                <span class="dest-group">
+                  <img v-if="x.worldImageUrl" class="wthumb" :src="x.worldImageUrl" alt="世界缩略图" loading="lazy" @error="hideImg" />
+                  <span v-if="x.worldName" class="world-link" :title="x.worldName" v-clickable="() => openWorld(x.worldId)">{{ x.worldName }}</span>
+                  <!-- World name unavailable (VRChat returns 404/403 for hidden or removed worlds): show the full worldId explicitly -->
+                  <span v-else-if="x.worldId && x.worldNameUnavailable" class="dim mono" :title="'VRChat 返回 404/403：该世界对当前账号不可见或已下架（可能是暂时的，服务会自动重试）—— ' + x.worldId">404世界 {{ x.worldId }}</span>
+                  <span v-else-if="x.location" class="dim" :title="x.location">{{ specialLocationLabel(x.location) || locLabel(x.location) || x.location }}</span>
+                  <span v-if="destInstLabel(x)" class="inst mono" :title="destInstLabel(x)" v-clickable="() => openInstance(x.location)">{{ destInstLabel(x) }}</span>
+                </span>
+              </template>
             </template>
-            <template v-else-if="x.location === 'traveling'">
-              <span class="dim">传送中</span>
+
+            <!-- Web / app online switch (friend-active); the backend produces the summary -->
+            <template v-else-if="typeOf(x) === 'status' && x.type === 'friend-active'">
+              <span class="sdesc" :title="x.summary"><i class="pi pi-globe sdesc-ico" aria-hidden="true"></i>{{ x.summary }}</span>
             </template>
+
+            <!-- Status change: old lamp -> new lamp / [lamp] current signature -->
+            <template v-else-if="typeOf(x) === 'status'">
+              <span v-if="x.previousStatus && x.previousStatus !== x.status" class="slamp" :style="{ background: statusColor(x.previousStatus) }" :title="statusText(x.previousStatus)"></span>
+              <span v-if="x.previousStatus && x.previousStatus !== x.status" class="arr">→</span>
+              <span class="slamp" :style="{ background: statusColor(x.status) }" :title="statusText(x.status)"></span>
+              <span v-if="x.statusDescription" class="sdesc" :title="x.statusDescription">{{ x.statusDescription }}</span>
+              <span v-else-if="x.status" class="sdesc dim">{{ statusText(x.status) }}</span>
+            </template>
+
+            <!-- Avatar change: [old thumb + old name] -> [new thumb + new name], each pair never splits -->
+            <template v-else-if="typeOf(x) === 'avatar'">
+              <span class="av-pair">
+                <img v-if="x.previousAvatarImageUrl" class="av-thumb" :src="x.previousAvatarImageUrl" alt="旧模型" loading="lazy" @click="openPreview(x.previousAvatarImageUrl)" @error="hideImg" />
+                <span v-if="x.previousAvatarName" class="av-name av-old" :title="'旧模型：' + x.previousAvatarName">{{ x.previousAvatarName }}</span>
+              </span>
+              <span v-if="x.previousAvatarImageUrl || x.previousAvatarName" class="av-arrow" aria-hidden="true">→</span>
+              <span class="av-pair">
+                <img v-if="x.avatarThumbnailUrl" class="av-thumb" :src="x.avatarThumbnailUrl" alt="新模型" loading="lazy" @click="openPreview(x.avatarThumbnailUrl)" @error="hideImg" />
+                <span class="av-name" :title="'模型：' + (x.avatarName || '未知模型')">{{ x.avatarName || '未知模型' }}</span>
+              </span>
+              <span v-for="t in (x.avatarTags || []).slice(0, 3)" :key="t" class="av-tag">{{ t }}</span>
+              <template v-if="x.avatarId">
+                <span class="av-id mono" :title="x.avatarId">{{ x.avatarId }}</span>
+                <UiButton size="xs" icon="pi-copy" aria-label="复制模型 ID" @click="copyText(x.avatarId)" />
+              </template>
+            </template>
+
+            <!-- Bio change -->
+            <template v-else-if="typeOf(x) === 'bio'">
+              <span class="bio-text" :title="x.bio || '(已清空)'" v-clickable="() => openUser(x.userId)">{{ x.bio || '(已清空)' }}</span>
+            </template>
+
+            <!-- Online -->
+            <template v-else-if="typeOf(x) === 'online'">
+              <span class="dim">进入</span>
+              <img v-if="x.worldImageUrl" class="wthumb" :src="x.worldImageUrl" alt="世界缩略图" loading="lazy" @error="hideImg" />
+              <span v-if="x.worldName" class="world-link" :title="x.worldName" v-clickable="() => openWorld(x.worldId)">{{ x.worldName }}</span>
+              <span v-else-if="destPrivate(x)" class="dim">私人房间</span>
+              <span v-else class="dim">VRChat</span>
+            </template>
+
+            <!-- Friend request -->
+            <template v-else-if="typeOf(x) === 'friendRequest'">
+              <span class="dim">{{ x.senderUsername || '有人' }} 请求加你为好友</span>
+            </template>
+
+            <!-- Invite / message -->
+            <template v-else-if="typeOf(x) === 'invite' || typeOf(x) === 'message'">
+              <span class="dim">{{ x.notiMessage || x.notiTitle || x.summary || (x.senderUsername + ' 发来一条' + TYPE_LABELS[typeOf(x)]) }}</span>
+            </template>
+
+            <!-- Group notification; updates read "notification read: content"; click opens the group -->
+            <template v-else-if="typeOf(x) === 'group'">
+              <template v-if="isNotiUpdate(x)">
+                <span class="noti-read-wrap" :class="{ 'noti-msg-link': x.notiGroupId }" v-clickable.stop="() => openGroup(x.notiGroupId)" :title="x.notiGroupId ? '打开群组' : ''">
+                  <span class="dim">通知已读：</span>
+                  <span class="noti-msg-inline">{{ x.notiMessage || x.notiTitle || '群组通知' }}</span>
+                </span>
+              </template>
+              <span v-else class="noti-msg" :class="{ 'noti-msg-link': x.notiGroupId }" v-clickable.stop="() => openGroup(x.notiGroupId)" :title="x.notiGroupId ? '打开群组' : ''">{{ x.notiMessage || x.notiTitle }}</span>
+            </template>
+
+            <!-- Other notifications -->
+            <template v-else-if="typeOf(x) === 'notification'">
+              <span class="dim">{{ x.notiMessage || x.notiTitle || x.summary || '通知' }}</span>
+            </template>
+
+            <!-- Notification state updates (read / expired) -->
+            <template v-else-if="typeOf(x) === 'notificationUpdate'">
+              <span class="dim">{{ x.summary || '通知状态更新' }}</span>
+            </template>
+
+            <!-- User icon change: old -> new -->
+            <template v-else-if="typeOf(x) === 'userIcon'">
+              <span class="dim">更新了头像图标</span>
+              <img v-if="x.previousUserIcon" class="uicon" :src="x.previousUserIcon" alt="旧头像图标" loading="lazy" @error="hideImg" />
+              <span v-if="x.previousUserIcon && x.userIcon" class="av-arrow" aria-hidden="true">→</span>
+              <img v-if="x.userIcon" class="uicon" :src="x.userIcon" alt="新头像图标" loading="lazy" @error="hideImg" />
+              <span v-if="!x.previousUserIcon && !x.userIcon" class="dim">（图片未取到）</span>
+            </template>
+
+            <!-- Pronouns -->
+            <template v-else-if="typeOf(x) === 'pronouns'">
+              <span class="dim">代词：</span><span>{{ x.previousPronouns || '(空)' }} → {{ x.pronouns || '(空)' }}</span>
+            </template>
+
+            <!-- Trust level -->
+            <template v-else-if="typeOf(x) === 'trustLevel'">
+              <span class="dim">信任等级：</span><span>{{ x.previousTrustLevel || '(空)' }} → {{ x.trustLevel || '(空)' }}</span>
+            </template>
+
+            <!-- Rename -->
+            <template v-else-if="typeOf(x) === 'displayName'">
+              <span class="dim">改名：</span><span>{{ x.previousDisplayName || '?' }}</span>
+              <span class="av-arrow" aria-hidden="true">→</span>
+              <span>{{ x.displayName }}</span>
+            </template>
+
+            <!-- Friend added / removed -->
+            <template v-else-if="typeOf(x) === 'friendAdd'">
+              <span class="dim">与 {{ x.displayName }} 成为好友</span>
+            </template>
+            <template v-else-if="typeOf(x) === 'friendDelete'">
+              <span class="dim">已与 {{ x.displayName }} 解除好友</span>
+            </template>
+
+            <!-- Content library (VRC+ inventory) add / remove -->
+            <template v-else-if="typeOf(x) === 'contentRefresh'">
+              <img v-if="x.contentItemImageUrl" class="wthumb" :src="x.contentItemImageUrl" alt="物品缩略图" loading="lazy" @click="openPreview(x.contentItemImageUrl)" @error="hideImg" />
+              <span class="dim">{{ (x.contentActionType === 'add' ? '获得' : x.contentActionType === 'delete' ? '移除' : x.contentActionType || '更新') }}{{ x.contentItemTypeLabel }}</span>
+              <span v-if="x.contentItemName" :title="x.contentItemName">{{ x.contentItemName }}</span>
+              <span v-if="!x.contentItemName && x.contentItemId" class="mono" :title="x.contentItemId">{{ x.contentItemId }}</span>
+              <UiButton v-if="x.contentItemId" size="xs" icon="pi-copy" aria-label="复制物品 ID" :title="x.contentItemName ? '物品 ID：' + x.contentItemId : '复制物品 ID'" @click="copyText(x.contentItemId)" />
+            </template>
+
+            <!-- Group joined: group name opens the group -->
+            <template v-else-if="typeOf(x) === 'groupJoined'">
+              <span class="dim">加入了</span>
+              <span v-if="x.notiGroupName" class="world-link" :title="x.notiGroupName" v-clickable="() => openGroup(x.groupId || x.notiGroupId)">{{ x.notiGroupName }}</span>
+              <span v-if="x.groupId && !x.notiGroupName" class="mono" :title="x.groupId">{{ x.groupId }}</span>
+              <UiButton v-if="x.groupId" size="xs" icon="pi-copy" aria-label="复制群组 ID" :title="x.notiGroupName ? '复制群组 ID：' + x.groupId : '复制群组 ID'" @click="copyText(x.groupId)" />
+            </template>
+
+            <!-- Group member info updated -->
+            <template v-else-if="typeOf(x) === 'groupMemberUpdated'">
+              <span class="dim">群组成员信息更新<span v-if="x.notiGroupName">：{{ x.notiGroupName }}</span></span>
+            </template>
+
+            <!-- Group role updated: group name (clickable) + role name -->
+            <template v-else-if="typeOf(x) === 'groupRoleUpdated'">
+              <span class="dim">群组角色更新</span>
+              <span v-if="x.notiGroupName" class="world-link" :title="x.notiGroupName" v-clickable="() => openGroup(x.groupId || x.notiGroupId)">{{ x.notiGroupName }}</span>
+              <span v-if="x.roleName" class="dim" :title="x.roleName">（角色：{{ x.roleName }}）</span>
+            </template>
+
+            <!-- Unknown event -->
+            <template v-else-if="typeOf(x) === 'unknown'">
+              <span class="dim">未识别的 VRChat 事件（无可解析内容）</span>
+            </template>
+
+            <!-- Offline reconciled after a gap (not a real-time push) -->
+            <template v-else-if="typeOf(x) === 'offline' && x.reconcile">
+              <span v-if="x.offlineWindowStart" class="dim">API 掉线期间离线（{{ time(x.offlineWindowStart) }} ~ {{ time(x.reconcileDetectedAt) }}）</span>
+              <span v-else class="dim">对账确认离线（{{ time(x.reconcileDetectedAt) }}）</span>
+            </template>
+
+            <!-- Offline / other -->
             <template v-else>
-            <template v-if="prevLabelOf(x) && (curIsWorld(x) ? prevLabelOf(x) !== x.worldName : true)">
-              <span class="src-group">
-                <img v-if="x.previousWorldImageUrl" class="wthumb" :src="x.previousWorldImageUrl" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
-                <!-- 上一刻是仅邀请/私人房间 ⇒ 一律「私人房间」，**即便能拿到世界名**（用户 2026-10-17 定案；
-                     2026-10-18 复审 ⚠️1：此前这条定案只在纯函数里，模板被 x.previousWorldId 分支绕过 ⇒ 实际渲染成世界名） -->
-                <span v-if="prevPrivate(x)" class="dim">私人房间</span>
-                <span v-else-if="x.previousWorldId" class="world-link" v-clickable="(e) => (openWorld(x.previousWorldId))" >{{ x.previousWorldName }}</span>
-                <span v-else class="dim">{{ prevLabelOf(x) }}</span>
-                <span v-if="prevInstLabel(x)" class="inst mono">{{ prevInstLabel(x) }}</span>
-                <span class="arr">→</span>
-              </span>
+              <span class="dim" :title="x.summary || ''">{{ x.summary || '—' }}</span>
             </template>
-            <span class="dest-group">
-              <img v-if="x.worldImageUrl" class="wthumb" :src="x.worldImageUrl" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
-              <span v-if="x.worldName" class="world-link" v-clickable="(e) => (openWorld(x.worldId))" >{{ x.worldName }}</span>
-              <!-- 世界名不可得（VRChat 对无权查看/已下架世界返回 404）：显式标注 + 完整 worldId，房间号照旧跟在后面（2026-10-17 用户定） -->
-              <span v-else-if="x.worldId && x.worldNameUnavailable" class="dim mono" :title="'VRChat 返回 404/403：该世界对当前账号不可见或已下架（可能是暂时的，服务会自动重试）—— ' + x.worldId">404世界 {{ x.worldId }}</span>
-              <span v-else-if="x.location" class="dim">{{ specialLocationLabel(x.location) || locLabel(x.location) || x.location }}</span>
-              <span v-if="x.instanceType || x.region || x.instanceId" class="inst mono">{{ instanceLabel(x.instanceType) }}{{ x.region ? ' · ' + x.region.toUpperCase() : '' }}{{ x.instanceId ? ' · ' + x.instanceId : '' }}</span>
-            </span>
-            </template>
-          </template>
-
-          <!-- 网页端/App 在线切换（friend-active）：显示转网页端在线/转App在线（#181 连带，summary 由后端语义化） -->
-          <template v-else-if="typeOf(x) === 'status' && x.type === 'friend-active'">
-            <span class="sdesc" :title="x.summary"><i class="pi pi-globe" style="font-size:11px;margin-right:4px"></i>{{ x.summary }}</span>
-          </template>
-
-          <!-- 状态变动：旧状态灯 → 新状态灯 / [灯] 当前签名 -->
-          <template v-else-if="typeOf(x) === 'status'">
-            <span v-if="x.previousStatus && x.previousStatus !== x.status" class="slamp" :style="{ background: statusColor(x.previousStatus) }" :title="statusText(x.previousStatus)"></span>
-            <span v-if="x.previousStatus && x.previousStatus !== x.status" class="arr">→</span>
-            <span class="slamp" :style="{ background: statusColor(x.status) }" :title="statusText(x.status)"></span>
-            <span v-if="x.statusDescription" class="sdesc" :title="x.statusDescription">{{ x.statusDescription }}</span>
-            <span v-else-if="x.status" class="sdesc dim">{{ statusText(x.status) }}</span>
-          </template>
-
-          <!-- 模型变动：旧模型名 → 新模型名，缩略图+名字成组不可拆（av-pair），箭头独立；avtr ID（若 API 提供） -->
-          <template v-else-if="typeOf(x) === 'avatar'">
-            <!-- 变动前：旧图+旧名一组，禁止挤压换行 -->
-            <span class="av-pair">
-              <img v-if="x.previousAvatarImageUrl" class="av-thumb" :src="x.previousAvatarImageUrl" alt="旧模型" loading="lazy" @click="openPreview(x.previousAvatarImageUrl)" @error="(e) => { e.target.style.display = 'none'; }" />
-              <span v-if="x.previousAvatarName" class="av-name av-old" :title="'旧模型：' + x.previousAvatarName">{{ x.previousAvatarName }}</span>
-            </span>
-            <!-- 箭头 -->
-            <span v-if="x.previousAvatarImageUrl || x.previousAvatarName" class="av-arrow" aria-hidden="true">→</span>
-            <!-- 变动后：新图+新名一组，禁止挤压换行 -->
-            <span class="av-pair">
-              <img v-if="x.avatarThumbnailUrl" class="av-thumb" :src="x.avatarThumbnailUrl" alt="新模型" loading="lazy" @click="openPreview(x.avatarThumbnailUrl)" @error="(e) => { e.target.style.display = 'none'; }" />
-              <span class="av-name" :title="'模型：' + (x.avatarName || '未知模型')">{{ x.avatarName || '未知模型' }}</span>
-            </span>
-            <span v-for="t in (x.avatarTags || []).slice(0, 3)" :key="t" class="av-tag">{{ t }}</span>
-            <template v-if="x.avatarId">
-              <span class="av-id mono">{{ x.avatarId }}</span>
-              <Button icon="pi pi-copy" text size="small" rounded :aria-label="'复制模型 ID'" @click="copyText(x.avatarId)" />
-            </template>
-          </template>
-
-          <!-- 简介变更 -->
-          <template v-else-if="typeOf(x) === 'bio'">
-            <span class="bio-text" :title="x.bio || '(已清空)'" v-clickable="(e) => openUser(x.userId)">{{ x.bio || '(已清空)' }}</span>
-          </template>
-
-          <!-- 上线 -->
-          <template v-else-if="typeOf(x) === 'online'">
-            <span class="dim">进入</span>
-            <img v-if="x.worldImageUrl" class="wthumb" :src="x.worldImageUrl" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
-            <span v-if="x.worldName" class="world-link" v-clickable="(e) => (openWorld(x.worldId))" >{{ x.worldName }}</span>
-            <span v-else-if="destPrivate(x)" class="dim">私人房间</span>
-            <span v-else class="dim">VRChat</span>
-          </template>
-
-          <!-- 好友申请 -->
-          <template v-else-if="typeOf(x) === 'friendRequest'">
-            <span class="dim">{{ x.senderUsername || '有人' }} 请求加你为好友</span>
-          </template>
-
-          <!-- 邀请 / 私信 -->
-          <template v-else-if="typeOf(x) === 'invite' || typeOf(x) === 'message'">
-            <span class="dim">{{ x.notiMessage || x.notiTitle || x.summary || (x.senderUsername + ' 发来一条' + TYPE_LABELS[typeOf(x)]) }}</span>
-          </template>
-
-          <!-- 群组通知：显示群组名+内容；更新类显示"通知已读：内容"，点击打开群组 -->
-          <template v-else-if="typeOf(x) === 'group'">
-            <template v-if="isNotiUpdate(x)">
-              <span class="noti-read-wrap" :class="{ 'noti-msg-link': x.notiGroupId }" v-clickable.stop="(e) => (openGroup(x.notiGroupId))" :title="x.notiGroupId ? '打开群组' : ''">
-                <span class="dim">通知已读：</span>
-                <span class="noti-msg-inline">{{ x.notiMessage || x.notiTitle || '群组通知' }}</span>
-              </span>
-            </template>
-            <span v-else class="noti-msg" :class="{ 'noti-msg-link': x.notiGroupId }" v-clickable.stop="(e) => (openGroup(x.notiGroupId))" :title="x.notiGroupId ? '打开群组' : ''">{{ x.notiMessage || x.notiTitle }}</span>
-          </template>
-
-          <!-- 其他通知 -->
-          <template v-else-if="typeOf(x) === 'notification'">
-            <span class="dim">{{ x.notiMessage || x.notiTitle || x.summary || '通知' }}</span>
-          </template>
-
-          <!-- 通知状态更新（已读/过期等） -->
-          <template v-else-if="typeOf(x) === 'notificationUpdate'">
-            <span class="dim">{{ x.summary || '通知状态更新' }}</span>
-          </template>
-
-          <!-- 头像图标变更：旧图 → 新图 -->
-          <template v-else-if="typeOf(x) === 'userIcon'">
-            <span class="dim">更新了头像图标</span>
-            <img v-if="x.previousUserIcon" class="uicon" :src="x.previousUserIcon" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
-            <span v-if="x.previousUserIcon && x.userIcon" class="av-arrow" aria-hidden="true">→</span>
-            <img v-if="x.userIcon" class="uicon" :src="x.userIcon" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
-            <span v-if="!x.previousUserIcon && !x.userIcon" class="dim">（图片未取到）</span>
-          </template>
-
-          <!-- 代词变更 -->
-          <template v-else-if="typeOf(x) === 'pronouns'">
-            <span class="dim">代词：</span><span>{{ x.previousPronouns || '(空)' }} → {{ x.pronouns || '(空)' }}</span>
-          </template>
-
-          <!-- 信任等级变更 -->
-          <template v-else-if="typeOf(x) === 'trustLevel'">
-            <span class="dim">信任等级：</span><span>{{ x.previousTrustLevel || '(空)' }} → {{ x.trustLevel || '(空)' }}</span>
-          </template>
-
-          <!-- 改名 -->
-          <template v-else-if="typeOf(x) === 'displayName'">
-            <span class="dim">改名：</span><span>{{ x.previousDisplayName || '?' }}</span>
-            <span class="av-arrow" aria-hidden="true">→</span>
-            <span>{{ x.displayName }}</span>
-          </template>
-
-          <!-- 新增 / 删除好友 -->
-          <template v-else-if="typeOf(x) === 'friendAdd'">
-            <span class="dim">与 {{ x.displayName }} 成为好友</span>
-          </template>
-          <template v-else-if="typeOf(x) === 'friendDelete'">
-            <span class="dim">已与 {{ x.displayName }} 解除好友</span>
-          </template>
-
-          <!-- 内容库（VRC+ inventory）增删：解析出物品名+缩略图（后台限流补全，已移除的可能只有 ID） -->
-          <template v-else-if="typeOf(x) === 'contentRefresh'">
-            <img v-if="x.contentItemImageUrl" class="wthumb" :src="x.contentItemImageUrl" alt="" loading="lazy" @click="openPreview(x.contentItemImageUrl)" @error="(e) => { e.target.style.display = 'none'; }" />
-            <span class="dim">{{ (x.contentActionType === 'add' ? '获得' : x.contentActionType === 'delete' ? '移除' : x.contentActionType || '更新') }}{{ x.contentItemTypeLabel }}</span>
-            <span v-if="x.contentItemName">{{ x.contentItemName }}</span>
-            <span v-if="!x.contentItemName && x.contentItemId" class="mono" :title="x.contentItemId">{{ x.contentItemId }}</span>
-            <Button v-if="x.contentItemId" icon="pi pi-copy" text size="small" rounded :aria-label="'复制物品 ID'" :title="x.contentItemName ? '物品 ID：' + x.contentItemId : '复制物品 ID'" @click="copyText(x.contentItemId)" />
-          </template>
-
-          <!-- 加入群组：groupId 可点击打开群组 -->
-          <template v-else-if="typeOf(x) === 'groupJoined'">
-            <span class="dim">加入了</span>
-            <span v-if="x.notiGroupName" class="world-link" v-clickable="(e) => (openGroup(x.groupId || x.notiGroupId))" >{{ x.notiGroupName }}</span>
-            <span v-if="x.groupId && !x.notiGroupName" class="mono" :title="x.groupId">{{ x.groupId }}</span>
-            <Button v-if="x.groupId" icon="pi pi-copy" text size="small" rounded :aria-label="'复制群组 ID'" :title="x.notiGroupName ? '复制群组 ID：' + x.groupId : '复制群组 ID'" @click="copyText(x.groupId)" />
-          </template>
-
-          <!-- 群组成员信息更新 -->
-          <template v-else-if="typeOf(x) === 'groupMemberUpdated'">
-            <span class="dim">群组成员信息更新<span v-if="x.notiGroupName">：{{ x.notiGroupName }}</span></span>
-          </template>
-
-          <!-- 群组角色更新：群名（可打开） + 角色名 -->
-          <template v-else-if="typeOf(x) === 'groupRoleUpdated'">
-            <span class="dim">群组角色更新</span>
-            <span v-if="x.notiGroupName" class="world-link" v-clickable="(e) => (openGroup(x.groupId || x.notiGroupId))" >{{ x.notiGroupName }}</span>
-            <span v-if="x.roleName" class="dim">（角色：{{ x.roleName }}）</span>
-          </template>
-
-          <!-- 未知事件 -->
-          <template v-else-if="typeOf(x) === 'unknown'">
-            <span class="dim">未识别的 VRChat 事件（无可解析内容）</span>
-          </template>
-
-          <!-- 下线：对账补记的显示掉线窗口（非 WS 实时推送） -->
-          <template v-else-if="typeOf(x) === 'offline' && x.reconcile">
-            <span v-if="x.offlineWindowStart" class="dim">API 掉线期间离线（{{ time(x.offlineWindowStart) }} ~ {{ time(x.reconcileDetectedAt) }}）</span>
-            <span v-else class="dim">对账确认离线（{{ time(x.reconcileDetectedAt) }}）</span>
-          </template>
-
-          <!-- 下线 / 其他 -->
-          <template v-else>
-            <span class="dim">{{ x.summary || '—' }}</span>
-          </template>
-        </div>
-
-        <!-- 移动端折叠指示（桌面端隐藏） -->
-        <i class="pi ev-chev" :class="expanded === rowId(x) ? 'pi-chevron-up' : 'pi-chevron-down'" aria-hidden="true"></i>
-
-        <!-- B3 展开详情：点击行展开（含完整时间/来源/世界/实例/模型/状态前后，均可复制） -->
-        <div v-if="expanded === rowId(x)" class="ev-detail" @click.stop>
-          <div class="ed-cell"><span>事件 ID</span><b class="mono ed-id">{{ x.eventId }}</b>
-            <Button icon="pi pi-copy" text rounded :aria-label="'复制事件 ID'" @click="copyText(String(x.eventId))" /></div>
-          <div class="ed-cell"><span>完整时间</span><b>{{ date(x.createdAt) }} {{ time(x.createdAt) }}</b></div>
-          <div class="ed-cell"><span>来源</span><b>{{ sourceLabel(x.source) }}</b></div>
-          <div v-if="x.worldId" class="ed-cell"><span>世界</span>
-            <b class="ed-link" @click.stop="openWorld(x.worldId)">{{ x.worldName || x.worldId }}</b>
-            <Button size="small" text icon="pi pi-filter" label="只看此世界" @click.stop="filterByWorld(x)" />
-            <Button icon="pi pi-copy" text rounded :aria-label="'复制世界 ID'" @click="copyText(x.worldId)" /></div>
-          <div v-if="x.location && !['offline', 'offline:offline', 'traveling'].includes(x.location)" class="ed-cell"><span>实例</span>
-            <b class="mono ed-id">{{ locLabel(x.location) || x.location }}</b>
-            <Button icon="pi pi-copy" text rounded :aria-label="'复制实例位置'" @click="copyText(x.location)" /></div>
-          <div v-if="x.avatarName || x.avatarId" class="ed-cell"><span>模型</span>
-            <b class="ed-ellip" :title="x.avatarName || '未知模型'">{{ x.avatarName || '未知模型' }}</b>
-            <b v-if="x.avatarId" class="mono ed-id">{{ x.avatarId }}</b>
-            <Button v-if="x.avatarId" icon="pi pi-copy" text rounded :aria-label="'复制模型 ID'" @click="copyText(x.avatarId)" /></div>
-          <div v-if="x.reconcile" class="ed-cell"><span>下线判定</span>
-            <b class="ed-ellip">断线窗口对账（非实时推送）<template v-if="x.offlineWindowStart">：{{ time(x.offlineWindowStart) }} ~ {{ time(x.reconcileDetectedAt) }}</template></b></div>
-          <div v-if="x.reconcile && x.lastSeenAt" class="ed-cell"><span>最后在线</span>
-            <b>{{ time(x.lastSeenAt) }}</b></div>
-          <div v-if="x.type === 'unknown' && x.unknownContent" class="ed-cell"><span>事件内容</span>
-            <b class="mono ed-id" :title="x.unknownContent">{{ x.unknownContent }}</b>
-            <Button icon="pi pi-copy" text rounded :aria-label="'复制事件内容'" @click="copyText(x.unknownContent)" /></div>
-          <div v-if="x.updateType === 'displayName'" class="ed-cell"><span>改名</span>
-            <b class="ed-ellip" :title="(x.previousDisplayName || '?') + ' → ' + x.displayName">{{ x.previousDisplayName || '?' }} → {{ x.displayName }}</b></div>
-          <div v-if="x.updateType === 'pronouns'" class="ed-cell"><span>代词</span>
-            <b class="ed-ellip" :title="(x.previousPronouns || '(空)') + ' → ' + (x.pronouns || '(空)')">{{ x.previousPronouns || '(空)' }} → {{ x.pronouns || '(空)' }}</b></div>
-          <div v-if="x.updateType === 'user_icon'" class="ed-cell"><span>头像图标</span>
-            <b class="ed-ellip">{{ x.previousUserIcon ? '已更换' : '已设置' }}</b>
-            <img v-if="x.userIcon" class="uicon" :src="x.userIcon" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" /></div>
-          <div v-if="x.previousStatus && x.previousStatus !== x.status" class="ed-cell"><span>状态</span>
-            <span class="slamp" :style="{ background: statusColor(x.previousStatus) }" :title="statusText(x.previousStatus)"></span>
-            <span class="arr">→</span>
-            <span class="slamp" :style="{ background: statusColor(x.status) }" :title="statusText(x.status)"></span>
-            <b class="ed-ellip" :title="(x.previousStatusDescription || statusText(x.previousStatus)) + ' → ' + (x.statusDescription || statusText(x.status))">{{ x.previousStatusDescription || statusText(x.previousStatus) }} → {{ x.statusDescription || statusText(x.status) }}</b></div>
-          <div v-else-if="x.status" class="ed-cell"><span>状态</span>
-            <span class="slamp" :style="{ background: statusColor(x.status) }" :title="statusText(x.status)"></span>
-            <b class="ed-ellip" :title="x.statusDescription || statusText(x.status)">{{ x.statusDescription || statusText(x.status) }}</b></div>
-          <div v-if="isNoti(x) && x.senderUsername" class="ed-cell"><span>发送者</span><b class="ed-ellip" :title="x.senderUsername">{{ x.senderUsername }}</b></div>
-          <div v-if="x.summary && !['location', 'status'].includes(typeOf(x))" class="ed-cell"><span>摘要</span><b class="ed-ellip" :title="x.summary">{{ x.summary }}</b></div>
-          <div v-if="typeOf(x) === 'groupRoleUpdated' && (x.roleName || (x.rolePermissions && x.rolePermissions.length))" class="ed-cell">
-            <span>角色权限</span>
-            <b v-if="x.roleName" class="ed-ellip" :title="x.roleName">{{ x.roleName }}</b>
-            <span v-if="x.rolePermissions && x.rolePermissions.length" class="ed-perms">{{ x.rolePermissions.join(' / ') }}</span>
           </div>
-          <div class="ed-cell ed-actions">
-            <Button size="small" text icon="pi pi-copy" label="复制JSON" :title="'复制完整事件 JSON（排查/分享）'" @click="copyText(JSON.stringify(x, null, 2))" />
-            <Button size="small" text icon="pi pi-filter" label="只看此人" :title="'筛选出 ' + (x.displayName || '') + ' 的全部事件'" @click="filterByUser(x)" />
-            <Button v-if="store.feedOnlyUser === x.userId" size="small" text icon="pi pi-times" label="清除此人筛选" @click="clearUserFilter" />
-            <Button v-if="canTrack(x)" size="small" text icon="pi pi-user-plus" label="追踪此人" :title="'添加到非好友追踪（每小时刷新资料）'" :loading="trackingId === x.userId" @click="trackUser(x)" />
+
+          <i class="pi ev-chev" :class="expanded === rowId(x) ? 'pi-chevron-up' : 'pi-chevron-down'" aria-hidden="true"></i>
+
+          <!-- Expanded details: full time / source / world / instance / avatar / status before-after, all copyable -->
+          <div v-if="expanded === rowId(x)" class="ev-detail" @click.stop>
+            <div class="ed-cell"><span>事件 ID</span><b class="mono ed-id" :title="String(x.eventId)">{{ x.eventId }}</b>
+              <UiButton size="xs" icon="pi-copy" aria-label="复制事件 ID" @click="copyText(String(x.eventId))" /></div>
+            <div class="ed-cell"><span>完整时间</span><b>{{ date(x.createdAt) }} {{ time(x.createdAt) }}</b></div>
+            <div class="ed-cell"><span>来源</span><b>{{ sourceLabel(x.source) }}</b></div>
+            <div v-if="x.worldId" class="ed-cell"><span>世界</span>
+              <b class="ed-link" :title="x.worldName || x.worldId" v-clickable.stop="() => openWorld(x.worldId)">{{ x.worldName || x.worldId }}</b>
+              <UiButton size="xs" icon="pi-filter" title="只看此世界" @click.stop="filterByWorld(x)">只看此世界</UiButton>
+              <UiButton size="xs" icon="pi-copy" aria-label="复制世界 ID" @click="copyText(x.worldId)" /></div>
+            <div v-if="x.location && !['offline', 'offline:offline', 'traveling'].includes(x.location)" class="ed-cell"><span>实例</span>
+              <b class="mono ed-id" :title="x.location">{{ locLabel(x.location) || x.location }}</b>
+              <UiButton size="xs" icon="pi-copy" aria-label="复制实例位置" @click="copyText(x.location)" /></div>
+            <div v-if="x.avatarName || x.avatarId" class="ed-cell"><span>模型</span>
+              <b class="ed-ellip" :title="x.avatarName || '未知模型'">{{ x.avatarName || '未知模型' }}</b>
+              <b v-if="x.avatarId" class="mono ed-id" :title="x.avatarId">{{ x.avatarId }}</b>
+              <UiButton v-if="x.avatarId" size="xs" icon="pi-copy" aria-label="复制模型 ID" @click="copyText(x.avatarId)" /></div>
+            <div v-if="x.reconcile" class="ed-cell"><span>下线判定</span>
+              <b class="ed-ellip" :title="'断线窗口对账（非实时推送）'">断线窗口对账（非实时推送）<template v-if="x.offlineWindowStart">：{{ time(x.offlineWindowStart) }} ~ {{ time(x.reconcileDetectedAt) }}</template></b></div>
+            <div v-if="x.reconcile && x.lastSeenAt" class="ed-cell"><span>最后在线</span>
+              <b>{{ time(x.lastSeenAt) }}</b></div>
+            <div v-if="x.type === 'unknown' && x.unknownContent" class="ed-cell"><span>事件内容</span>
+              <b class="mono ed-id" :title="x.unknownContent">{{ x.unknownContent }}</b>
+              <UiButton size="xs" icon="pi-copy" aria-label="复制事件内容" @click="copyText(x.unknownContent)" /></div>
+            <div v-if="x.updateType === 'displayName'" class="ed-cell"><span>改名</span>
+              <b class="ed-ellip" :title="(x.previousDisplayName || '?') + ' → ' + x.displayName">{{ x.previousDisplayName || '?' }} → {{ x.displayName }}</b></div>
+            <div v-if="x.updateType === 'pronouns'" class="ed-cell"><span>代词</span>
+              <b class="ed-ellip" :title="(x.previousPronouns || '(空)') + ' → ' + (x.pronouns || '(空)')">{{ x.previousPronouns || '(空)' }} → {{ x.pronouns || '(空)' }}</b></div>
+            <div v-if="x.updateType === 'user_icon'" class="ed-cell"><span>头像图标</span>
+              <b class="ed-ellip" :title="x.previousUserIcon ? '已更换' : '已设置'">{{ x.previousUserIcon ? '已更换' : '已设置' }}</b>
+              <img v-if="x.userIcon" class="uicon" :src="x.userIcon" alt="头像图标" loading="lazy" @error="hideImg" /></div>
+            <div v-if="x.previousStatus && x.previousStatus !== x.status" class="ed-cell"><span>状态</span>
+              <span class="slamp" :style="{ background: statusColor(x.previousStatus) }" :title="statusText(x.previousStatus)"></span>
+              <span class="arr">→</span>
+              <span class="slamp" :style="{ background: statusColor(x.status) }" :title="statusText(x.status)"></span>
+              <b class="ed-ellip" :title="(x.previousStatusDescription || statusText(x.previousStatus)) + ' → ' + (x.statusDescription || statusText(x.status))">{{ x.previousStatusDescription || statusText(x.previousStatus) }} → {{ x.statusDescription || statusText(x.status) }}</b></div>
+            <div v-else-if="x.status" class="ed-cell"><span>状态</span>
+              <span class="slamp" :style="{ background: statusColor(x.status) }" :title="statusText(x.status)"></span>
+              <b class="ed-ellip" :title="x.statusDescription || statusText(x.status)">{{ x.statusDescription || statusText(x.status) }}</b></div>
+            <div v-if="isNoti(x) && x.senderUsername" class="ed-cell"><span>发送者</span><b class="ed-ellip" :title="x.senderUsername">{{ x.senderUsername }}</b></div>
+            <div v-if="x.summary && !['location', 'status'].includes(typeOf(x))" class="ed-cell"><span>摘要</span><b class="ed-ellip" :title="x.summary">{{ x.summary }}</b></div>
+            <div v-if="typeOf(x) === 'groupRoleUpdated' && (x.roleName || (x.rolePermissions && x.rolePermissions.length))" class="ed-cell">
+              <span>角色权限</span>
+              <b v-if="x.roleName" class="ed-ellip" :title="x.roleName">{{ x.roleName }}</b>
+              <span v-if="x.rolePermissions && x.rolePermissions.length" class="ed-perms">{{ x.rolePermissions.join(' / ') }}</span>
+            </div>
+            <div class="ed-cell ed-actions">
+              <UiButton size="xs" icon="pi-copy" title="复制完整事件 JSON（排查/分享）" @click="copyText(JSON.stringify(x, null, 2))">复制JSON</UiButton>
+              <UiButton size="xs" icon="pi-filter" :title="'筛选出 ' + (x.displayName || '') + ' 的全部事件'" @click="filterByUser(x)">只看此人</UiButton>
+              <UiButton v-if="store.feedOnlyUser === x.userId" size="xs" icon="pi-times" @click="clearUserFilter">清除此人筛选</UiButton>
+              <UiButton v-if="canTrack(x)" size="xs" icon="pi-user-plus" title="添加到非好友追踪（每小时刷新资料）" :loading="trackingId === x.userId" @click="trackUser(x)">追踪此人</UiButton>
+            </div>
           </div>
         </div>
-      </div>
       </template>
 
       <div class="feed-more">
-        <!-- 用户 2026-09-22：「明明还可以加载，加载前他写的却是达展示上限，我觉得这个东西明明可以不设上限」⇒
-             撤掉对用户可见的"上限"语义：上限只作**自动触底**的静默保护，手动按钮永远可用。 -->
+        <!-- The automatic bottom fill is capped silently; the manual button is always available. -->
         <div v-if="store.feedMoreError" class="feed-more-err">
           <span>加载更多失败：{{ store.feedMoreError }}</span>
-          <Button label="重试" size="small" text icon="pi pi-refresh" :loading="store.feedLoadingMore" @click="loadMoreForce()" />
+          <UiButton size="xs" icon="pi-refresh" :loading="store.feedLoadingMore" @click="loadFeedMore()">重试</UiButton>
         </div>
-        <Button v-else-if="store.feedHasMore" :label="store.feedLoadingMore ? '加载中…' : '加载更多'" text size="small" icon="pi pi-angle-down" @click="loadMoreForce()" />
+        <UiButton v-else-if="store.feedHasMore" icon="pi-angle-down" :loading="store.feedLoadingMore" @click="loadFeedMore()">{{ store.feedLoadingMore ? '加载中…' : '加载更多' }}</UiButton>
         <span v-else-if="store.feedEvents.length" class="feed-end">— 已加载全部动态 —</span>
-        <!-- 哨兵始终渲染（条件渲染会导致 onMounted 拿不到元素、observer 失效） -->
-        <div id="feed-sentinel" class="feed-sentinel"></div>
       </div>
     </div>
+
+    <!-- The sentinel always renders (even while loading / empty) so onMounted can attach the observer. -->
+    <div id="feed-sentinel" class="feed-sentinel"></div>
   </div>
 </template>
 
 <style scoped>
-.feed-view { padding: 4px; }
-/* 标题行：计数紧跟标题，操作按钮组推到右侧 */
-.feed-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-.vt-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-
-.feed-toolbar {
-  margin-bottom: 12px;
-  /* 长列表滚动时筛选工具栏吸顶（相对 .main-viewport 滚动容器），随时切换筛选不用滚回顶部 */
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  background: linear-gradient(var(--surface) 85%, transparent);
-  padding-top: 4px;
-  padding-bottom: 8px;
-}
-.ft-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.ft-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1 1 320px; min-width: 0; }
-.ft-search {
-  flex: none;
-  max-width: 210px;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0 10px;
-  height: 32px;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-.ft-search:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
-}
-.ft-search > .pi-search { font-size: 11px; color: var(--text-dim); flex: none; }
-.search-clear { font-size: 10px; color: var(--text-dim); cursor: pointer; padding: 2px; flex: none; }
-.search-clear:hover { color: var(--text); }
-.feed-count { display: inline-block; font-variant-numeric: tabular-nums; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.vt-lbl { font-size: 11px; }
-@media (max-width: 639px) {
-  .vt-lbl { display: none; }
-}
-@media (min-width: 900px) {
-  .vt-actions .chip { height: 28px; border-radius: 8px; padding: 0 10px; font-size: 12px; }
-}
-
-/* C4 桌面窄窗口：标题行与工具栏所有元素一起弹性收缩换行，不再只有 chips 独自动 */
-@media (min-width: 900px) and (max-width: 1280px) {
-  .feed-head { flex-wrap: wrap; row-gap: 4px; }
-  .feed-count { flex-basis: auto; max-width: 40%; }
-  .vt-actions .chip { padding: 0 8px; }
-  .ft-row { row-gap: 6px; }
-  .ft-chips { flex-basis: auto; }
-  .ft-search { max-width: none; min-width: 140px; flex: 1 1 150px; }
-}
-
-/* 筛选 chip：视觉语言统一走全局 .chip（style.css），此处仅保留本页私有覆盖 */
-.date-btn i { font-size: 11px; }
-.date-btn.active { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
-/* 仅图标按钮保持方形、带文字/计数的同类 chip（清除全部、只看此世界、此人、星标/追踪计数）按内容撑开。
-   注意：min-width 必须**替换** width —— 只追加 min-width 而不删 width 等于没修（宽度仍恒为 30px）。
-   本规则**不写 padding**：纯图标态宽度由 `.vt-actions .chip` 系列规则提供（同特异性、打包后更靠后 ⇒ 胜出），
-   此处写了也不生效、只会误导读者。实测（运行中真实构建产物的同一张样式表 + 含 scope 属性的真实 DOM，
-   宽度含 1px 边框）：纯图标 >1280px = 34px（padding 10px）/ 900–1280px = 30px（8px）/ ≤899px = 38px（12px）；
-   带文字/计数 chip 修前横向外溢 14–19px，修后三个断点均归零。 */
-.star-btn { min-width: 30px; justify-content: center; }
-.star-btn i { font-size: 12px; }
-.star-btn.star-on { color: var(--star); border-color: color-mix(in srgb, var(--star) 40%, var(--border)); }
+.feed-view { min-width: 0; }
+.feed-search { flex: 1 1 220px; max-width: 320px; min-width: 160px; }
+.scope-group { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .date-cal { padding: 6px; }
+.date-presets { display: flex; gap: 6px; padding: 0 6px 8px; }
 .dc-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 8px 6px 2px 0; }
-.star-on { color: var(--star) !important; }
-.star-on .pi { color: var(--star) !important; }
+.empty-hint { margin: 0; color: var(--text-dim); font-size: 12.5px; }
 
-.feed-loading { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 60px 0; }
-
-/* 表格：百分比列宽 —— 列边界相对屏幕保持固定比例（如玩家列结束在 1/3 处），任意分辨率下位置不变 */
-.feed-table { display: flex; flex-direction: column; width: 100%; }
-.ev-daysep { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; font-size: 11px; font-weight: 700; color: var(--text-dim); }
+/* Table: percentage column widths keep column edges at fixed ratios on any resolution */
+.feed-table { display: flex; flex-direction: column; width: 100%; padding: 0; overflow: clip; }
+.feed-inline-err { display: flex; align-items: center; gap: 8px; padding: 8px 12px; color: var(--danger); font-size: 12.5px; border-bottom: 1px solid var(--border-soft); }
+.ev-daysep { display: flex; align-items: center; gap: 8px; padding: 8px 12px 4px; font-size: 11px; font-weight: 700; color: var(--text-dim); position: sticky; top: 0; z-index: 4; background: var(--surface); }
 .ev-daysep::after { content: ''; flex: 1; height: 1px; background: var(--border-soft); }
 .ev-daysep span { flex: none; }
 .ft-head {
@@ -877,10 +795,7 @@ onUnmounted(() => {
   text-transform: uppercase;
   letter-spacing: 0.5px;
   border-bottom: 1px solid var(--border);
-  position: sticky;
-  top: 0;
   background: var(--surface-2);
-  z-index: 5;
 }
 .ev-row {
   display: grid;
@@ -898,10 +813,8 @@ onUnmounted(() => {
 
 .c-time { font-size: 12px; color: var(--text-dim); line-height: 1.25; }
 .c-time small { display: block; font-size: 10px; opacity: 0.7; }
-/* 时间主体加大加深（用户反馈：PC 时间看不清、手机缺时间） */
 .ct-hm { font-size: 13.5px; color: var(--text); font-weight: 600; }
-.c-type { display: flex; align-items: center; }
-.c-type :deep(.p-tag) { font-size: 10.5px; }
+.c-type { display: flex; align-items: center; min-width: 0; }
 .c-player {
   display: flex;
   align-items: center;
@@ -916,14 +829,10 @@ onUnmounted(() => {
 .pl-star { font-size: 9px; color: var(--star); flex: none; }
 .pl-watch { font-size: 9px; color: var(--text-dim); flex: none; margin-left: 3px; }
 
-/* 详细信息列：桌面禁止换行（单行省略）；移动端卡片流仍允许换行 */
+/* Detail column: single line with ellipsis on desktop; wraps on mobile cards */
 .c-detail { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; flex-wrap: nowrap; overflow: hidden; }
 .c-detail > * { min-width: 0; flex: none; }
 .c-detail > *:last-child, .c-detail > .bio-text, .c-detail > .noti-msg, .c-detail > .noti-read-wrap { flex: 0 1 auto; }
-@media (max-width: 899px) {
-  .c-detail { flex-wrap: wrap; overflow: visible; }
-  .c-detail > * { flex: 0 1 auto; }
-}
 .dim { color: var(--text-dim); white-space: nowrap; }
 .arr { color: var(--text-dim); opacity: 0.6; font-size: 11px; }
 .world-link {
@@ -931,22 +840,19 @@ onUnmounted(() => {
   cursor: pointer;
   padding: 1px 5px;
   border-radius: 5px;
-  /* 2026-11-17 第 213 轮：原来用 10% accent-2 做背景高亮，
-     但前景也是 accent-2 ⇒ 底色抵消了对比度（白底 5.36 → 合成后 4.38，差 0.12 不达 AA）。
-     改用中性 surface-3（不参与色相对比），可点提示保留。 */
+  /* Neutral surface keeps the foreground contrast above AA while still hinting that the name is clickable */
   background: var(--surface-3);
   white-space: nowrap;
 }
 .uicon { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; flex: none; }
-.world-link:hover { background: color-mix(in srgb, var(--accent-2) 22%, var(--surface-3)); }
-/* 2026-10-16 恢复（用户 2026-09-24 定案）：目的地/来源各绑成一组 ⇒ 房间信息不再被世界名挤到第二行 */
+.world-link:hover { background: color-mix(in srgb, var(--accent-2) 22%, var(--surface-3)); text-decoration: none; }
+/* Destination / origin each bind into one group so the room info never wraps below the world name */
 .dest-group, .src-group { display: inline-flex; align-items: center; gap: 6px; min-width: 0; flex: 0 1 auto; }
-/* 2026-11-17 第 204 轮：flex: none 让它在 flex 容器里**不收缩** ⇒ 长内容撑破父容器
-   （实测 360px 下「好友+ · JP · 40637」溢出 34px、「公开 · JP · 78068」溢出 37px）。
-   改为 flex: 0 1 auto + min-width: 0，允许收缩并让 ellipsis 生效。 */
+/* Must not use flex: none, otherwise long content breaks out of the container; min-width: 0 enables the ellipsis. */
 .inst { color: var(--text-dim); font-size: 10.5px; background: var(--surface-3); padding: 1px 6px; border-radius: 5px; flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.sdesc-ico { font-size: 11px; margin-right: 4px; }
 
-/* 状态灯 */
+/* Status lamp */
 .slamp {
   width: 12px;
   height: 12px;
@@ -958,117 +864,40 @@ onUnmounted(() => {
 }
 .sdesc { color: var(--text); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* 模型缩略图+名字成组：图与名永不拆行、不挤压（名过长省略） */
-.av-pair {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  flex: none;
-  min-width: 0;
-  max-width: 100%;
-}
+/* Avatar thumbnail + name stay together (name ellipsizes) */
+.av-pair { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex: none; min-width: 0; max-width: 100%; }
 .av-pair .av-thumb { flex: none; }
 .av-pair .av-name { overflow: hidden; text-overflow: ellipsis; }
-
-/* 模型缩略图（与世界的图同尺寸，用户要求一样大） */
-.av-thumb {
-  width: 26px;
-  height: 26px;
-  object-fit: cover;
-  border-radius: 5px;
-  cursor: zoom-in;
-  border: 1px solid var(--border);
-  flex: none;
-}
+.av-thumb { width: 26px; height: 26px; object-fit: cover; border-radius: 5px; cursor: zoom-in; border: 1px solid var(--border); flex: none; }
 .av-name { font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .av-old { color: var(--text-dim); font-weight: 500; }
 .av-arrow { color: var(--text-dim); flex: none; font-size: 13px; }
 .av-id { color: var(--text-dim); font-size: 10.5px; }
-.av-tag {
-  font-size: 10px;
-  color: var(--text-dim);
-  background: var(--surface-3);
-  border: 1px solid var(--border);
-  padding: 0 6px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
+.av-tag { font-size: 10px; color: var(--text-dim); background: var(--surface-3); border: 1px solid var(--border); padding: 0 6px; border-radius: 999px; white-space: nowrap; }
 
-/* 世界头图 */
-.wthumb {
-  width: 26px;
-  height: 26px;
-  object-fit: cover;
-  border-radius: 5px;
-  border: 1px solid var(--border);
-  flex: none;
-  vertical-align: middle;
-}
+.wthumb { width: 26px; height: 26px; object-fit: cover; border-radius: 5px; border: 1px solid var(--border); flex: none; vertical-align: middle; }
 
-.bio-text {
-  color: var(--text-dim);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-  min-width: 0;
-  flex: 0 1 auto;
-}
-/* 移动端：简介变更允许换行完整显示（父级 .c-detail 已 wrap），避免长文本横向溢出 */
-@media (max-width: 899px) {
-  .bio-text { white-space: normal; overflow: visible; text-overflow: clip; word-break: break-word; }
-  /* C1 触控目标：世界链接行内元素加大点击区域（16px→inline-flex + padding，min-height 32 达标） */
-  .world-link { display: inline-flex; align-items: center; padding: 4px 8px; min-height: 32px; }
-}
+.bio-text { color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; min-width: 0; flex: 0 1 auto; cursor: pointer; }
 
-/* 通知：消息内容（可点击打开群组） */
-.noti-msg {
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-}
-.noti-msg-link {
-  color: var(--accent-2);
-  cursor: pointer;
-  padding: 1px 6px;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--accent-2) 8%, transparent);
-}
+.noti-msg { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.noti-msg-link { color: var(--accent-2); cursor: pointer; padding: 1px 6px; border-radius: 5px; background: color-mix(in srgb, var(--accent-2) 8%, transparent); }
 .noti-msg-link:hover { background: color-mix(in srgb, var(--accent-2) 20%, transparent); }
-
-/* "通知已读：内容" 同一行整体 */
-.noti-read-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  cursor: pointer;
-  padding: 1px 6px;
-  border-radius: 5px;
-}
+.noti-read-wrap { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; padding: 1px 6px; border-radius: 5px; }
 .noti-read-wrap .dim { flex: none; }
-.noti-msg-inline {
-  color: var(--text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+.noti-msg-inline { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .noti-read-wrap.noti-msg-link { color: var(--accent-2); background: color-mix(in srgb, var(--accent-2) 8%, transparent); }
 .noti-read-wrap.noti-msg-link:hover { background: color-mix(in srgb, var(--accent-2) 20%, transparent); }
 .noti-read-wrap.noti-msg-link .noti-msg-inline { color: var(--accent-2); }
 
 .feed-more { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 0; }
 .feed-end { font-size: 11px; color: var(--text-dim); opacity: 0.7; }
+.feed-more-err { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 0; color: var(--text-dim); font-size: 12.5px; }
+.feed-sentinel { height: 1px; width: 100%; }
 
-/* B3 展开详情 */
-.ev-chev { display: none; }
+/* Expanded detail */
+.ev-chev { display: inline-flex; align-items: center; justify-content: center; font-size: 11px; color: var(--text-dim); opacity: 0.28; transition: opacity 0.14s, color 0.14s; }
+.ev-row:hover .ev-chev { opacity: 0.85; color: var(--text); }
+.ev-row.open .ev-chev { opacity: 1; color: var(--accent); }
 .ev-detail {
   grid-column: 1 / -1;
   display: grid;
@@ -1080,6 +909,7 @@ onUnmounted(() => {
   padding: 9px 12px;
   margin: 4px 0 2px;
   font-size: 11.5px;
+  cursor: default;
 }
 .ed-cell { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .ed-cell > span { color: var(--text-dim); font-size: 10.5px; flex: none; }
@@ -1088,71 +918,16 @@ onUnmounted(() => {
 .ed-id { font-size: 10.5px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ed-perms { font-size: 10.5px; color: var(--text-dim); line-height: 1.6; overflow-wrap: anywhere; }
 .ed-link { color: var(--accent-2); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ev-detail :deep(.p-button.p-button-icon-only) { width: 24px; height: 24px; min-width: 24px; min-height: 24px; padding: 0; flex: none; }
-.ed-actions {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding-top: 6px;
-  margin-top: 2px;
-  border-top: 1px dashed var(--border-soft);
-}
+.ed-actions { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding-top: 6px; margin-top: 2px; border-top: 1px dashed var(--border-soft); }
 
-@media (min-width: 900px) {
-  .feed-table {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    overflow: clip;
-  }
-  .ev-daysep {
-    padding: 8px 12px 4px;
-    margin: 0;
-  }
-  .ev-chev {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 11px;
-    color: var(--text-dim);
-    opacity: 0.28;
-    transition: opacity 0.14s, color 0.14s;
-  }
-  .ev-row:hover .ev-chev {
-    opacity: 0.85;
-    color: var(--text);
-  }
-  .ev-row.open .ev-chev {
-    opacity: 1;
-    color: var(--accent);
-  }
-}
-
-/* 移动端：卡片化 */
 @media (max-width: 899px) {
-  .feed-head { flex-wrap: wrap; row-gap: 4px; }
   .ft-head { display: none; }
-  .ft-row { gap: 8px; }
-  /* 筛选 chips 移动端尺寸走全局（style.css @media .chip） */
-  .search-input { font-size: 12.5px; }
-  /* C1 触控目标：加载更多按钮移动端加大（30px→36px） */
-  .feed-more :deep(.p-button) { min-height: 36px; padding: 6px 16px; }
-  /* 右上角计数三段在手机上收窄（完整值在 title 提示） */
-  .feed-count { font-size: 10px; max-width: 56%; }
-  /* B1：类型筛选 chips 单行横向滚动，不再全宽换行占半屏 */
-  .ft-chips {
-    order: 3;
-    flex-basis: 100%;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: 3px;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-  .ft-chips::-webkit-scrollbar { display: none; }
-  .ft-search { max-width: none; width: 100%; height: 36px; }
+  .feed-search { max-width: none; flex-basis: 100%; }
+  .feed-table { background: transparent; border: 0; padding: 0; overflow: visible; }
+  .c-detail { flex-wrap: wrap; overflow: visible; padding-top: 3px; border-top: 1px dashed var(--border-soft); grid-area: detail; }
+  .c-detail > * { flex: 0 1 auto; }
+  .bio-text { white-space: normal; overflow: visible; text-overflow: clip; word-break: break-word; }
+  .world-link { display: inline-flex; align-items: center; padding: 4px 8px; min-height: 32px; }
   .ev-row {
     grid-template-columns: 1fr auto auto;
     grid-template-areas:
@@ -1161,22 +936,15 @@ onUnmounted(() => {
     gap: 5px 8px;
     padding: 9px 10px;
     border: 1px solid var(--border-soft);
-    border-radius: var(--radius);
+    border-radius: var(--r-md);
     margin-bottom: 7px;
     background: var(--surface);
+    cursor: default;
   }
-  /* 第一行：玩家(左) ｜ 时间+日期竖排(中) ｜ 类型(右) */
-  .c-time { grid-area: time; align-self: center; white-space: nowrap; font-size: 12px; text-align: center; }
+  .c-time { grid-area: time; align-self: center; white-space: nowrap; text-align: center; }
   .c-type { grid-area: type; justify-self: end; align-self: center; }
-  .c-player { grid-area: player; align-self: center; min-width: 0; min-height: 32px; }
-  /* 第二行：详情全宽 */
-  .c-detail { grid-area: detail; padding-top: 3px; border-top: 1px dashed var(--border-soft); }
-  /* 移动端禁用展开：隐藏 chevron、去掉手型与展开高亮 */
-  .ev-chev { display: none !important; }
-  .ev-row { cursor: default; }
+  .c-player { grid-area: player; align-self: center; min-height: 32px; }
+  .ev-chev { display: none; }
   .ev-row.open { background: var(--surface); box-shadow: none; }
 }
-
-/* 2026-09-22 评审 💡：模板引用了 .feed-more-err 但样式表没定义 ⇒ 补上 ✓ */
-.feed-more-err { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 0; color: var(--text-dim); font-size: 12.5px; }
 </style>

@@ -112,7 +112,10 @@ describe('UserDialog 不得调用未定义的标识符（生产事故回归）',
     const BUILTIN = new Set(['function','return','typeof','catch','switch','parseInt','parseFloat','isNaN','setTimeout','clearTimeout','encodeURIComponent','decodeURIComponent','JSON','Object','Array','Number','String','Boolean','Math','Date','Promise','require','fetch','console','undefined','if','for','while']);
     const missing = new Set();
     // 只扫脚本区（<style> 里的 translateY/repeat/minmax 是 CSS 函数，不是 JS 标识符）
-    const scriptOnly = (dialogSrc.match(/<script setup>([\s\S]*?)<\/script>/) || [, ''])[1];
+    // Strip comments too: prose such as "branches (non-friend)" is not a call site.
+    const scriptOnly = (dialogSrc.match(/<script setup>([\s\S]*?)<\/script>/) || [, ''])[1]
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
     for (const m of scriptOnly.matchAll(CALL)) {
       const name = m[1];
       if (BUILTIN.has(name)) continue;

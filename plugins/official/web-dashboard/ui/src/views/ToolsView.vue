@@ -2,13 +2,20 @@
 import { ref, computed, onMounted } from 'vue';
 import { get } from '../api.js';
 import { fmtMin } from '../utils.js';
-import { store, setView, openUser, openWorld, openAvatar, openGroup, copyText } from '../store.js';
+import { store, load, setView, openUser, openWorld, openAvatar, openGroup, openInstance } from '../store.js';
 import { toast } from '../toast.js';
 import { cleanList } from '../utils/listShapes.js';
+import UiPageHeader from '../components/ui/UiPageHeader.vue';
+import UiButton from '../components/ui/UiButton.vue';
+import UiSearchInput from '../components/ui/UiSearchInput.vue';
+import UiBadge from '../components/ui/UiBadge.vue';
+import UiStatCard from '../components/ui/UiStatCard.vue';
+import UiStatePanel from '../components/ui/UiStatePanel.vue';
 
-// 工具：快捷入口 + 手动同步 + ID 跳转 + 本周常去世界
+// AI Agent note: toolbox = quick jump launcher + shortcut grid + data sync + 7-day world overview.
 const syncing = ref(false);
-const idInput = ref('');
+const refreshingAll = ref(false);
+const jumpInput = ref('');
 const topWorlds = ref(null);
 const loadingWorlds = ref(false);
 const loadErr = ref('');
@@ -20,14 +27,58 @@ const QUICK_NAV = [
   { view: 'open', icon: 'pi-external-link', title: '直达打开', desc: '粘贴 ID、实例串或链接直达弹窗' },
   { view: 'search', icon: 'pi-search', title: '全站搜索', desc: '搜索玩家、世界、模型与群组' },
   { view: 'logs', icon: 'pi-history', title: '服务日志', desc: '排查连接状态与运行期日志' },
-  { view: 'moderation', icon: 'pi-ban', title: '屏蔽管理', desc: '管理黑名单与静音玩家列表' },
+  { view: 'moderation', icon: 'pi-ban', title: '玩家管理', desc: '管理已屏蔽与已静音玩家列表' },
 ];
+
+// Resolve a pasted ID / instance string / web link to an entity kind.
+function resolveJump(raw) {
+  const t = String(raw || '').trim();
+  if (!t) return { kind: 'empty', id: '' };
+  const launchWorld = t.match(/[?&]worldId=(wrld_[a-f0-9-]+)/i);
+  const launchInst = t.match(/[?&]instanceId=([^&#\s]+)/i);
+  if (launchWorld && launchInst) {
+    let inst = launchInst[1];
+    try { inst = decodeURIComponent(inst); } catch { /* keep raw instance id when percent-decoding fails */ }
+    return { kind: 'instance', id: `${launchWorld[1]}:${inst}` };
+  }
+  const instMatch = t.match(/wrld_[a-f0-9-]+:[^\s&#]+/i);
+  if (instMatch) return { kind: 'instance', id: instMatch[0] };
+  const idMatch = t.match(/(usr|wrld|avtr|grp)_[a-f0-9-]+/i);
+  if (idMatch) {
+    const id = idMatch[0];
+    if (id.startsWith('usr_')) return { kind: 'user', id };
+    if (id.startsWith('wrld_')) return { kind: 'world', id };
+    if (id.startsWith('avtr_')) return { kind: 'avatar', id };
+    if (id.startsWith('grp_')) return { kind: 'group', id };
+  }
+  return { kind: 'unknown', id: '' };
+}
+
+function jump() {
+  const t = jumpInput.value.trim();
+  if (!t) {
+    toast('请先粘贴 VRChat ID、实例串或链接', 'warn');
+    return;
+  }
+  const res = resolveJump(t);
+  if (res.kind === 'instance') openInstance(res.id);
+  else if (res.kind === 'user') openUser(res.id);
+  else if (res.kind === 'world') openWorld(res.id);
+  else if (res.kind === 'avatar') openAvatar(res.id);
+  else if (res.kind === 'group') openGroup(res.id);
+  else {
+    toast('未能直接识别，已转到链接与 ID 解析器', 'info');
+    setView('open');
+    return;
+  }
+  jumpInput.value = '';
+}
 
 async function syncNow() {
   if (syncing.value) return;
   syncing.value = true;
   try {
-    const f = await get('/api/dashboard/friends?limit=1000');  // issue #127：同步也全量
+    const f = await get('/api/dashboard/friends?limit=1000');
     if (f && Array.isArray(f.friends)) {
       store.friends = f.friends;
       toast(`已同步好友列表（${f.friends.length} 人）`, 'success');
@@ -35,35 +86,23 @@ async function syncNow() {
       throw new Error('响应格式异常');
     }
   } catch (e) {
-    toast('同步失败：' + (e.message || e), 'error');
+    toast('同步失败：' + ((e && e.message) || e), 'error');
   } finally {
     syncing.value = false;
   }
 }
 
-// 从输入提取 ID（支持纯 ID 或 vrchat.com 网页链接）
-const parsed = computed(() => {
-  const t = idInput.value.trim();
-  const m = t.match(/(usr|wrld|avtr|grp)_[a-f0-9-]+/i);
-  return m ? m[0] : '';
-});
-const link = computed(() => {
-  if (!parsed.value) return '';
-  const type = parsed.value.slice(0, 4);
-  const map = { usr: 'user', wrld: 'world', avtr: 'avatar', grp: 'group' };
-  return `https://vrchat.com/home/${map[type]}/${parsed.value}`;
-});
-
-function openById() {
-  if (!parsed.value) {
-    toast('未能识别有效的 VRChat ID', 'warn');
-    return;
+async function refreshAll() {
+  if (refreshingAll.value) return;
+  refreshingAll.value = true;
+  try {
+    await Promise.all([load(true), loadTopWorlds()]);
+    toast('已刷新面板数据', 'success');
+  } catch (e) {
+    toast('刷新失败：' + ((e && e.message) || e), 'error');
+  } finally {
+    refreshingAll.value = false;
   }
-  const id = parsed.value;
-  if (id.startsWith('usr_')) openUser(id);
-  else if (id.startsWith('wrld_')) openWorld(id);
-  else if (id.startsWith('avtr_')) openAvatar(id);
-  else if (id.startsWith('grp_')) openGroup(id);
 }
 
 async function loadTopWorlds() {
@@ -115,144 +154,157 @@ async function loadTopWorlds() {
   }
 }
 
+const totalVisits = computed(() => (topWorlds.value || []).reduce((s, w) => s + (w.visits || 0), 0));
+const totalMinutes = computed(() => (topWorlds.value || []).reduce((s, w) => s + (w.minutes || 0), 0));
+
 onMounted(loadTopWorlds);
 </script>
 
 <template>
-  <div class="tw">
-    <div class="tl-head">
-      <h2><i class="pi pi-wrench"></i> 工具</h2>
-      <span class="tl-sub ui-page-sub">快捷入口 · 手动同步与 ID 跳转</span>
-      <span class="tl-status ui-badge-cnt">
-        在线 {{ onlineFriendsCount }} / {{ totalFriendsCount }} · WS {{ store.wsStatus || '—' }} · SSE {{ store.sseStatus === 'connected' ? '已连接' : '重连中' }}
-      </span>
-    </div>
+  <div class="ui-page" data-view-ready="tools">
+    <UiPageHeader
+      title="工具箱"
+      icon="pi-wrench"
+      subtitle="常用巡检快捷入口、VRChat ID 直达跳转与近 7 日概览"
+    >
+      <template #actions>
+        <UiBadge tone="neutral" mono>
+          在线 {{ onlineFriendsCount }} / {{ totalFriendsCount }} · WS {{ store.wsStatus || '—' }} · SSE {{ store.sseStatus === 'connected' ? '已连接' : '重连中' }}
+        </UiBadge>
+      </template>
+    </UiPageHeader>
 
-    <div class="tl-nav-grid" role="navigation" aria-label="快捷工具入口">
-      <button
-        v-for="item in QUICK_NAV"
-        :key="item.view"
-        type="button"
-        class="tl-nav-card"
-        @click="setView(item.view)"
-      >
-        <span class="tl-nav-ico"><i class="pi" :class="item.icon" aria-hidden="true"></i></span>
-        <div class="tl-nav-body">
-          <b class="tl-nav-title">{{ item.title }}</b>
-          <small class="tl-nav-desc">{{ item.desc }}</small>
+    <section class="ui-card ui-section" aria-labelledby="tl-jump-title">
+      <div class="ui-section-head">
+        <h2 id="tl-jump-title" class="tl-title"><i class="pi pi-bolt" aria-hidden="true"></i> 快速跳转</h2>
+        <span class="tl-sub">支持 usr_ / wrld_ / grp_ / avtr_ ID、房间实例串与 vrchat.com 链接</span>
+      </div>
+      <div class="tl-jump-row">
+        <div class="tl-jump-input">
+          <UiSearchInput
+            v-model="jumpInput"
+            size="md"
+            icon="pi-link"
+            placeholder="粘贴 usr_ / wrld_ / grp_ / avtr_ ID 或实例串直达详情…"
+            aria-label="VRChat ID 或实例串"
+            @submit="jump"
+          />
         </div>
-        <i class="pi pi-angle-right tl-nav-arrow" aria-hidden="true"></i>
-      </button>
-    </div>
-
-    <div class="tw-grid">
-      <div class="tcard">
-        <h3><i class="pi pi-sync"></i> 手动同步</h3>
-        <p>向后端请求全量好友状态同步（刷新右侧好友栏与好友数据）。动态数据本身由实时事件推送，一般无需手动。</p>
-        <Button label="立即同步" icon="pi pi-sync" size="small" :loading="syncing" @click="syncNow" />
+        <UiButton variant="primary" size="md" icon="pi-arrow-right" @click="jump">跳转</UiButton>
       </div>
+    </section>
 
-      <div class="tcard">
-        <h3><i class="pi pi-external-link"></i> ID 跳转与链接</h3>
-        <p>粘贴 VRChat ID（<code>usr_</code> / <code>wrld_</code> / <code>avtr_</code> / <code>grp_</code>）或网页链接，可打开资料弹窗或复制标准链接。</p>
-        <div class="trow">
-          <input v-model="idInput" placeholder="粘贴 ID 或链接…" class="t-input" aria-label="VRChat ID 输入" @keydown.enter="openById" />
-          <Button label="打开" icon="pi pi-arrow-right" size="small" @click="openById" :disabled="!parsed" />
+    <section class="ui-section" aria-labelledby="tl-nav-title">
+      <div class="ui-section-head">
+        <h2 id="tl-nav-title" class="tl-title"><i class="pi pi-th-large" aria-hidden="true"></i> 快捷入口与数据同步</h2>
+        <div class="ui-toolbar-row">
+          <UiButton icon="pi-sync" :loading="syncing" @click="syncNow">同步好友</UiButton>
+          <UiButton icon="pi-refresh" :loading="refreshingAll" @click="refreshAll">刷新全部数据</UiButton>
         </div>
-        <div v-if="link" class="tlink">
-          <code class="t-code">{{ link }}</code>
-          <Button icon="pi pi-copy" text rounded size="small" aria-label="复制链接" title="复制链接" @click="copyText(link)" />
-        </div>
-        <div v-else class="t-hint">支持格式：usr_xxx / wrld_xxx / avtr_xxx / grp_xxx</div>
       </div>
-    </div>
-
-    <section class="tl-sec" aria-labelledby="tl-top-worlds-title">
-      <div class="tl-sec-head">
-        <h3 id="tl-top-worlds-title"><i class="pi pi-globe" aria-hidden="true"></i> 本周常去世界</h3>
-        <span class="tl-sec-sub">近 7 天到访时长排行</span>
-        <Button size="small" text icon="pi pi-refresh" :loading="loadingWorlds" title="刷新" aria-label="刷新本周常去世界" @click="loadTopWorlds" />
-      </div>
-
-      <div v-if="loadingWorlds && topWorlds === null" class="loading-mini">
-        <ProgressSpinner style="width:28px;height:28px" strokeWidth="4" />
-      </div>
-      <div v-else-if="loadErr" role="status" class="empty">
-        <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
-        加载常去世界失败：{{ loadErr }}
-        <div class="tl-retry"><Button size="small" icon="pi pi-refresh" label="重试" :loading="loadingWorlds" @click="loadTopWorlds" /></div>
-      </div>
-      <div v-else-if="!topWorlds || !topWorlds.length" class="empty">
-        <i class="pi pi-map empty-icon" aria-hidden="true"></i>
-        本周暂无世界到访记录——在 VRChat 进入任意世界后会自动累计到此处
-      </div>
-      <div v-else class="tl-world-grid">
+      <div class="ui-grid-cards" role="navigation" aria-label="快捷工具入口">
         <div
-          v-for="(w, idx) in topWorlds"
-          :key="w.worldId || idx"
-          class="tw-world-card"
-          v-clickable="() => w.worldId && openWorld(w.worldId)"
+          v-for="item in QUICK_NAV"
+          :key="item.view"
+          class="ui-card ui-card-interactive tl-nav"
+          v-clickable="() => setView(item.view)"
         >
-          <div class="tw-thumb-wrap">
-            <img
-              v-if="w.imageUrl"
-              :src="w.imageUrl"
-              :alt="w.name"
-              class="tw-thumb"
-              loading="lazy"
-              @error="(e) => { e.target.style.display = 'none'; }"
-            />
-            <div v-else class="tw-thumb tw-thumb-empty"><i class="pi pi-globe" aria-hidden="true"></i></div>
-            <span class="tw-rank" :class="{ 'tw-rank-top': idx < 3 }">#{{ idx + 1 }}</span>
+          <span class="tl-nav-ico"><i class="pi" :class="item.icon" aria-hidden="true"></i></span>
+          <div class="tl-nav-body">
+            <b class="tl-nav-title">{{ item.title }}</b>
+            <small class="tl-nav-desc">{{ item.desc }}</small>
           </div>
-          <div class="tw-wbody">
-            <b class="tw-wname" :title="w.name">{{ w.name }}</b>
-            <div class="tw-wpills">
-              <span class="tw-pill">{{ w.visits || 0 }} 次</span>
-              <span class="tw-pill">{{ fmtMin(w.minutes) || '0 分钟' }}</span>
+          <i class="pi pi-angle-right tl-nav-arrow" aria-hidden="true"></i>
+        </div>
+      </div>
+    </section>
+
+    <section class="ui-section" aria-labelledby="tl-world-title">
+      <div class="ui-section-head">
+        <h2 id="tl-world-title" class="tl-title"><i class="pi pi-globe" aria-hidden="true"></i> 近 7 日世界到访</h2>
+        <UiButton icon="pi-refresh" :loading="loadingWorlds" title="刷新近 7 日世界到访" @click="loadTopWorlds">刷新</UiButton>
+      </div>
+
+      <UiStatePanel v-if="loadingWorlds && topWorlds === null" state="loading" compact title="正在加载世界到访概览…" />
+      <UiStatePanel
+        v-else-if="loadErr && topWorlds === null"
+        state="error"
+        compact
+        title="加载常去世界失败"
+        :description="loadErr"
+        @retry="loadTopWorlds"
+      />
+      <template v-else>
+        <div v-if="loadErr" class="tl-warn" role="alert">
+          <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+          <span>刷新失败，当前为上次加载的数据：{{ loadErr }}</span>
+        </div>
+        <UiStatePanel
+          v-if="!topWorlds || !topWorlds.length"
+          state="empty"
+          compact
+          icon="pi-map"
+          title="本周暂无世界到访记录"
+          description="在 VRChat 进入任意世界后会自动累计到此处。"
+        />
+        <template v-else>
+          <div class="ui-grid-cards tl-stats">
+            <UiStatCard label="常去世界数" :value="topWorlds.length" icon="pi-globe" />
+            <UiStatCard label="累计到访" :value="totalVisits + ' 次'" icon="pi-sign-in" tone="info" />
+            <UiStatCard label="累计时长" :value="fmtMin(totalMinutes) || '0 分钟'" icon="pi-clock" tone="success" />
+          </div>
+          <div class="tl-world-grid">
+            <div
+              v-for="(w, idx) in topWorlds"
+              :key="w.worldId || idx"
+              class="ui-card ui-card-interactive tl-world"
+              v-clickable="() => w.worldId && openWorld(w.worldId)"
+            >
+              <div class="tl-thumb-wrap">
+                <img
+                  v-if="w.imageUrl"
+                  :src="w.imageUrl"
+                  :alt="w.name"
+                  class="tl-thumb"
+                  loading="lazy"
+                  @error="(e) => { e.target.style.display = 'none'; }"
+                />
+                <div v-else class="tl-thumb tl-thumb-empty"><i class="pi pi-globe" aria-hidden="true"></i></div>
+                <span class="tl-rank" :class="{ 'is-top': idx < 3 }">#{{ idx + 1 }}</span>
+              </div>
+              <div class="tl-wbody">
+                <b class="tl-wname" :title="w.name">{{ w.name }}</b>
+                <div class="tl-wpills">
+                  <UiBadge tone="neutral" mono>{{ w.visits || 0 }} 次</UiBadge>
+                  <UiBadge tone="neutral" mono>{{ fmtMin(w.minutes) || '0 分钟' }}</UiBadge>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      </div>
+        </template>
+      </template>
     </section>
   </div>
 </template>
 
 <style scoped>
-.tw { padding: 4px; }
-.tl-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-.tl-sub { flex: 1; min-width: 120px; }
-.tl-status { white-space: nowrap; }
+.tl-title { margin: 0; font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+.tl-title .pi { color: var(--accent); }
+.tl-sub { font-size: 11.5px; color: var(--text-dim); }
+.tl-jump-row { display: flex; align-items: center; gap: 10px; }
+.tl-jump-input { flex: 1; min-width: 0; }
 
-.tl-nav-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 10px;
-  margin-bottom: 14px;
-}
-.tl-nav-card {
+.tl-nav {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  color: inherit;
-  text-align: left;
   cursor: pointer;
-  transition: border-color 0.14s, background 0.14s, transform 0.12s, box-shadow 0.14s;
-}
-.tl-nav-card:hover {
-  border-color: var(--accent);
-  background: var(--surface-2);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px var(--shadow-soft);
 }
 .tl-nav-ico {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   background: color-mix(in srgb, var(--accent) 14%, var(--surface-2));
   color: var(--accent);
   display: inline-flex;
@@ -265,87 +317,30 @@ onMounted(loadTopWorlds);
 .tl-nav-title { display: block; font-size: 13px; font-weight: 600; }
 .tl-nav-desc { display: block; font-size: 11px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tl-nav-arrow { color: var(--text-dim); font-size: 12px; flex: none; transition: color 0.12s, transform 0.12s; }
-.tl-nav-card:hover .tl-nav-arrow { color: var(--accent); transform: translateX(2px); }
+.tl-nav:hover .tl-nav-arrow { color: var(--accent); transform: translateX(2px); }
 
-.tw-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 16px; }
-.tcard {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 14px 16px;
-  transition: border-color 0.14s, transform 0.12s, box-shadow 0.14s;
-}
-.tcard:hover {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-  transform: translateY(-1px);
-  box-shadow: 0 4px 14px var(--shadow-soft);
-}
-.tcard h3 { font-size: 13px; font-weight: 700; margin: 0 0 8px; display: flex; align-items: center; gap: 6px; }
-.tcard h3 .pi { color: var(--accent); }
-.tcard p { font-size: 12px; color: var(--text-dim); margin: 0 0 12px; line-height: 1.6; }
-.tcard code { font-family: var(--font-mono, monospace); background: var(--surface-2); padding: 1px 5px; border-radius: 4px; font-size: 11px; }
-.trow {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 2px 0 10px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-.trow:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
-}
-.t-input { flex: 1; min-width: 0; height: 100%; padding: 0; }
-.tlink { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
-.t-code { font-size: 11px; background: var(--surface-2); border-radius: 6px; padding: 5px 8px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
-.t-hint { font-size: 11px; color: var(--text-dim); margin-top: 10px; }
-
-.tl-sec {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 14px 16px;
-}
-.tl-sec-head {
+.tl-warn {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 12%, var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--warn) 30%, var(--border));
+  border-radius: var(--r-sm);
 }
-.tl-sec-head h3 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.tl-sec-head h3 .pi { color: var(--accent); }
-.tl-sec-sub { font-size: 11px; color: var(--text-dim); flex: 1; }
-.tl-retry { margin-top: 10px; }
-
+.tl-stats { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 .tl-world-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   gap: 10px;
 }
-.tw-world-card {
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  overflow: hidden;
-  cursor: pointer;
-  transition: border-color 0.12s, transform 0.12s;
-}
-.tw-world-card:hover { border-color: var(--accent); transform: translateY(-1px); }
-.tw-thumb-wrap { position: relative; aspect-ratio: 16 / 9; background: var(--surface-3); overflow: hidden; }
-.tw-thumb { width: 100%; height: 100%; object-fit: cover; display: block; }
-.tw-thumb-empty { display: flex; align-items: center; justify-content: center; color: var(--text-dim); font-size: 20px; }
-.tw-rank {
+.tl-world { padding: 0; overflow: hidden; cursor: pointer; }
+.tl-thumb-wrap { position: relative; aspect-ratio: 16 / 9; background: var(--surface-3); overflow: hidden; }
+.tl-thumb { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tl-thumb-empty { display: flex; align-items: center; justify-content: center; color: var(--text-dim); font-size: 20px; }
+.tl-rank {
   position: absolute;
   top: 6px;
   left: 6px;
@@ -356,12 +351,9 @@ onMounted(loadTopWorlds);
   background: var(--overlay-soft);
   color: var(--on-overlay);
 }
-.tw-rank.tw-rank-top {
-  background: var(--accent-solid);
-  color: var(--on-accent);
-}
-.tw-wbody { padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
-.tw-wname {
+.tl-rank.is-top { background: var(--accent-solid); color: var(--on-accent); }
+.tl-wbody { padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.tl-wname {
   font-size: 12px;
   font-weight: 600;
   display: block;
@@ -369,13 +361,8 @@ onMounted(loadTopWorlds);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.tw-wpills { display: flex; gap: 6px; flex-wrap: wrap; }
-.tw-pill {
-  font-size: 11px;
-  color: var(--text-dim);
-  background: var(--surface);
-  border: 1px solid var(--border-soft);
-  border-radius: 999px;
-  padding: 1px 8px;
+.tl-wpills { display: flex; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .tl-jump-row { flex-direction: column; align-items: stretch; }
 }
 </style>

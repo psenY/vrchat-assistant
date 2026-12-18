@@ -8,13 +8,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const UI_SRC = path.join(ROOT, 'plugins/official/web-dashboard/ui/src');
 
 describe('web-dashboard UI swarm fixes (C5–C7)', () => {
-  it('C5: InstanceDialog 与 PlayersView 的 Avatar 必须使用 avatarLabel', () => {
+  it('C5: InstanceDialog 与 PlayersView 使用 UiAvatar 并传 name，不再手写 displayName 缩写 :label', () => {
     const inst = readFileSync(path.join(UI_SRC, 'components/InstanceDialog.vue'), 'utf8');
     const players = readFileSync(path.join(UI_SRC, 'views/PlayersView.vue'), 'utf8');
     assert.doesNotMatch(inst, /:label="\(u\.displayName/);
-    assert.match(inst, /:label="avatarLabel\(u\.avatarUrl,\s*u\.displayName\)"/);
+    assert.match(inst, /<UiAvatar[^>]*:src="u\.avatarUrl"[^>]*:name="u\.displayName"/);
     assert.doesNotMatch(players, /:label="\(p\.displayName/);
-    assert.match(players, /:label="avatarLabel\(p\.userIcon \|\| p\.avatarUrl,\s*p\.displayName\)"/);
+    assert.match(players, /<UiAvatar[\s\S]*?:src="p\.userIcon \|\| p\.avatarUrl \|\| ''"[\s\S]*?:name="p\.displayName \|\| '\?'"/);
   });
 
   it('C6: InstanceDialog / QuickSearch / PrintsView / BoothView / GroupDialog 竞态与弹窗修复', () => {

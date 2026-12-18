@@ -69,7 +69,14 @@ export function listTrackedFiles(root) {
 }
 
 function readTextFile(absPath) {
-  const buf = fs.readFileSync(absPath);
+  let buf;
+  try {
+    buf = fs.readFileSync(absPath);
+  } catch (e) {
+    // Deleted in the working tree before commit; skip without failing.
+    if (e && e.code === 'ENOENT') return null;
+    throw e;
+  }
   // 二进制文件（含 NUL）跳过：只看源码文本
   if (buf.includes(0)) return null;
   return buf.toString('utf8');
