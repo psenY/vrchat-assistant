@@ -1,7 +1,16 @@
 # Dashboard 开发状态档案
 
 > 由 filesystem-context 技能（Plan Persistence 模式）维护。跨会话/上下文压缩后先读本文件恢复状态。
-> 最后更新：2026-11-24
+> 最后更新：2026-12-18
+
+## 2026-12-18 前端设计系统统一、核心视图重写与交互缺陷修复
+
+本轮围绕 `plugins/official/web-dashboard/ui` 完成设计系统原语统一、核心配置/工具视图重写、实测交互缺陷修复及五大详情弹窗规范化：
+
+- **基础设计系统与双层边框修复**：消除 `style.css` 内 `.sv-input/.ws-input/.bh-input/.ta-input/.rs-input` 覆盖造成的「框中框」双重边框与 `.fv-head` 字体泄漏，新增统一 `.ui-toolbar`/`.ui-search`/`.ui-search-ico`/`.ui-search-clear`/`.ui-badge-cnt` 原语；修复 `LoginView.vue` `--accent-solid` 对比度并升级视觉背景与品牌头部；规范 `App.vue` 侧栏图标去重（`groups` → `pi-sitemap`，`tracked` → `pi-user-plus` 对齐 `icon-semantics.test.js`）及 `QuickSearch.vue`。
+- **核心视图重写与实测缺陷修复**：重写 `SettingsView.vue`（可视化主题卡、开关、模式分段卡、中英文全量可点占位符胶囊及白名单误报修复）、`OpenView.vue`（VRCX ID/链接实时识别工作台）与 `ToolsView.vue`（快捷工具入口 + 本周常去世界排行卡片）；修复 `AvatarsView.vue` 按钮完全重叠遮挡、`PrintsView.vue` 重复弹窗按钮与重复样式、`WorldsView.vue` 0px 隐形 `.ws-bar` 时长条、`PlayersView.vue` & `GroupsView.vue` 复制按钮错位与嵌套 `<button>`、`EventsView.vue` 社区日历丢失「今晚/本周/本月」时间窗选择器、`RecommendView.vue` `.rc-legend` 错位，以及 `ChartsView.vue` / `WeeklyReportView.vue` / `XWorldsView.vue` / `SearchView.vue` / `FavoritesView.vue` / `TrackedView.vue` / `ModerationView.vue` / `LogsView.vue` 视觉海拔与统一过滤栏升级。
+- **五大详情弹窗统一与 `WorldDialog` 缺陷修复**：修复 `WorldDialog.vue` 照片 tab 监听遗漏 `.value`、`authorLoaded.value` 错判、切换世界未重置瞬态状态、备注未回显及热度 Emoji 违例，统一 `UserDialog`/`WorldDialog`/`GroupDialog`/`AvatarDialog`/`InstanceDialog` 的 `.facts` 信息网格与 `min(Xpx, 92vw)` 宽度规范。
+- **全量验证结果**：`plugins/official/web-dashboard/ui` Vitest 护栏 204/211 通过（0 项跨平台失败，余下 7 个为 Windows 环境下的 Linux shell/python3 脚本用例，已通过 ESM 脚本核对 `VIEW_READY` 23/23 全命中），Vite 生产包构建 1,153.36 kB 通过，根套件 `618 pass / 0 fail / 3 skipped`，`check-deident` 0 命中，`check-doc-drift` 无漂移。
 
 ## 2026-11-24 一次差点被骗过去的验收（工具坑，值得记）
 

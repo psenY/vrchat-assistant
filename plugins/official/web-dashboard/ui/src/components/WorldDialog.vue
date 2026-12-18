@@ -42,6 +42,17 @@ async function load() {
   history.value = null;
   liveInst.value = null;
   activeTab.value = 'info';
+  authorWorlds.value = [];
+  authorLoaded = false;
+  authorLoading.value = false;
+  worldPrints.value = [];
+  printsLoaded = false;
+  photosLoading.value = false;
+  instResult.value = null;
+  noteText.value = '';
+  faved.value = false;
+  printsGuard.begin('');
+  authorGuard.begin('');
   // 复审 💡3：切换世界时旧响应可能晚到并覆盖新世界的数据（UserDialog 已修，这里同步）。
   // rec 同时校验序号与业务键 worldId：过期响应直接丢弃，loading 只由最新一次收尾。
   const rec = worldGuard.begin(modal.worldId);
@@ -66,7 +77,10 @@ async function load() {
     } catch (e) { fails.push(String((e && e.message) || e)); }
   };
   await Promise.all([
-    land(wq, (d) => { world.value = d; }),
+    land(wq, (d) => {
+      world.value = d;
+      noteText.value = d.note || '';
+    }),
     land(`/api/dashboard/world-history?worldId=${wqId}`, (d) => { history.value = d; }),
     // 实时实例（在线实例变化频繁，走独立实时端点）
     land(`/api/dashboard/world-instances?worldId=${wqId}`, (d) => { liveInst.value = d; }),
@@ -105,7 +119,7 @@ const infoFacts = computed(() => {
     { g: '数据', k: '收藏人数', v: ww.favorites ? ww.favorites.toLocaleString() : '—' },
     { g: '数据', k: '总游玩人次', v: ww.visits ? ww.visits.toLocaleString() : '—' },
     { g: '数据', k: '推荐人数', v: ww.recommendedCapacity ? `${ww.recommendedCapacity} (${ww.capacity || '?'})` : (ww.capacity ? `${ww.capacity} 人` : '—') },
-    { g: '数据', k: '热度', v: ww.heat ? '🔥'.repeat(Math.min(10, Math.max(1, ww.heat))) : '—' },
+    { g: '数据', k: '热度', v: ww.heat ? String(ww.heat) : '—' },
   ];
   return facts;
 });
@@ -279,7 +293,7 @@ async function loadWorldPrints() {
     if (printsGuard.isCurrent(rec)) photosLoading.value = false;
   }
 }
-watch(() => [activeTab, world.value && world.value.worldId], ([t]) => {
+watch(() => [activeTab.value, world.value && world.value.worldId], ([t]) => {
   if (t === 'photos') loadWorldPrints();
 });
 
@@ -290,7 +304,7 @@ let authorLoaded = false;
 async function loadAuthorWorlds() {
   const aid = world.value && world.value.authorId;
   if (!aid || authorLoading.value) return;
-  if (authorLoaded.value) return;
+  if (authorLoaded) return;
   // 竞态守卫（同上）：aid 在 await 前捕获了，但响应回来不校验 —— 切到别的世界后
   // 会把原作者的其它世界填进新世界的「作者世界」tab，并置 authorLoaded=true。
   const rec = authorGuard.begin(aid);
@@ -299,7 +313,7 @@ async function loadAuthorWorlds() {
     const r = await get('/api/dashboard/worlds-by-author?authorId=' + encodeURIComponent(aid) + '&limit=10');
     if (!authorGuard.isCurrent(rec)) return;
     authorWorlds.value = cleanList((r && r.worlds) || []);
-    authorLoaded.value = true;
+    authorLoaded = true;
   } catch (e) {
     if (!authorGuard.isCurrent(rec)) return;
     toast('加载作者世界失败：' + (e.message || e), 'error');
@@ -315,13 +329,15 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
   <Dialog v-model:visible="visible" :style="{ width: 'min(680px, 92vw)' }" :dismissable-mask="true" :modal="true" :maximizable="!store.isMobile" :closeOnEscape="true" aria-labelledby="wd-title-text">
     <template #header>
       <div class="wd-head">
-        <div class="wd-cover">
-          <img v-if="w.imageUrl" :src="w.imageUrl" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
-          <div v-else class="wd-cover-empty"><i class="pi pi-globe"></i></div>
-        </div>
+        <button v-if="w.imageUrl" type="button" class="wd-cover wd-cover-btn" title="查看大图" @click="openPreview(w.imageUrl)">
+          <img :src="w.imageUrl" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
+        </button>
+        <div v-else class="wd-cover wd-cover-empty"><i class="pi pi-globe"></i></div>
         <div class="wd-title">
-          <b id="wd-title-text">{{ w.name || w.worldId }}</b>
-          <Button icon="pi pi-copy" text size="small" rounded :aria-label="'复制世界名'" title="复制世界名" @click="copyText(w.name || w.worldId)" />
+          <div class="wd-name-row">
+            <b id="wd-title-text">{{ w.name || w.worldId }}</b>
+            <Button icon="pi pi-copy" text size="small" rounded :aria-label="'复制世界名'" title="复制世界名" @click="copyText(w.name || w.worldId)" />
+          </div>
           <div class="wd-sub">
             <span v-if="w.authorName" class="link" v-clickable="() => openUser({ userId: w.authorId || '', displayName: w.authorName })">{{ w.authorName }}</span>
             <Button v-if="w.authorId" size="small" text icon="pi pi-globe" label="其他世界" @click.stop="loadAuthorWorlds()" :loading="authorLoading" />
@@ -337,14 +353,16 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
             </button>
           </div>
         </div>
-        <Button :icon="faved ? 'pi pi-star-fill' : 'pi pi-star'" :severity="faved ? 'warn' : 'secondary'" size="small" text rounded :loading="favBusy" :title="faved ? '取消收藏' : '收藏'"
-          @click="toggleFav" />
-        <Button icon="pi pi-thumbs-up" size="small" text rounded :loading="rateBusy === 1" :title="'喜欢（影响推荐）'" :aria-label="'喜欢'"
-          @click="rateWorld(1)" />
-        <Button icon="pi pi-thumbs-down" size="small" text rounded :loading="rateBusy === -1" :title="'不喜欢'" :aria-label="'不喜欢'"
-          @click="rateWorld(-1)" />
-        <Button icon="pi pi-check" size="small" text rounded :loading="rateBusy === -2" :title="'标记已逛（减少推荐）'" :aria-label="'标记已逛'"
-          @click="markVisited()" />
+        <div class="wd-actions">
+          <Button :icon="faved ? 'pi pi-star-fill' : 'pi pi-star'" :severity="faved ? 'warn' : 'secondary'" size="small" text rounded :loading="favBusy" :title="faved ? '取消收藏' : '收藏'" :aria-label="faved ? '取消收藏' : '收藏'"
+            @click="toggleFav" />
+          <Button icon="pi pi-thumbs-up" size="small" text rounded :loading="rateBusy === 1" :title="'喜欢（影响推荐）'" :aria-label="'喜欢'"
+            @click="rateWorld(1)" />
+          <Button icon="pi pi-thumbs-down" size="small" text rounded :loading="rateBusy === -1" :title="'不喜欢'" :aria-label="'不喜欢'"
+            @click="rateWorld(-1)" />
+          <Button icon="pi pi-check" size="small" text rounded :loading="rateBusy === -2" :title="'标记已逛（减少推荐）'" :aria-label="'标记已逛'"
+            @click="markVisited()" />
+        </div>
       </div>
     </template>
 
@@ -379,7 +397,7 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
                 <small class="wp-date mono">{{ date(p.createdAt) }} {{ time(p.createdAt) }}</small>
               </button>
             </div>
-            <Dialog v-model:visible="wpPreviewOpen" :header="'照片 · ' + (wpPreview ? date(wpPreview.createdAt) + ' ' + time(wpPreview.createdAt) : '')" :modal="true" :style="{ width: 'min(92vw, 640px)' }" dismissable-mask @hide="wpPreview = null">
+            <Dialog v-model:visible="wpPreviewOpen" :header="'照片 · ' + (wpPreview ? date(wpPreview.createdAt) + ' ' + time(wpPreview.createdAt) : '')" :modal="true" :style="{ width: 'min(640px, 92vw)' }" dismissable-mask @hide="wpPreview = null">
               <img v-if="wpPreview && wpPreview.downloadUrl" :src="imgUrl(wpPreview.downloadUrl)" style="width:100%;border-radius:8px" alt="照片" @error="(e) => { e.target.style.display = 'none'; }" />
             </Dialog>
           </TabPanel>
@@ -465,7 +483,10 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
 
           <!-- 原始 JSON -->
           <TabPanel value="json">
-            <pre class="json-pre">{{ worldJson }}</pre>
+            <div class="json-box">
+              <Button icon="pi pi-copy" text size="small" rounded :aria-label="'复制 JSON'" title="复制 JSON" @click="copyText(worldJson)" style="position:absolute;top:6px;right:6px" />
+              <pre>{{ worldJson }}</pre>
+            </div>
           </TabPanel>
 
           <!-- 备注 -->
@@ -485,41 +506,47 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
 </template>
 
 <style scoped>
-.wd-head { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; }
-.wd-cover { width: 56px; height: 56px; border-radius: 10px; overflow: hidden; flex: none; background: var(--surface-3); }
+.wd-head { display: flex; align-items: flex-start; gap: 12px; width: 100%; min-width: 0; }
+.wd-cover { width: 56px; height: 56px; border-radius: 10px; overflow: hidden; flex: none; background: var(--surface-3); border: 1px solid var(--border); padding: 0; }
+.wd-cover-btn { cursor: pointer; display: block; transition: border-color 0.12s; }
+.wd-cover-btn:hover { border-color: var(--accent); }
 .wd-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.wd-cover-empty { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: var(--text-dim); }
+.wd-cover-empty { display: flex; align-items: center; justify-content: center; color: var(--text-dim); }
 .wd-title { flex: 1; min-width: 0; }
-.wd-title b { font-size: 14px; display: block; }
-.wd-sub { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 11.5px; color: var(--text-dim); flex-wrap: wrap; }
+.wd-name-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.wd-name-row b { font-size: 15px; line-height: 1.3; overflow-wrap: anywhere; }
+.wd-sub { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; color: var(--text-dim); flex-wrap: wrap; }
+.wd-actions { display: flex; align-items: center; gap: 2px; flex: none; }
 .link { color: var(--accent-2); cursor: pointer; }
 .link:hover { text-decoration: underline; }
-.wd-badge { padding: 0 7px; border-radius: 7px; font-size: 10.5px; line-height: 16px; }
+.wd-badge { padding: 1px 8px; border-radius: 999px; font-size: 11px; line-height: 16px; font-weight: 600; }
 .wd-badge.pub { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
 .wd-badge.priv { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
-.wd-heat { font-size: 11px; }
-.wd-ver { font-size: 10.5px; background: var(--surface-3); border-radius: 6px; padding: 0 6px; line-height: 15px; }
-.wd-desc { font-size: 12.5px; color: var(--text-dim); background: var(--surface-2); border-radius: 8px; padding: 10px; margin-bottom: 10px; line-height: 1.5; white-space: pre-wrap; max-height: 120px; overflow-y: auto; }
+.wd-heat { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; background: var(--surface-3); border: 1px solid var(--border-soft); border-radius: 999px; padding: 1px 7px; line-height: 16px; }
+.wd-ver { font-size: 11px; background: var(--surface-3); border: 1px solid var(--border-soft); border-radius: 999px; padding: 1px 7px; line-height: 16px; }
+.wd-desc { font-size: 12px; color: var(--text-dim); background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; line-height: 1.6; white-space: pre-wrap; max-height: 120px; overflow-y: auto; }
+.aw-item { background: var(--surface-2); border: 1px solid var(--border-soft); color: var(--text); cursor: pointer; text-align: left; transition: border-color 0.12s, background 0.12s; }
+.aw-item:hover { border-color: var(--accent); background: var(--surface-3); }
 /* .facts 已提到 style.css（同上） */
 /* .fact 已提到 style.css（同上） */
 .mono { font-family: ui-monospace, monospace; font-size: 11px; }
 .wd-local { margin-top: 12px; }
 .mini-list { display: flex; flex-direction: column; gap: 4px; }
-.mini-row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; cursor: pointer; font-size: 12.5px; }
+.mini-row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; cursor: pointer; font-size: 12px; }
 .mini-row:hover { background: var(--surface-2); }
 .mini-thumb { width: 26px; height: 26px; object-fit: cover; border-radius: 50%; flex: none; }
 .mini-name { font-weight: 600; }
 .mini-loc { font-size: 11px; margin-left: auto; }
-.inst-head { display: flex; gap: 14px; font-size: 11.5px; color: var(--text-dim); margin-bottom: 8px; }
+.inst-head { display: flex; gap: 14px; font-size: 12px; color: var(--text-dim); margin-bottom: 8px; }
 .inst-head span { display: inline-flex; align-items: center; gap: 4px; }
 .inst-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
-.inst-row { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border-soft); cursor: pointer; font-size: 12.5px; transition: border-color 0.12s, background 0.12s; }
-.inst-row:hover { border-color: var(--accent); background: var(--surface-2); }
+.inst-row { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border-soft); cursor: pointer; font-size: 12px; transition: border-color 0.12s, background 0.12s; }
+.inst-row:hover { border-color: var(--accent); background: var(--surface-3); }
 .inst-line1 { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .inst-line2 { display: flex; align-items: center; gap: 7px; padding-left: 20px; min-width: 0; }
 .inst-icon { flex: none; font-size: 12px; }
 .inst-type { font-weight: 600; flex: none; }
-.inst-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--accent-2); }
+.inst-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--accent-2); }
 .inst-owner { display: inline-flex; align-items: center; gap: 5px; flex: 1; min-width: 0; cursor: pointer; }
 .inst-owner:hover .inst-owner-name { color: var(--accent-2); }
 .inst-owner-av { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; flex: none; }
@@ -527,9 +554,10 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
 .inst-owner-name { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color 0.12s; }
 .inst-owner-no { font-size: 11px; color: var(--text-dim); }
 .inst-cnt { flex: none; font-size: 11px; color: var(--text); background: var(--surface-3); border-radius: 7px; padding: 1px 7px; line-height: 16px; }
-.inst-loc { flex: none; font-size: 10.5px; color: var(--text-dim); }
+.inst-loc { flex: none; font-size: 11px; color: var(--text-dim); }
 .wd-online-here { margin-top: 10px; }
-.json-pre { background: var(--surface-2); border-radius: 8px; padding: 10px; font-size: 11px; max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
+.json-box { position: relative; }
+.json-box pre { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 8px; padding: 12px; font-size: 11px; max-height: 420px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
 .wd-note-actions { display: flex; gap: 6px; margin-top: 8px; justify-content: flex-end; }
 
 
@@ -538,7 +566,7 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
    在模板里用了但 CSS 里从未定义（实测计算样式全是默认值：padding 0、font-size 13、无边框）。
    表现为「创建房间」四个字和下面的 chip 挤在一起，看不出是一个独立功能区。 */
 .inst-create {
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-soft);
   border-radius: 10px;
   padding: 12px 14px;
   margin-bottom: 14px;
@@ -551,11 +579,11 @@ const worldJson = computed(() => (world.value ? JSON.stringify(world.value, null
   font-size: 13px;
   font-weight: 600;
   color: var(--text);
-  margin-bottom: 10px;
+  margin: 0 0 10px;
 }
 .ic-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 .ic-row:last-child { margin-bottom: 0; }
-.ic-label { font-size: 11.5px; color: var(--text-dim); min-width: 28px; }
+.ic-label { font-size: 12px; color: var(--text-dim); min-width: 28px; }
 .ic-go { margin-left: auto; }
 .ic-result {
   display: flex;

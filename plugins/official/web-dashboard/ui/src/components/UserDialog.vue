@@ -511,8 +511,8 @@ const rawJson = computed(() => {
         <TabPanel value="activity">
           <!-- 同屏摘要：后端 pair-screen 早就返回，此前没有任何界面用到 -->
           <div v-if="pair && pair.matchCount" class="pair-sum">
-            最近 30 天同屏 <b>{{ pair.matchCount }}</b> 次 · 共 <b>{{ fmtMin(pair.totalMinutes) }}</b>
-            <span v-if="pair.worlds && pair.worlds.length"> · {{ pair.worlds.slice(0, 3).join('、') }}</span>
+            <i class="pi pi-users" aria-hidden="true"></i>
+            <span>最近 30 天同屏 <b>{{ pair.matchCount }}</b> 次 · 共 <b>{{ fmtMin(pair.totalMinutes) }}</b><span v-if="pair.worlds && pair.worlds.length"> · {{ pair.worlds.slice(0, 3).join('、') }}</span></span>
           </div>
           <div v-if="!events" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
           <div v-else-if="!events.length" class="empty" style="padding:16px">暂无活动记录——对方与你互动、或上线后会自动累积</div>
@@ -550,14 +550,15 @@ const rawJson = computed(() => {
 .ud-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; transform: translateY(0.5px); }
 .link { color: var(--accent-2); cursor: pointer; }
 .link:hover { text-decoration: underline; }
-.ud-loc { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text); margin-bottom: 10px; padding: 6px 10px; background: var(--surface-2); border-radius: 8px; }
-.ud-note { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); border-radius: 8px; padding: 6px 10px; margin-bottom: 10px; }
-.bio { font-size: 12.5px; color: var(--text-dim); background: var(--surface-2); border-radius: 8px; padding: 10px; white-space: pre-wrap; margin-bottom: 10px; }
+.ud-loc { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text); margin-bottom: 10px; padding: 8px 10px; background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 8px; }
+.ud-note { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; }
+.bio { font-size: 12px; color: var(--text-dim); background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; margin-bottom: 10px; line-height: 1.6; }
 /* .facts 已提到 style.css（两个弹窗一模一样） */
 /* .fact 已提到 style.css（2026-11-17：两个弹窗各写一份，gap 10 vs 12、溢出处理不同） */
-.ud-actions { display: flex; gap: 8px; margin-top: 12px; justify-content: flex-end; }
+.ud-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border-soft); justify-content: flex-end; }
 .memo-cell { display: flex; align-items: center; gap: 8px; justify-content: flex-end; flex: 1; }
-.memo-input { flex: 1; max-width: 360px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 5px 9px; font-size: 12.5px; }
+.memo-input { flex: 1; max-width: 360px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 5px 9px; font-size: 12px; }
+.memo-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
 
 /* 2026-09-22：玩家 ID 单占一行（两列宽），右侧带复制按钮 */
 .facts > .fact-wide { grid-column: 1 / -1; }
@@ -572,23 +573,29 @@ const rawJson = computed(() => {
 .fav-group-head { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--text-dim); margin-bottom: 6px; }
 .fav-vis { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 600; }
 .fav-group-count { font-size: 10.5px; color: var(--text-dim); background: var(--surface-3); border-radius: 8px; padding: 0 7px; line-height: 15px; }
-.world-card { background: var(--surface); border: 1px solid var(--border-soft); border-radius: 8px; overflow: hidden; cursor: pointer; transition: border-color 0.12s; }
-.world-card:hover { border-color: var(--accent); }
+.world-card { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 8px; overflow: hidden; cursor: pointer; transition: border-color 0.12s, background 0.12s, transform 0.12s, box-shadow 0.12s; }
+.world-card:hover { border-color: var(--accent); background: var(--surface-3); transform: translateY(-1px); box-shadow: 0 4px 12px var(--shadow-soft); }
 .world-img { width: 100%; height: 84px; object-fit: cover; display: block; background: var(--surface-3); }
 .world-img-empty { display: flex; align-items: center; justify-content: center; color: var(--text-dim); font-size: 20px; }
 .world-info { padding: 6px 8px; }
 .world-info b { display: block; font-size: 12px; }
 .ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.world-sub { display: flex; gap: 8px; font-size: 10.5px; margin-top: 2px; }
+.world-sub { display: flex; gap: 8px; font-size: 11px; margin-top: 2px; }
 .world-sub span { display: inline-flex; align-items: center; gap: 3px; }
 .pair-sum {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 12px;
   color: var(--text-dim);
-  padding: 6px 2px 8px;
-  border-bottom: 1px solid var(--border-soft);
-  margin-bottom: 8px;
+  padding: 8px 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  margin-bottom: 10px;
   overflow-wrap: anywhere;
 }
+.pair-sum .pi { color: var(--accent); flex: none; }
 .pair-sum b { color: var(--text); }
 .ev-list { display: flex; flex-direction: column; gap: 6px; }
 .ev-item { display: flex; align-items: center; gap: 8px; font-size: 12px; padding: 5px 0; border-bottom: 1px dashed var(--border-soft); }

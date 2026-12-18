@@ -92,6 +92,18 @@ const bannerUrl = computed(() => {
   return b.startsWith('file_') ? `https://api.vrchat.cloud/api/1/file/${b}/1/file` : b;
 });
 
+const iconUrl = computed(() => {
+  const m = store.groupModal;
+  const modalIcon = (m && typeof m === 'object' && m.iconUrl) ? m.iconUrl : '';
+  const raw = g.value.iconUrl || modalIcon || '';
+  return raw.startsWith('file_') ? `https://api.vrchat.cloud/api/1/file/${raw}/1/file` : raw;
+});
+
+function openVrcPage() {
+  if (!g.value || !g.value.groupId) return;
+  window.open(`https://vrchat.com/home/group/${g.value.groupId}`, '_blank', 'noopener');
+}
+
 const joinLabels = { open: '开放', invite: '邀请制', closed: '关闭', request: '申请制' };
 function joinLabel(s) { return joinLabels[s] || s || ''; }
 
@@ -122,20 +134,20 @@ function instInfo(inst) {
     </div>
     <div v-else-if="!g.groupId" class="empty" style="padding:20px">群组信息不可用——VRChat 接口未返回该群组（可能已解散或无权访问）</div>
     <div v-else class="gd">
-      <div v-if="bannerUrl" class="gd-banner"><img :src="imgUrl(bannerUrl)" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" /></div>
-      <div class="gd-title">
-        <h3>
-          {{ g.name || g.groupId }}
-          <Tag v-if="g.isVerified" value="已验证" severity="info" rounded />
-        </h3>
-        <div class="gd-meta">
-          <span v-if="g.shortCode" class="mono">{{ g.shortCode }}</span>
-          <span v-if="g.memberCount != null">{{ Number(g.memberCount).toLocaleString() }} 成员</span>
-          <span v-if="g.joinState">{{ joinLabel(g.joinState) }}</span>
-        </div>
-        <div class="gd-uid">
-          <span class="mono text-dim">{{ g.groupId }}</span>
-          <Button icon="pi pi-copy" text size="small" rounded :aria-label="'复制群组 ID'" @click="copyText(g.groupId)" />
+      <div class="gd-hero">
+        <div v-if="bannerUrl" class="gd-banner"><img :src="imgUrl(bannerUrl)" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" /></div>
+        <div class="gd-header" :class="{ 'has-banner': !!bannerUrl }">
+          <div class="gd-icon">
+            <img v-if="iconUrl" :src="imgUrl(iconUrl)" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
+            <i v-else class="pi pi-shield" aria-hidden="true"></i>
+          </div>
+          <div class="gd-title">
+            <h3>
+              {{ g.name || g.groupId }}
+              <Tag v-if="g.isVerified" value="已验证" severity="info" rounded />
+            </h3>
+            <div v-if="g.shortCode" class="gd-code mono text-dim">#{{ g.shortCode }}</div>
+          </div>
         </div>
       </div>
 
@@ -144,6 +156,21 @@ function instInfo(inst) {
       </div>
 
       <div v-if="g.description" class="gd-desc">{{ g.description }}</div>
+
+      <div class="facts">
+        <div class="facts-group">概览</div>
+        <div class="fact"><span>成员数</span><span>{{ g.memberCount != null ? Number(g.memberCount).toLocaleString() : '—' }}</span></div>
+        <div class="fact"><span>加入方式</span><span>{{ g.joinState ? joinLabel(g.joinState) : '—' }}</span></div>
+        <div v-if="g.shortCode" class="fact"><span>短码</span><span class="mono">{{ g.shortCode }}</span></div>
+        <div v-if="g.isVerified != null" class="fact"><span>认证状态</span><span>{{ g.isVerified ? '已验证' : '未验证' }}</span></div>
+        <div class="fact fact-wide">
+          <span>群组 ID</span>
+          <span class="gd-id-cell">
+            <span class="mono">{{ g.groupId }}</span>
+            <Button icon="pi pi-copy" text size="small" rounded :aria-label="'复制群组 ID'" title="复制群组 ID" @click="copyText(g.groupId)" />
+          </span>
+        </div>
+      </div>
 
       <!-- 选项卡：公告 / 群组房间（无内容则隐藏对应页） -->
       <Tabs v-if="hasAnnouncements || hasRooms || hasPosts" v-model:value="tab" class="gd-tabs">
@@ -207,36 +234,73 @@ function instInfo(inst) {
           </TabPanel>
         </TabPanels>
       </Tabs>
+
+      <div class="gd-actions">
+        <Button size="small" icon="pi pi-copy" label="复制 ID" outlined @click="copyText(g.groupId)" />
+        <Button size="small" icon="pi pi-external-link" label="打开 VRChat 页" @click="openVrcPage" />
+      </div>
     </div>
   </Dialog>
 </template>
 
 <style scoped>
 .gd { display: flex; flex-direction: column; gap: 12px; }
+.gd-hero { display: flex; flex-direction: column; }
 .gd-banner {
-  border-radius: 10px;
+  border-radius: var(--radius);
   overflow: hidden;
   border: 1px solid var(--border);
-  max-height: 180px;
+  max-height: 160px;
+  background: var(--surface-2);
 }
-.gd-banner img { width: 100%; object-fit: cover; display: block; max-height: 180px; }
-.gd-title h3 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; }
-.gd-meta { display: flex; gap: 10px; color: var(--text-dim); font-size: 12px; margin-top: 4px; flex-wrap: wrap; }
-.gd-uid { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
+.gd-banner img { width: 100%; height: 160px; object-fit: cover; display: block; }
+.gd-header { display: flex; align-items: flex-end; gap: 12px; min-width: 0; }
+.gd-header.has-banner { margin-top: -28px; padding: 0 12px; }
+.gd-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  overflow: hidden;
+  flex: none;
+  background: var(--surface-3);
+  border: 2px solid var(--surface);
+  box-shadow: 0 4px 12px var(--shadow-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-dim);
+  font-size: 22px;
+}
+.gd-icon img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gd-title { flex: 1; min-width: 0; padding-top: 4px; }
+.gd-title h3 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gd-code { font-size: 12px; margin-top: 2px; }
 .gd-tags { display: flex; gap: 6px; flex-wrap: wrap; }
 .gd-tag {
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-dim);
   background: var(--surface-3);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-soft);
   padding: 2px 8px;
   border-radius: 999px;
 }
-.gd-desc { color: var(--text-dim); font-size: 12.5px; line-height: 1.6; white-space: pre-wrap; max-height: 140px; overflow-y: auto; }
+.gd-desc {
+  color: var(--text-dim);
+  background: var(--surface-2);
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  max-height: 140px;
+  overflow-y: auto;
+}
+.gd-id-cell { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 
 /* 选项卡 */
 .gd-tabs { margin-top: 2px; }
-.gd-tabs :deep(.p-tablist-tab) { font-size: 12.5px; padding: 8px 14px; }
+.gd-tabs :deep(.p-tablist-tab) { font-size: 12px; padding: 8px 14px; }
 
 .gd-sec-label { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 6px; }
 
@@ -244,7 +308,7 @@ function instInfo(inst) {
 .gd-ann-wrap { display: flex; flex-direction: column; gap: 12px; }
 .gd-ann {
   background: var(--surface-2);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-soft);
   border-radius: 8px;
   padding: 10px 12px;
   display: flex;
@@ -253,7 +317,7 @@ function instInfo(inst) {
 }
 .gd-ann-list { display: flex; flex-direction: column; gap: 8px; }
 .gd-ann-item {
-  background: var(--surface);
+  background: var(--surface-2);
   border: 1px solid var(--border-soft);
   border-radius: 8px;
   padding: 10px 12px;
@@ -263,13 +327,13 @@ function instInfo(inst) {
 }
 .gd-ann-item-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .gd-ann-item-head .mono { font-size: 11px; white-space: nowrap; }
-.gd-ann-text { color: var(--text); font-size: 12.5px; line-height: 1.6; white-space: pre-wrap; max-height: 180px; overflow-y: auto; }
+.gd-ann-text { color: var(--text); font-size: 12px; line-height: 1.6; white-space: pre-wrap; max-height: 180px; overflow-y: auto; }
 .gd-post-list { display: flex; flex-direction: column; gap: 8px; }
-.gd-post { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 8px; padding: 8px 10px; }
+.gd-post { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 8px; padding: 10px 12px; }
 .gd-post-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .gd-post-head b { font-size: 13px; }
 .gd-post-img { max-width: 100%; border-radius: 6px; margin-top: 6px; }
-.gd-post-text { font-size: 12px; color: var(--text); line-height: 1.7; margin-top: 5px; white-space: pre-wrap; word-break: break-word;; max-height: 220px; overflow-y: auto; }
+.gd-post-text { font-size: 12px; color: var(--text); line-height: 1.7; margin-top: 5px; white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow-y: auto; }
 
 /* 群组房间 */
 .gd-inst { display: flex; flex-direction: column; gap: 6px; }
@@ -281,7 +345,7 @@ function instInfo(inst) {
   border: 1px solid var(--border-soft);
   border-radius: 8px;
   padding: 8px 10px;
-  font-size: 12.5px;
+  font-size: 12px;
   cursor: pointer;
   transition: border-color 0.12s, background 0.12s;
 }
@@ -296,10 +360,10 @@ function instInfo(inst) {
 }
 .gd-inst-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .gd-inst-name { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gd-inst-meta { display: flex; align-items: center; gap: 8px; color: var(--text-dim); font-size: 11.5px; flex-wrap: wrap; }
+.gd-inst-meta { display: flex; align-items: center; gap: 8px; color: var(--text-dim); font-size: 11px; flex-wrap: wrap; }
 .gd-inst-meta .pi-users { font-size: 10px; }
 .gd-inst-access {
-  font-size: 10.5px;
+  font-size: 11px;
   padding: 1px 7px;
   border-radius: 999px;
   background: var(--surface-3);
@@ -308,4 +372,5 @@ function instInfo(inst) {
 .gd-inst-access.access-plus { color: var(--star); border-color: color-mix(in srgb, var(--star) 40%, var(--border)); }
 .gd-inst-access.access-public { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, var(--border)); }
 .gd-inst-access.access-members { color: var(--accent-2); border-color: color-mix(in srgb, var(--accent-2) 40%, var(--border)); }
+.gd-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; padding-top: 8px; border-top: 1px solid var(--border-soft); }
 </style>
