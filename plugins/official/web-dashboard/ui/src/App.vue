@@ -139,6 +139,36 @@ function badgeOf(view) {
 
 const railCollapsed = usePersistedRef('vrc.rail.collapsed', false, { json: true });
 
+// Only mount one RightBar instance across desktop rail and mobile drawer.
+const showDesktopRightBar = ref(true);
+let rightBarMq = null;
+const updateRightBarMq = () => {
+  if (!rightBarMq) return;
+  showDesktopRightBar.value = !!rightBarMq.matches;
+  if (showDesktopRightBar.value && store.friendsOpen) store.friendsOpen = false;
+};
+onMounted(() => {
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    rightBarMq = window.matchMedia('(min-width: 1281px)');
+    if (rightBarMq && typeof rightBarMq.matches === 'boolean') {
+      showDesktopRightBar.value = rightBarMq.matches;
+      if (typeof rightBarMq.addEventListener === 'function') {
+        rightBarMq.addEventListener('change', updateRightBarMq);
+      } else if (typeof rightBarMq.addListener === 'function') {
+        rightBarMq.addListener(updateRightBarMq);
+      }
+    }
+  }
+});
+onUnmounted(() => {
+  if (!rightBarMq) return;
+  if (typeof rightBarMq.removeEventListener === 'function') {
+    rightBarMq.removeEventListener('change', updateRightBarMq);
+  } else if (typeof rightBarMq.removeListener === 'function') {
+    rightBarMq.removeListener(updateRightBarMq);
+  }
+});
+
 // ---- Scroll to top (the scroll container is .main-viewport) ----
 const showTop = ref(false);
 function onAnyScroll() {
@@ -442,7 +472,7 @@ const moreActive = computed(() => store.navOpen || !mobileTabs.some((m) => m.vie
         </div>
       </main>
 
-      <aside class="right-rail" aria-label="好友侧栏">
+      <aside v-if="showDesktopRightBar" class="right-rail" aria-label="好友侧栏">
         <RightBar />
       </aside>
     </div>
@@ -512,7 +542,7 @@ const moreActive = computed(() => store.navOpen || !mobileTabs.some((m) => m.vie
       :style="{ width: 'min(380px, 92vw)' }"
       :dismissable-mask="true"
     >
-      <RightBar />
+      <RightBar v-if="store.friendsOpen" />
     </Drawer>
 
     <QuickSearch />

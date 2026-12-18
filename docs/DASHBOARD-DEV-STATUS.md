@@ -1419,3 +1419,18 @@ status；`user-update + trust_level` 也是 status ⇒ `trustLevel` 只认 `frie
 - **新增官方插件 `plugins/official/social-insights/`**：
   - 基于 Plugin Contract v1.3 实现 `get_dormant_friends`、`find_best_meetup_window`、`upsert_friend_reminder`、`get_friend_reminders`、`delete_friend_reminder`（标注 `destructive: true`）与 `socialInsights.onlineReminders` 服务，并同步更新 `core/tool-order.json`、`skills/vrc-monitor-agent/SKILL.md`、`AGENTS.md` 与 `ARCHITECTURE.md`。
 - **验证**：核心与插件单测（含新增回归套件）、注册表与存储快照校验、安全模式与鉴权守卫、`check-doc-drift.py --json`（零漂移）、`check-deident.mjs`、Dashboard 前端单测与单文件构建均已运行验证（具体用例数随仓库演进而变，不写死在此处）。
+
+## 2026-12-18 Web Dashboard 请求超时卡死修复与非好友追踪 / 移动端动态视图重构
+
+针对线上访问出现的请求阻塞超时、图片代理并发饥饿与移动端/追踪视图可用性问题，AI Agent 完成前后端根因修复、第一性原理视图重构及对应回归测试加固：
+
+- **请求超时与并发卡死根因修复**：
+  - `plugins/official/web-dashboard/ui/src/store.js`：为 `loadMoreFeed()` 引入批次上限（`maxBatches` 默认 `6`）与事件总量上限（`maxTotalEvents` 默认 `600`，手动「继续向前查找」放宽本轮上限），防止稀有筛选触发无界翻页扫库；新增 `feedScanCapped`、`feedScannedCount`、`feedMoreError` 状态及 `cancelFeedLoad()` 序列号取消机制，离开视图或切换筛选时使滞后响应失效并复位加载态。
+  - `plugins/official/web-dashboard/server/routes/image-proxy.js`：将回源并发限制提升至 `MAX_INFLIGHT = 8`（等待队列上限 `MAX_WAIT_QUEUE = 48`）、单次上游超时收紧为 `FETCH_TIMEOUT_MS = 5000`、移除逐请求指数退避重放，并新增同 URL 并发去重（`inflightFetches`）、失败/超时 `60s` 负缓存（`NEG_TTL = 60_000`，上限 `500`）与客户端断开连接 `req`/`res` `close` 事件中止等待与上游请求。
+  - `plugins/official/web-dashboard/ui/src/main.js`：移除全局图片 `error` 事件中的 `setTimeout(..., 500)` 客户端重试风暴，改为基于 `data-img-proxied` 的单次代理重写。
+  - `plugins/official/web-dashboard/ui/src/App.vue`：基于 `matchMedia('(min-width: 1281px)')` 与 `v-if="store.friendsOpen"` 确保桌面右侧栏与移动端抽屉仅挂载单个 `<RightBar>` 实例，消除重复定时轮询与列表 DOM 翻倍。
+  - `plugins/official/web-dashboard/ui/src/views/FavoritesView.vue`：引入 `PAGE_SIZE = 36` 增量切片渲染与 `IntersectionObserver` 哨兵自动/手动展开，避免百余收藏条目同时挂载引发图片代理突发洪峰。
+- **核心视图第一性原理重构**：
+  - `plugins/official/web-dashboard/ui/src/views/TrackedView.vue`：重构为桌面端双栏工作台（左侧搜索/筛选/排序名单栏 + 右侧复用 `DefineInspector` 详情工作台）与移动端右侧 `<Drawer>` 详情抽屉，集成行内可编辑备注卡片与头像/简介/状态/位置可视化前后变动对比时间线。
+  - `plugins/official/web-dashboard/ui/src/views/FeedView.vue`：引入移动优先紧凑顶栏、单行横向滚动快捷筛选条、已激活高级筛选胶囊与底部 `<Drawer>` 筛选面板；为桌面时间线行与移动端卡片提供统一点击展开详情（`UiFactList` + 快捷操作）及触达扫描上限时的「继续向前查找」引导横幅；同步更新 `test/uicon-rule-toplevel.test.mjs` 适配重构后的 `.fv-uicon` 规则守卫。
+- **新增测试与验证**：新增 `ui/src/__tests__/store-feed-cap.test.js`、`ui/src/__tests__/tracked-and-feed-redesign.test.js` 与 `test/image-proxy-resilience.test.mjs`；UI Vitest、UI 单文件构建、根目录全量单测与 CI 漂移/脱敏/格式门禁均通过。

@@ -94,6 +94,7 @@ export default [
           },
         ],
       }],
+      [/\/api\/dashboard\/tracked-changes/, { changes: [] }],
     ],
     expectText: ['TrackedSubject', 'Observed user'],
   },

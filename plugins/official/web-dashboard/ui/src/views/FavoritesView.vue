@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { openWorld, openAvatar, openUser, openPreview, setView } from '../store.js';
 import { get, post } from '../api.js';
 import { toast } from '../toast.js';
@@ -149,6 +149,53 @@ const visibleGroups = computed(() => {
 });
 const activeCount = computed(() => (curList.value ? curList.value.length : 0));
 const tabNoun = computed(() => (tab.value === 'worlds' ? '世界' : tab.value === 'avatars' ? '模型' : '好友'));
+
+// AI Agent: 增量切片渲染，避免百余收藏世界同时挂载触发大量图片代理请求。
+const PAGE_SIZE = 36;
+const visibleCount = ref(PAGE_SIZE);
+watch([tab, q, curSel], () => {
+  visibleCount.value = PAGE_SIZE;
+});
+const totalVisibleItems = computed(() => visibleGroups.value.reduce((sum, [, list]) => sum + list.length, 0));
+const renderedGroups = computed(() => {
+  let remaining = visibleCount.value;
+  const out = [];
+  for (const [g, list] of visibleGroups.value) {
+    if (remaining <= 0) break;
+    const slice = list.length > remaining ? list.slice(0, remaining) : list;
+    out.push([g, slice, list.length]);
+    remaining -= slice.length;
+  }
+  return out;
+});
+const hasMoreItems = computed(() => totalVisibleItems.value > visibleCount.value);
+function showMore() {
+  visibleCount.value += PAGE_SIZE;
+}
+
+const sentinelEl = ref(null);
+let moreObserver = null;
+function setupMoreObserver() {
+  if (moreObserver) {
+    moreObserver.disconnect();
+    moreObserver = null;
+  }
+  if (!sentinelEl.value || typeof IntersectionObserver !== 'function') return;
+  const rootEl = document.querySelector('.main-viewport') || null;
+  moreObserver = new IntersectionObserver((entries) => {
+    if (entries.some((e) => e.isIntersecting) && hasMoreItems.value) {
+      showMore();
+    }
+  }, { root: rootEl, rootMargin: '200px' });
+  moreObserver.observe(sentinelEl.value);
+}
+watch(sentinelEl, () => setupMoreObserver(), { flush: 'post' });
+onUnmounted(() => {
+  if (moreObserver) {
+    moreObserver.disconnect();
+    moreObserver = null;
+  }
+});
 
 async function removeFav(type, id, displayName) {
   const key = type + ':' + id;
@@ -317,10 +364,10 @@ function hideImg(e) {
         </template>
       </UiStatePanel>
 
-      <section v-for="[g, list] in visibleGroups" :key="tab + ':' + g" class="ui-section">
+      <section v-for="[g, list, totalLen] in renderedGroups" :key="tab + ':' + g" class="ui-section">
         <div class="ui-section-head">
           <h2 class="fv-group-head"><i class="pi pi-bookmark" aria-hidden="true"></i>{{ favName(g) }}</h2>
-          <UiBadge tone="neutral" mono>{{ list.length }}</UiBadge>
+          <UiBadge tone="neutral" mono>{{ totalLen }}</UiBadge>
         </div>
 
         <div v-if="tab === 'worlds'" class="ui-grid-media">
@@ -418,6 +465,9 @@ function hideImg(e) {
           </div>
         </div>
       </section>
+      <div v-if="hasMoreItems" ref="sentinelEl" class="fv-more">
+        <UiButton icon="pi-angle-down" @click="showMore">加载更多（{{ Math.min(visibleCount, totalVisibleItems) }} / {{ totalVisibleItems }}）</UiButton>
+      </div>
     </template>
 
     <Popover ref="movePop">
@@ -483,6 +533,7 @@ function hideImg(e) {
 .fv-actions :deep(.fv-fav) { color: var(--star); }
 .fv-friend { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
 .fv-friend :deep(.fv-fav) { color: var(--star); }
+.fv-more { display: flex; justify-content: center; padding: 14px 0 6px; }
 
 .fv-pop { display: flex; flex-direction: column; gap: 6px; min-width: 160px; }
 .fv-pop-wide { min-width: 280px; gap: 10px; }

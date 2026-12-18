@@ -51,12 +51,13 @@ if (window.visualViewport) {
   }
 }
 
-// Route VRChat CDN images through the backend image-proxy and retry transient failures.
+// Route VRChat CDN images through the backend image-proxy once without client-side retry storms.
 function proxyizeImg(img) {
   const src = img.getAttribute('src') || '';
-  if (!src || String(src).includes('/image-proxy')) return;
+  if (!src || String(src).includes('/api/dashboard/image-proxy') || String(src).includes('/image-proxy')) return;
   const proxied = imgUrl(src);
   if (proxied && proxied !== src) {
+    img.setAttribute('data-img-proxied', '1');
     img.setAttribute('src', proxied);
     if (!img.hasAttribute('loading')) img.setAttribute('loading', 'lazy');
   }
@@ -86,26 +87,16 @@ imgObserver.observe(document.body, {
 
 document.addEventListener('error', (e) => {
   const target = e.target;
-  if (target && target.tagName === 'IMG') {
-    const cur = target.getAttribute('src') || '';
-    if (!cur) return;
-    const retries = Number(target.getAttribute('data-retry') || 0);
-    if (retries >= 2) return;
-    target.setAttribute('data-retry', retries + 1);
-    if (String(cur).includes('/image-proxy')) {
-      setTimeout(() => {
-        if (target.isConnected) target.setAttribute('src', cur);
-      }, 500);
-    } else {
-      const proxied = imgUrl(cur);
-      if (proxied && proxied !== cur) {
-        target.setAttribute('src', proxied);
-        return;
-      }
-      setTimeout(() => {
-        if (target.isConnected) target.setAttribute('src', cur);
-      }, 500);
-    }
+  if (!target || target.tagName !== 'IMG') return;
+  const cur = target.getAttribute('src') || '';
+  if (!cur) return;
+  if (String(cur).includes('/api/dashboard/image-proxy') || target.getAttribute('data-img-proxied') === '1') {
+    return;
+  }
+  const proxied = imgUrl(cur);
+  if (proxied && proxied !== cur) {
+    target.setAttribute('data-img-proxied', '1');
+    target.setAttribute('src', proxied);
   }
 }, true);
 

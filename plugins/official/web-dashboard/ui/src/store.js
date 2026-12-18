@@ -55,6 +55,9 @@ export const store = reactive({
   feedTotal: 0,  // 数据库事件总数（右上角"已加载/总数"）
   eventsRange: { min: null, max: null },  // 动态数据时间范围（日历筛选可选范围）
   feedLoading: false,
+  feedMoreError: '',
+  feedScanCapped: false,
+  feedScannedCount: 0,
   // 加载失败横幅文案（空串=无错误）。Vue 3 下未声明属性赋值**也会**触发更新（实测 3.5.41），
   // 声明在此属可维护性（字段全量集中、避免拼写错误静默建新字段），不是修 bug。
   loadError: '',
@@ -619,54 +622,109 @@ async function loadCoPlay() {
   } catch { /* 右侧栏附属数据，失败静默保留旧值 */ }
 }
 
+const FEED_PAGE = 50;
+let feedLoadSeq = 0;
+
+// AI Agent: 取消当前进行中的动态扫描/重置，递增序列号使滞后响应失效并复位加载态。
+export function cancelFeedLoad() {
+  feedLoadSeq += 1;
+  store.feedLoading = false;
+  store.feedLoadingMore = false;
+}
+
 // 切换筛选时重置列表：只保留当前筛选下的最新数据，避免"为凑数加载"的无关事件堆积
 // （否则切回"所有"会一次性渲染几百条 → 卡顿）
 export async function resetFeed() {
+  feedLoadSeq += 1;
+  const mySeq = feedLoadSeq;
   store.feedEvents = [];
   store.feedHasMore = true;
   store.feedLoading = true;  // 筛选切换期间显示加载态，不再闪"暂无动态"
+  store.feedLoadingMore = false;
+  store.feedScanCapped = false;
+  store.feedScannedCount = 0;
+  store.feedMoreError = '';
   try {
-    const parsed = parseEvents(await get(`/api/dashboard/events?limit=50&dateFrom=${encodeURIComponent(store.feedDateFrom || '')}&dateTo=${encodeURIComponent(store.feedDateTo || '')}${feedUpdateTypesParam()}`));
+    const parsed = parseEvents(await get(`/api/dashboard/events?limit=${FEED_PAGE}&dateFrom=${encodeURIComponent(store.feedDateFrom || '')}&dateTo=${encodeURIComponent(store.feedDateTo || '')}${feedUpdateTypesParam()}`));
+    if (mySeq !== feedLoadSeq) return;
     store.feedEvents = parsed.events;
+    store.feedScannedCount = store.feedEvents.length;
     store.feedTotal = parsed.total || store.feedTotal;
-    store.feedHasMore = parsed.events.length >= 50;
+    store.feedHasMore = parsed.events.length >= FEED_PAGE;
+    store.loadError = '';
   } catch (err) {
+    if (mySeq !== feedLoadSeq) return;
     // 2026-09-22 彻查（同类第 3 处）：筛选切换时请求失败也不能当成「没有更多」✗；
     // 交给全局失败横幅显示原因，feedHasMore 保持原值（旧列表仍在，不谎报到底）。
     store.loadError = (err && err.message) ? err.message : '网络或服务不可达';
   } finally {
-    store.feedLoading = false;
+    if (mySeq === feedLoadSeq) store.feedLoading = false;
   }
 }
 
-// 持续加载：在筛选条件下凑够 target 条匹配才停（除非数据库已到底）。
-// countMatch(list) 由调用方提供（返回当前筛选下的匹配条数）；不提供则一次加载一批。
-export async function loadMoreFeed({ target = 50, countMatch = null } = {}) {
-  if (store.feedLoadingMore) return;
+// AI Agent: 持续加载（在筛选条件下凑够 target 条匹配，受 maxBatches 与 maxTotalEvents 上限保护，防止前端假死/请求风暴）。
+// countMatch() 由调用方提供（返回当前筛选下的匹配条数）；不提供则一次加载一批。
+export async function loadMoreFeed(opts = {}) {
+  if (store.feedLoading || store.feedLoadingMore || !store.feedHasMore) return;
+  const mySeq = feedLoadSeq;
   store.feedLoadingMore = true;
+  store.feedMoreError = '';
+  const target = opts.target;
+  const countMatch = typeof opts.countMatch === 'function' ? opts.countMatch : null;
+  const maxBatches = Number.isFinite(opts.maxBatches) && opts.maxBatches > 0 ? opts.maxBatches : 6;
+  const maxTotal = opts.manual
+    ? store.feedEvents.length + maxBatches * FEED_PAGE
+    : (Number.isFinite(opts.maxTotalEvents) ? opts.maxTotalEvents : 600);
+  let batches = 0;
   try {
-    while (store.feedHasMore) {
+    while (store.feedHasMore && batches < maxBatches && store.feedEvents.length < maxTotal) {
+      if (mySeq !== feedLoadSeq) return;
       const offset = store.feedEvents.length;
-      const d = parseEvents(await get(`/api/dashboard/events?limit=50&offset=${offset}&dateFrom=${encodeURIComponent(store.feedDateFrom || '')}&dateTo=${encodeURIComponent(store.feedDateTo || '')}${feedUpdateTypesParam()}`));
+      const d = parseEvents(await get(`/api/dashboard/events?limit=${FEED_PAGE}&offset=${offset}&dateFrom=${encodeURIComponent(store.feedDateFrom || '')}&dateTo=${encodeURIComponent(store.feedDateTo || '')}${feedUpdateTypesParam()}`));
+      if (mySeq !== feedLoadSeq) return;
       store.feedTotal = d.total || store.feedTotal;
       const more = d.events;
       if (!more.length) {
         store.feedHasMore = false;
         break;
       }
-      store.feedEvents = [...store.feedEvents, ...more];
+      store.feedEvents.push(...more);
+      store.feedScannedCount = store.feedEvents.length;
       store.loadError = '';   // 同上：分页成功也清空 ✓
-      store.feedHasMore = more.length >= 50;
+      store.feedMoreError = '';
+      store.feedHasMore = more.length >= FEED_PAGE;
+      batches += 1;
       // 匹配数达标（或没有匹配判定=普通分页一次一批）→ 停；否则继续向前加载
-      if (!countMatch) break;
-      if (countMatch() >= target) break;
-      if (!store.feedHasMore) break;
+      if (target && countMatch && countMatch() >= target) {
+        store.feedScanCapped = false;
+        break;
+      }
+      if (!target && batches >= 1) break;
+    }
+    if (mySeq === feedLoadSeq) {
+      if (
+        store.feedHasMore
+        && target
+        && countMatch
+        && countMatch() < target
+        && (batches >= maxBatches || store.feedEvents.length >= maxTotal)
+      ) {
+        store.feedScanCapped = true;
+      } else {
+        store.feedScanCapped = false;
+      }
     }
   } catch (err) {
+    if (mySeq !== feedLoadSeq) return;
     // 2026-09-22：失败不得伪装成「没有更多了」✗ —— 保持 feedHasMore 原值，把失败交给全局横幅 + 重试 ✓
-    store.loadError = (err && err.message) ? err.message : '加载更多失败（网络或服务不可达）';
+    const msg = (err && err.message) ? err.message : '加载更多失败（网络或服务不可达）';
+    store.loadError = msg;
+    store.feedMoreError = msg;
   } finally {
-    store.feedLoadingMore = false;
+    if (mySeq === feedLoadSeq) {
+      store.feedLoadingMore = false;
+      store.feedLoading = false;
+    }
   }
 }
 
