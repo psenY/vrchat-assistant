@@ -1346,3 +1346,26 @@ status；`user-update + trust_level` 也是 status ⇒ `trustLevel` 只认 `frie
 - 设置页「动态状态」卡片新增 **模式**（整段覆盖 / 保留我写的正文、只在结尾加后缀）与 **分隔符** 两个控件；模板输入框在 suffix 模式下标注为「后缀文本模板」，并说明超长时先截正文保计数。
 - 后端：`POST /api/dashboard/dynamic-status` 透传 `mode` / `separator` 到 `dashboard.dynamicStatusSet`（校验：mode ∈ fixed|suffix）。
 - 现象对照：旧实现下使用者在 VRChat 里手输的状态会被整段覆盖 ⇒ 新模式的动机；详见 `docs/history/2026-10.md` 同日条目。
+
+## 2026-12-18 全仓审计修复与 `social-insights` 插件上线
+
+由 AI Agent 协作完成基于 `origin/main`（同步对照 `upstream/main`）的全面可靠性、安全与内存边界审计修复，并新增官方插件 `plugins/official/social-insights/`：
+
+- **Core 与运行时修复**：
+  - `vrchat-api.js`：移除 cookie 落盘 `catch` 中无 `mode` 的降级写入，改用 `getLogger('api')` 告警并强制父目录 `0o700` 与 POSIX `0o600` 校验。
+  - `core/http-server.js`：为 `sessions` Map 增加 TTL 与 LRU 上限清理、`DELETE /mcp` 主动注销会话，并为 `POST /mcp` 增加请求体大小上限（超限返回 413）。
+  - `core/status-sync.js`：`suffixPattern()` 补齐中文占位符 `{总在线}` / `{web在线}` / `{非web在线}`，消除 `suffix` 模式下重复追加后缀的缺陷。
+  - `core/plugin-loader.js` & `start-monitor.js`：新增 `PluginLoader.unloadAll()` 并在 `shutdown()` 阶段统一卸载释放插件资源；为定时任务补齐并发互斥锁，并在好友删除与在线对账时清理 `lastOnlineAt`。
+  - `core/otp-fetcher.js`：以无外壳 `execFileSync` 参数数组替代 `execSync` 字符串拼接。
+  - `core/dashboard-services.js`：为 `worldFetchCooldown`、`worldUnavailable`、`userProfileCache`、`_lastAvatarCache` 与 `loader._avatarNameCache` 增加过期清理与容量上限。
+  - `core/notify-channels.js` & `core/fetch-x-worlds.js`：补齐 Webhook 与 X 抓取/短链解析外部调用 `extLog` 留痕及真实耗时统计；桌面通知改用异步 `execFile`；Playwright `stateFile` 强制 `0o700` 目录与 `0o600` 权限；`core/safe-mode.js` 补入 4 个群组破坏性工具；`package.json` 将 `ws` 下限对齐至 `^8.23.1`。
+- **官方插件修复（契约 v1.3 巡检）**：
+  - `plugins/official/events/index.js`：增加 `disposed` 守卫防止热重载后孤儿定时器循环；`tryFetchWithProxy`/`httpGet` 显式区分 `RLVRC` 与 `GoogleCalendar` 服务归因；`shortcodeToGroupId` 增加超时与 `extLog` 留痕。
+  - `plugins/official/presence-status/index.js`：为轮询与手动同步增加互斥锁及 `disposed` 守卫，防止并发竞争与卸载后写入。
+  - `plugins/official/x-creators/index.js` & `plugins/official/friend-removals/index.js`：`x_remove_creator` 补充 `destructive: true`；好友移除历史分页在命中 `since` 时间下界后提前停止翻页。
+- **Web Dashboard 服务端与前端修复**：
+  - 服务端：`image-proxy.js` 先查内存缓存再读盘、以 FIFO 等待队列替代 120ms 轮询并定时清理过期磁盘缓存；`index.js` 追踪 SSE 连接并在 `dispose()` 统一关闭；各路由缓存统一通过 `setBoundedMap` 限容；`/api/dashboard/notifications/count` 失败时返回 502 错误状态而非静默 `{ count: 0 }`。
+  - 前端：`InstanceDialog.vue` 与 `PlayersView.vue` 改用 `avatarLabel(...)` 避免 `<Avatar>` `label > image` 优先级遮挡头像；`InstanceDialog`、`QuickSearch`、`PrintsView`、`BoothView`、`GroupDialog` 补齐 `createSeqGuard` 与错误显式呈现（`PrintsView` 切页不再被 `loading` 互斥吞掉）；移除 `BoothView`/`PrintsView`/`GroupsView` `catch` 块中清空已有结果的写法，限定 `api.js` `cacheMap` 容量，并同步清理 `test/frontend-catch-guard.test.mjs` 中已解决的基线条目与 Vitest 路径/换行符兼容问题；重建单文件前端产物 `ui/dist/index.html`（不入库）。
+- **新增官方插件 `plugins/official/social-insights/`**：
+  - 基于 Plugin Contract v1.3 实现 `get_dormant_friends`、`find_best_meetup_window`、`upsert_friend_reminder`、`get_friend_reminders`、`delete_friend_reminder`（标注 `destructive: true`）与 `socialInsights.onlineReminders` 服务，并同步更新 `core/tool-order.json`、`skills/vrc-monitor-agent/SKILL.md`、`AGENTS.md` 与 `ARCHITECTURE.md`。
+- **验证**：核心与插件单测（含新增回归套件）、注册表与存储快照校验、安全模式与鉴权守卫、`check-doc-drift.py --json`（零漂移）、`check-deident.mjs`、Dashboard 前端单测与单文件构建均已运行验证（具体用例数随仓库演进而变，不写死在此处）。
