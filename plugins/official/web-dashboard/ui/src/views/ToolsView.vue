@@ -239,9 +239,14 @@ onMounted(loadTopWorlds);
   color: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.12s, background 0.12s;
+  transition: border-color 0.14s, background 0.14s, transform 0.12s, box-shadow 0.14s;
 }
-.tl-nav-card:hover { border-color: var(--accent); background: var(--surface-2); }
+.tl-nav-card:hover {
+  border-color: var(--accent);
+  background: var(--surface-2);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px var(--shadow-soft);
+}
 .tl-nav-ico {
   width: 32px;
   height: 32px;
@@ -257,10 +262,22 @@ onMounted(loadTopWorlds);
 .tl-nav-body { min-width: 0; flex: 1; }
 .tl-nav-title { display: block; font-size: 13px; font-weight: 600; }
 .tl-nav-desc { display: block; font-size: 11px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tl-nav-arrow { color: var(--text-dim); font-size: 12px; flex: none; }
+.tl-nav-arrow { color: var(--text-dim); font-size: 12px; flex: none; transition: color 0.12s, transform 0.12s; }
+.tl-nav-card:hover .tl-nav-arrow { color: var(--accent); transform: translateX(2px); }
 
 .tw-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 16px; }
-.tcard { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.tcard {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  transition: border-color 0.14s, transform 0.12s, box-shadow 0.14s;
+}
+.tcard:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px var(--shadow-soft);
+}
 .tcard h3 { font-size: 13px; font-weight: 700; margin: 0 0 8px; display: flex; align-items: center; gap: 6px; }
 .tcard h3 .pi { color: var(--accent); }
 .tcard p { font-size: 12px; color: var(--text-dim); margin: 0 0 12px; line-height: 1.6; }
@@ -268,14 +285,19 @@ onMounted(loadTopWorlds);
 .trow {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 4px 4px 10px;
+  gap: 6px;
+  height: 34px;
+  padding: 0 2px 0 10px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 8px;
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
-.trow:focus-within { border-color: var(--accent); }
-.t-input { flex: 1; min-width: 0; }
+.trow:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.t-input { flex: 1; min-width: 0; height: 100%; padding: 0; }
 .tlink { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
 .t-code { font-size: 11px; background: var(--surface-2); border-radius: 6px; padding: 5px 8px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
 .t-hint { font-size: 11px; color: var(--text-dim); margin-top: 10px; }

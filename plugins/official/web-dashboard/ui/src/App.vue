@@ -302,13 +302,19 @@ async function refresh() {
       <div class="header-right">
         <Button v-if="store.isMobile" icon="pi pi-users" text rounded aria-label="好友列表" title="好友列表"
           @click="store.friendsOpen = true" />
+        <button v-if="!store.isMobile" type="button" class="header-search-bar" aria-label="快速搜索" title="快速搜索（Ctrl+K）"
+          @click="openQuickSearch()">
+          <i class="pi pi-search" aria-hidden="true"></i>
+          <span class="header-search-placeholder">快速搜索玩家 / 世界 / ID…</span>
+          <kbd class="header-kbd">Ctrl K</kbd>
+        </button>
+        <Button v-else icon="pi pi-search" text rounded aria-label="快速搜索" title="快速搜索（Ctrl+K）"
+          @click="openQuickSearch()" />
         <Button :icon="store.notifyEnabled ? 'pi pi-bell' : 'pi pi-bell-slash'" text rounded
           :aria-label="store.notifyEnabled ? '关闭通知提醒' : '开启通知提醒'" :title="store.notifyEnabled ? '关闭通知提醒（当前已开启）' : '开启通知提醒（好友请求/邀请时桌面弹窗）'"
           :class="{ 'notify-on': store.notifyEnabled }" @click="onToggleNotify">
           <span v-if="store.notifCount" class="header-bell-dot" :title="store.notifCount + ' 条未读通知'">{{ store.notifCount > 99 ? '99+' : store.notifCount }}</span>
         </Button>
-        <Button icon="pi pi-search" text rounded aria-label="快速搜索" title="快速搜索（Ctrl+K）"
-          @click="openQuickSearch()" />
         <Button icon="pi pi-refresh" text rounded aria-label="刷新" title="刷新"
           :loading="refreshing" @click="refresh" />
         <Button icon="pi pi-sign-out" text rounded aria-label="登出" title="登出（清除令牌）" @click="doLogout" />
@@ -493,6 +499,52 @@ async function refresh() {
 .load-error-banner i { color: var(--danger); }
 .load-error-banner span { flex: 1; }
 .header-bell-dot { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; border: 1.5px solid var(--surface); background: var(--danger); color: var(--on-overlay); font-size: 9px; font-weight: 700; line-height: 13px; text-align: center; box-sizing: border-box; }
+.header-search-bar {
+  height: 32px;
+  min-width: 220px;
+  padding: 0 8px 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-dim);
+  font-size: 12px;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s, box-shadow 0.14s, color 0.14s;
+}
+.header-search-bar:hover {
+  background: var(--surface-3);
+  border-color: var(--accent);
+  color: var(--text);
+}
+.header-search-bar:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.header-search-bar .pi-search { font-size: 12px; color: var(--text-dim); flex: none; }
+.header-search-bar:hover .pi-search { color: var(--accent); }
+.header-search-placeholder {
+  flex: 1;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.header-kbd {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-dim);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 2px 5px;
+  line-height: 1;
+  flex: none;
+}
 .brand-ico { color: var(--accent); font-size: 13px; margin-right: 6px; }
 .to-top { position: fixed; right: 18px; bottom: 76px; z-index: 50; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface-3); color: var(--text); cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px var(--shadow-soft); transition: transform 0.12s, border-color 0.12s; }
 .to-top:hover { border-color: var(--accent); transform: translateY(-1px); }
@@ -502,8 +554,8 @@ async function refresh() {
 @media (max-width: 899px) { .to-top { bottom: 70px; right: 12px; width: 44px; height: 44px; } }
 .nav-badge { background: var(--danger); color: var(--on-accent); font-size: 9px; border-radius: 8px; padding: 0 4px; margin-left: 4px; line-height: 14px; display: inline-block; vertical-align: 1px; }
 .drawer-nav { display: flex; flex-direction: column; gap: 2px; }
-.drawer-group { font-size: 10px; font-weight: 600; color: var(--text-dim); margin: 12px 8px 4px; text-transform: uppercase; letter-spacing: 0.06em; }
-.rail-group { font-size: 10px; font-weight: 600; color: var(--text-dim); margin: 12px 8px 4px; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.72; }
+.drawer-group { font-size: 10px; font-weight: 700; color: var(--text-dim); margin: 12px 8px 4px; text-transform: uppercase; letter-spacing: 0.08em; }
+.rail-group { font-size: 10px; font-weight: 700; color: var(--text-dim); margin: 12px 10px 4px; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.78; }
 .rail-group:first-child { margin-top: 2px; }
 .drawer-group:first-child { margin-top: 0; }
 /* 移动端好友抽屉：RightBar 撑满并内部滚动（rb-inner 自带 height:100% + overflow-y:auto） */

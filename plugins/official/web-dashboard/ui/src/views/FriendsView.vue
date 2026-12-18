@@ -74,9 +74,27 @@ function offlineSince(f) {
     </div>
 
     <div class="fv-toolbar">
-      <SelectButton v-model="store.friendsTab" :options="tabOptions" optionLabel="label" optionValue="value" size="small" />
+      <div class="ui-seg fv-seg" role="group" aria-label="好友视图筛选">
+        <button
+          v-for="t in tabOptions"
+          :key="t.value"
+          type="button"
+          class="ui-seg-btn"
+          :class="{ active: store.friendsTab === t.value }"
+          :aria-pressed="(store.friendsTab === t.value).toString()"
+          @click="store.friendsTab = t.value"
+        >
+          <span>{{ t.label }}</span>
+          <span v-if="t.value === 'same' && sameInstance.length" class="fv-seg-cnt">{{ sameInstance.length }}</span>
+          <span v-else-if="t.value === 'sworld' && sameWorld.length" class="fv-seg-cnt">{{ sameWorld.length }}</span>
+        </button>
+      </div>
       <span class="ft-spacer"></span>
-      <InputText v-model="store.friendsSearch" placeholder="搜索好友…" class="fv-search" aria-label="搜索好友" />
+      <div class="ui-search fv-search">
+        <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
+        <input v-model="store.friendsSearch" placeholder="搜索好友…" class="fv-search-input" aria-label="搜索好友" />
+        <button v-if="store.friendsSearch" type="button" class="ui-search-clear" title="清空" aria-label="清空搜索" @click="store.friendsSearch = ''"><i class="pi pi-times"></i></button>
+      </div>
     </div>
 
     <div v-if="!store.friends.length" class="empty">
@@ -207,20 +225,25 @@ function offlineSince(f) {
 </template>
 
 <style scoped>
-.fv-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.fv-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.fv-seg { flex-wrap: wrap; }
+.fv-seg-cnt {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-dim);
+  background: var(--surface-3);
+  border-radius: 999px;
+  padding: 0 5px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
 .ft-spacer { flex: 1; }
-/* 搜索框与右侧好友栏搜索统一 32px；几何全写死不随字体加载伸缩 */
+/* 搜索框与右侧好友栏搜索统一（使用 .ui-search 原语） */
 .fv-search {
   max-width: 240px;
   width: 100%;
-  height: 32px;
-  min-height: 32px;
-  max-height: 32px;
-  line-height: 1;
-  padding-top: 0;
-  padding-bottom: 0;
-  font-size: 12.5px;
 }
+.fv-search-input { flex: 1; min-width: 0; }
 .fg { margin-bottom: 14px; }
 .fg-thumb {
   width: 22px;
@@ -236,15 +259,17 @@ function offlineSince(f) {
   font-size: 12px;
   font-weight: 700;
   color: var(--text-dim);
-  padding: 5px 8px;
+  padding: 6px 10px;
   margin-bottom: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
   border-left: 3px solid var(--border);
   cursor: pointer;
   user-select: none;
-  border-radius: 4px;
-  transition: background 0.1s, color 0.1s;
+  border-radius: 8px;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
 }
-.fg-head:hover { background: var(--surface-2); color: var(--text); }
+.fg-head:hover { background: var(--surface-2); color: var(--text); border-color: var(--border); border-left-color: var(--accent); }
 .fg-head.accent { color: var(--accent); border-left-color: var(--accent); }
 .fg-arrow { flex: none; font-size: 9px; opacity: 0.7; margin-left: 2px; }
 .fg-count { margin-left: auto; flex: none; font-size: 10.5px; color: var(--text-dim); background: var(--surface-3); padding: 1px 7px; border-radius: 10px; }
@@ -290,7 +315,7 @@ function offlineSince(f) {
   cursor: pointer;
   transition: background 0.12s, border-color 0.12s;
 }
-.friend-card:hover { background: var(--surface-2); border-color: var(--border); }
+.friend-card:hover { background: var(--surface-2); border-color: var(--accent); }
 .fc-text { min-width: 0; }
 .fc-text b { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fc-text small { color: var(--text-dim); font-size: 11px; display: flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; }
@@ -315,7 +340,7 @@ function offlineSince(f) {
   .fg-body { grid-template-columns: 1fr 1fr; }
   /* 移动端：tab 与搜索框换行，搜索框独占一行全宽（此前被 5 个 tab 挤压到 74px 不可用） */
   .fv-toolbar { flex-wrap: wrap; row-gap: 8px; }
-  .fv-toolbar .p-selectbutton, .fv-toolbar .p-selectbutton > * { max-width: 100%; }
+  .fv-seg { width: 100%; }
   .fv-search { max-width: none; flex: 1 1 100%; order: 3; }
   /* C1/C2：触屏目标加大 + 字号提升 */
   .fg-head { padding: 8px 9px; }

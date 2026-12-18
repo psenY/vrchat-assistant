@@ -434,14 +434,14 @@ onUnmounted(() => {
           <i :class="hasDateFilter ? 'pi pi-calendar-times' : 'pi pi-calendar'"></i>
           {{ dateLabel }}
         </button>
-        <button class="chip star-btn" :class="{ 'star-on': store.feedOnlyFav }" @click="toggleFav" :title="'仅显示星标好友'" aria-label="仅显示星标好友">
-          <i :class="store.feedOnlyFav ? 'pi pi-star-fill' : 'pi pi-star'"></i>
+        <button class="chip star-btn" :class="{ 'star-on': store.feedOnlyFav }" :aria-pressed="store.feedOnlyFav.toString()" @click="toggleFav" :title="'仅显示星标好友'" aria-label="仅显示星标好友">
+          <i :class="store.feedOnlyFav ? 'pi pi-star-fill' : 'pi pi-star'"></i><span class="vt-lbl">星标</span>
         </button>
-        <button class="chip star-btn" :class="{ 'star-on': store.feedOnlyWatch }" @click="toggleWatchFilter" :title="'仅显示关注名单'" aria-label="仅显示关注名单">
-          <i :class="store.feedOnlyWatch ? 'pi pi-eye' : 'pi pi-eye-slash'"></i>
+        <button class="chip star-btn" :class="{ 'star-on': store.feedOnlyWatch }" :aria-pressed="store.feedOnlyWatch.toString()" @click="toggleWatchFilter" :title="'仅显示关注名单'" aria-label="仅显示关注名单">
+          <i :class="store.feedOnlyWatch ? 'pi pi-eye' : 'pi pi-eye-slash'"></i><span class="vt-lbl">关注</span>
         </button>
-        <button class="chip star-btn" :class="{ 'star-on': store.feedOnlyMe }" @click="toggleMeFilter" :title="'仅显示我的事件'" aria-label="仅显示我的事件">
-          <i :class="store.feedOnlyMe ? 'pi pi-verified' : 'pi pi-user'"></i>
+        <button class="chip star-btn" :class="{ 'star-on': store.feedOnlyMe }" :aria-pressed="store.feedOnlyMe.toString()" @click="toggleMeFilter" :title="'仅显示我的事件'" aria-label="仅显示我的事件">
+          <i :class="store.feedOnlyMe ? 'pi pi-verified' : 'pi pi-user'"></i><span class="vt-lbl">我的</span>
         </button>
         <button v-if="hasAnyFilter" class="chip star-btn" title="清除全部筛选" aria-label="清除全部筛选" @click="clearAllFilters"><i class="pi pi-filter-slash"></i> 清除全部</button>
         <button v-if="store.feedOnlyWorld" class="chip star-btn star-on" @click="clearWorldFilter" :title="'清除「只看此世界」筛选'" aria-label="清除只看此世界筛选">
@@ -450,11 +450,11 @@ onUnmounted(() => {
         <button v-if="store.feedOnlyUser" class="chip star-btn star-on" @click="clearUserFilter" :title="'清除「只看此人」筛选'" aria-label="清除只看此人筛选">
           <i class="pi pi-filter"></i> 此人 {{ store.feedOnlyUser.slice(0, 8) }}…
         </button>
-        <button class="chip star-btn" :class="{ 'star-on': store.feedOnlyTracked }" @click="toggleTrackedFilter" :title="'仅显示追踪非好友的事件'" aria-label="仅显示追踪非好友的事件">
-          <i class="pi pi-users"></i>
+        <button class="chip star-btn" :class="{ 'star-on': store.feedOnlyTracked }" :aria-pressed="store.feedOnlyTracked.toString()" @click="toggleTrackedFilter" :title="'仅显示追踪非好友的事件'" aria-label="仅显示追踪非好友的事件">
+          <i class="pi pi-users"></i><span class="vt-lbl">追踪</span>
         </button>
       </span>
-      <span class="feed-count" :title="'当前筛选 ' + rows.length + ' / 已加载 ' + store.feedEvents.length + ' / 当前条件下共 ' + store.feedTotal + ' 条'">{{ rows.length }} / {{ store.feedEvents.length }} / {{ store.feedTotal }}</span>
+      <span class="ui-badge-cnt feed-count" :title="'当前筛选 ' + rows.length + ' / 已加载 ' + store.feedEvents.length + ' / 当前条件下共 ' + store.feedTotal + ' 条'">{{ rows.length }} / {{ store.feedEvents.length }} / {{ store.feedTotal }}</span>
     </div>
 
     <!-- 类型筛选横条 + 搜索（所有元素弹性收缩换行） -->
@@ -810,9 +810,9 @@ onUnmounted(() => {
   gap: 6px;
   background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 0 12px;
-  height: 28px;
+  border-radius: 8px;
+  padding: 0 10px;
+  height: 32px;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 .ft-search:focus-within {
@@ -822,7 +822,11 @@ onUnmounted(() => {
 .ft-search > .pi-search { font-size: 11px; color: var(--text-dim); flex: none; }
 .search-clear { font-size: 10px; color: var(--text-dim); cursor: pointer; padding: 2px; flex: none; }
 .search-clear:hover { color: var(--text); }
-.feed-count { margin-left: auto; color: var(--text-dim); font-size: 11px; font-variant-numeric: tabular-nums; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.feed-count { display: inline-block; margin-left: auto; font-variant-numeric: tabular-nums; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vt-lbl { font-size: 11px; }
+@media (max-width: 639px) {
+  .vt-lbl { display: none; }
+}
 /* C4 窄窗口：计数保持行内、贴最右（不换行独占） */
 @media (min-width: 900px) and (max-width: 1280px) {
   .feed-count { flex-basis: auto; margin-left: auto; text-align: right; max-width: 40%; }
@@ -863,9 +867,9 @@ onUnmounted(() => {
 .ev-daysep span { flex: none; }
 .ft-head {
   display: grid;
-  grid-template-columns: minmax(56px, 7%) minmax(72px, 8%) minmax(130px, 18%) minmax(0, 67%);
+  grid-template-columns: minmax(56px, 7%) minmax(72px, 8%) minmax(130px, 18%) minmax(0, 1fr) 18px;
   gap: 10px;
-  padding: 6px 12px;
+  padding: 7px 12px;
   font-size: 11px;
   font-weight: 700;
   color: var(--text-dim);
@@ -874,12 +878,12 @@ onUnmounted(() => {
   border-bottom: 1px solid var(--border);
   position: sticky;
   top: 0;
-  background: var(--bg);
+  background: var(--surface-2);
   z-index: 5;
 }
 .ev-row {
   display: grid;
-  grid-template-columns: minmax(56px, 7%) minmax(72px, 8%) minmax(130px, 18%) minmax(0, 67%);
+  grid-template-columns: minmax(56px, 7%) minmax(72px, 8%) minmax(130px, 18%) minmax(0, 1fr) 18px;
   gap: 10px;
   align-items: center;
   padding: 7px 12px;
@@ -888,8 +892,8 @@ onUnmounted(() => {
   transition: background 0.1s;
   position: relative;
 }
-.ev-row:hover { background: var(--surface); }
-.ev-row.open { background: var(--surface); box-shadow: inset 2px 0 0 var(--accent); }
+.ev-row:hover { background: var(--surface-2); }
+.ev-row.open { background: color-mix(in srgb, var(--accent) 5%, var(--surface)); box-shadow: inset 2px 0 0 var(--accent); }
 
 .c-time { font-size: 12px; color: var(--text-dim); line-height: 1.25; }
 .c-time small { display: block; font-size: 10px; opacity: 0.7; }
@@ -1083,11 +1087,52 @@ onUnmounted(() => {
 .ed-id { font-size: 10.5px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ed-perms { font-size: 10.5px; color: var(--text-dim); line-height: 1.6; overflow-wrap: anywhere; }
 .ed-link { color: var(--accent-2); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ev-detail :deep(.p-button) { width: 24px; height: 24px; flex: none; }
+.ev-detail :deep(.p-button.p-button-icon-only) { width: 24px; height: 24px; min-width: 24px; min-height: 24px; padding: 0; flex: none; }
+.ed-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 6px;
+  margin-top: 2px;
+  border-top: 1px dashed var(--border-soft);
+}
+
+@media (min-width: 900px) {
+  .feed-table {
+    background: var(--surface);
+    border: 1px solid var(--border-soft);
+    border-radius: 10px;
+    overflow: clip;
+  }
+  .ev-daysep {
+    padding: 8px 12px 4px;
+    margin: 0;
+  }
+  .ev-chev {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    color: var(--text-dim);
+    opacity: 0.28;
+    transition: opacity 0.14s, color 0.14s;
+  }
+  .ev-row:hover .ev-chev {
+    opacity: 0.85;
+    color: var(--text);
+  }
+  .ev-row.open .ev-chev {
+    opacity: 1;
+    color: var(--accent);
+  }
+}
 
 /* 移动端：卡片化 */
 @media (max-width: 899px) {
   .feed-head { flex-wrap: wrap; row-gap: 4px; }
+  .vt-actions { flex-wrap: wrap; }
   .ft-head { display: none; }
   .ft-row { gap: 8px; }
   /* 筛选 chips 移动端尺寸走全局（style.css @media .chip） */
@@ -1107,7 +1152,7 @@ onUnmounted(() => {
     -webkit-overflow-scrolling: touch;
   }
   .ft-chips::-webkit-scrollbar { display: none; }
-  .ft-search { max-width: none; width: 100%; }
+  .ft-search { max-width: none; width: 100%; height: 36px; }
   .ev-row {
     grid-template-columns: 1fr auto auto;
     grid-template-areas:

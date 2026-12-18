@@ -229,9 +229,17 @@ function open() {
   border-radius: 10px;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
+.op-box:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+}
 .op-box.op-box-err { border-color: var(--danger); }
+.op-box.op-box-err:focus-within {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 18%, transparent);
+}
 .op-ico { font-size: 13px; color: var(--accent); flex: none; }
-.op-input { flex: 1; min-width: 0; }
+.op-input { flex: 1; min-width: 0; height: 100%; padding: 0; }
 
 .op-kind {
   font-size: 11px;
@@ -314,6 +322,12 @@ function open() {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  transition: border-color 0.14s, transform 0.12s, box-shadow 0.14s;
+}
+.op-ex-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px var(--shadow-soft);
 }
 .op-ex-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .op-ex-title {
@@ -345,12 +359,14 @@ function open() {
   color: var(--text);
   font-size: 11px;
   cursor: pointer;
-  transition: border-color 0.12s, background 0.12s;
+  transition: border-color 0.14s, background 0.14s, transform 0.12s;
 }
 .op-ex-chip:hover {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 10%, var(--surface-2));
 }
+.op-ex-chip:active { transform: scale(0.97); }
+.op-ex-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 @media (max-width: 640px) {
   .op-examples { grid-template-columns: 1fr; }

@@ -106,8 +106,8 @@ onMounted(load);
       <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="load" aria-label="刷新" />
     </div>
 
-    <div class="rc-chips" role="group" aria-label="推荐主题">
-      <button v-for="t in THEMES" :key="t.v" class="chip" :class="{ active: theme === t.v }" :aria-pressed="(theme === t.v).toString()" @click="setTheme(t.v)">{{ t.l }}</button>
+    <div class="ui-seg rc-chips" role="group" aria-label="推荐主题">
+      <button v-for="t in THEMES" :key="t.v" type="button" class="ui-seg-btn" :class="{ active: theme === t.v }" :aria-pressed="(theme === t.v).toString()" @click="setTheme(t.v)">{{ t.l }}</button>
     </div>
 
     <div class="ui-toolbar rc-subbar">
@@ -144,9 +144,9 @@ onMounted(load);
           </div>
           <div class="rc-foot" @click.stop>
             <div class="rc-actions">
-              <Button size="small" :text="ratedMap[w.worldId] !== 1" :outlined="ratedMap[w.worldId] === 1" :severity="ratedMap[w.worldId] === 1 ? 'success' : undefined" icon="pi pi-thumbs-up" label="喜欢" :loading="acting === w.worldId + ':1'" :title="'喜欢（影响后续推荐）'" :aria-label="'喜欢 ' + w.name" @click="rate(w, 1)" />
-              <Button size="small" :text="ratedMap[w.worldId] !== -1" :outlined="ratedMap[w.worldId] === -1" :severity="ratedMap[w.worldId] === -1 ? 'danger' : undefined" icon="pi pi-thumbs-down" label="无感" :loading="acting === w.worldId + ':-1'" :title="'不喜欢'" :aria-label="'不喜欢 ' + w.name" @click="rate(w, -1)" />
-              <Button size="small" :text="!(w.visited || visitedMap[w.worldId])" :outlined="!!(w.visited || visitedMap[w.worldId])" icon="pi pi-check" label="已逛" :loading="acting === w.worldId + ':v'" :title="'标记已逛（后续减少推荐）'" :aria-label="'标记已逛 ' + w.name" @click="markVisited(w)" />
+              <Button size="small" class="rc-act-like" :class="{ 'is-active': ratedMap[w.worldId] === 1 }" :text="ratedMap[w.worldId] !== 1" :outlined="ratedMap[w.worldId] === 1" :severity="ratedMap[w.worldId] === 1 ? 'success' : undefined" icon="pi pi-thumbs-up" label="喜欢" :loading="acting === w.worldId + ':1'" :title="'喜欢（影响后续推荐）'" :aria-label="'喜欢 ' + w.name" :aria-pressed="(ratedMap[w.worldId] === 1).toString()" @click="rate(w, 1)" />
+              <Button size="small" class="rc-act-dislike" :class="{ 'is-active': ratedMap[w.worldId] === -1 }" :text="ratedMap[w.worldId] !== -1" :outlined="ratedMap[w.worldId] === -1" :severity="ratedMap[w.worldId] === -1 ? 'danger' : undefined" icon="pi pi-thumbs-down" label="无感" :loading="acting === w.worldId + ':-1'" :title="'不喜欢'" :aria-label="'不喜欢 ' + w.name" :aria-pressed="(ratedMap[w.worldId] === -1).toString()" @click="rate(w, -1)" />
+              <Button size="small" class="rc-act-visit" :class="{ 'is-active': !!(w.visited || visitedMap[w.worldId]) }" :text="!(w.visited || visitedMap[w.worldId])" :outlined="!!(w.visited || visitedMap[w.worldId])" icon="pi pi-check" label="已逛" :loading="acting === w.worldId + ':v'" :title="'标记已逛（后续减少推荐）'" :aria-label="'标记已逛 ' + w.name" :aria-pressed="(!!(w.visited || visitedMap[w.worldId])).toString()" @click="markVisited(w)" />
             </div>
             <span v-if="w.visited || visitedMap[w.worldId]" class="rc-visited" title="已标记为逛过"><i class="pi pi-check-circle"></i> 已逛</span>
           </div>
@@ -160,12 +160,12 @@ onMounted(load);
 .rc { padding: 4px; }
 .rc-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .rc-count { font-size: 11px; color: var(--text-dim); flex: 1; }
-.rc-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.rc-chips { flex-wrap: wrap; margin-bottom: 8px; }
 .rc-subbar { background: var(--surface); border: 1px solid var(--border-soft); border-radius: 8px; padding: 6px 10px; }
 .rc-legend { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-dim); }
 .rc-legend i { font-size: 11px; color: var(--accent); flex: none; }
 .rc-list { display: flex; flex-direction: column; gap: 8px; }
-.rc-card { display: flex; gap: 12px; padding: 10px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border-soft); cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; transition: border-color 0.12s, background 0.12s; }
+.rc-card { display: flex; gap: 12px; min-width: 0; padding: 10px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border-soft); cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; transition: border-color 0.12s, background 0.12s; }
 .rc-card:hover:not(.rc-disabled) { border-color: var(--accent); }
 .rc-card.rc-disabled { opacity: 0.6; cursor: default; }
 .rc-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -181,7 +181,14 @@ onMounted(load);
 .rc-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; flex-wrap: wrap; }
 .rc-actions { display: flex; gap: 4px; flex-wrap: wrap; }
 .rc-actions .p-button { padding: 3px 8px; font-size: 11px; }
+.rc-act-like.is-active { background: color-mix(in srgb, var(--ok) 14%, transparent); border-color: color-mix(in srgb, var(--ok) 48%, transparent); color: var(--ok); font-weight: 600; }
+.rc-act-dislike.is-active { background: color-mix(in srgb, var(--danger) 14%, transparent); border-color: color-mix(in srgb, var(--danger) 48%, transparent); color: var(--danger); font-weight: 600; }
+.rc-act-visit.is-active { background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: color-mix(in srgb, var(--accent) 48%, transparent); color: var(--accent); font-weight: 600; }
 .rc-visited { font-size: 11px; color: var(--ok); display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+
+@media (min-width: 1160px) {
+  .rc-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}
 
 @media (max-width: 899px) {
   .rc-cover { width: 88px; height: 58px; }

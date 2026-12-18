@@ -3,6 +3,20 @@
 > 由 filesystem-context 技能（Plan Persistence 模式）维护。跨会话/上下文压缩后先读本文件恢复状态。
 > 最后更新：2026-12-18
 
+## 2026-12-18 Wave 8 全局按钮层级、分段控件与高密度多列视图排版
+
+围绕 `plugins/official/web-dashboard/ui` 完成全站视觉层级收敛、跨视图交互缺陷修复与宽屏高密度网格布局升级：
+
+- **全局按钮层级与图标尺寸规范**：在 `style.css` 建立 PrimeVue `<Button>` 四级语义层级（Primary / Outlined / Secondary Text / Danger），修复桌面端图标按钮尺寸（`.p-button.p-button-icon-only` 桌面 `32px` / `small` `28px`，移动端 `36px`），并将桌面端顶栏搜索入口升级为带 `Ctrl K` 快捷键胶囊的 `.header-search-bar`（`App.vue`）。
+- **`.ui-seg` 分段控件跨视图统一**：在 `style.css` 抽象 `.ui-seg` / `.ui-seg-btn` 原语并统一应用至 12 个视图，替代分散的局部切换样式，保持桌面高密度紧凑高度与移动端 `34px` 触控目标。
+- **重点视图交互修复与信息架构优化**：
+  - `FeedView.vue`：修复 `.ev-detail :deep(.p-button.p-button-icon-only)` 在窄列下被挤压变形的问题，并将动态流升级为卡片外框表格排版。
+  - `FavoritesView.vue`：修复世界卡片 `.wc-actions`/`.rm-btn` 操作按钮重叠遮挡（切换 `.fv-act-btn` 显隐与 `@click.stop`），补齐模型收藏卡片点击穿透至 `AvatarDialog`。
+  - `LogsView.vue`：移除过小的 `9.5px` `.chip-src` 徽标碎片并清理死样式，统一日志筛选栏质感。
+  - `NotificationsView.vue`：新增通知关键字搜索栏（`.nt-search`），补全并优化 `groupInvite` 群组邀请接受/忽略交互分支与计数徽标。
+- **宽屏多列高密度网格升级**：为 `WorldsView`、`GroupsView`、`FavoritesView`、`PlayersView`、`ModerationView`、`SearchView`、`RecommendView`、`ChartsView`、`WeeklyReportView` 补齐宽屏多列响应式网格与 `.stat-box` 悬浮态/等宽数字排印。
+- **验证状态**：`plugins/official/web-dashboard/ui` Vite 生产构建 `dist/index.html` 1,181.11 kB 通过，Vitest 护栏 `204/211` 文件（`800/819` 用例）通过（余下 7 个文件为 Windows 环境下依赖 `python3`/`bash` CLI 的脚本用例）。
+
 ## 2026-12-18 前端设计系统统一、核心视图重写与交互缺陷修复
 
 本轮围绕 `plugins/official/web-dashboard/ui` 完成设计系统原语统一、核心配置/工具视图重写、实测交互缺陷修复及五大详情弹窗规范化：

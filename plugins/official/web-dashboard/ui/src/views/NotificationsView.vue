@@ -21,6 +21,7 @@ const acting = ref(new Set());
 /* 2026-11-17 第 259 轮：通知类型筛选持久化（常驻某个类型时不用每次重选）。 */
 const kindSel = usePersistedRef('nt_kind', 'all');
 const onlyUnseen = ref(false);   // 只看未读
+const q = ref('');
 // 消息折叠：默认截断 2 行，点击展开/收起（通知消息可能很长，全部展开占屏）
 const msgExpanded = ref(new Set());
 function toggleMsg(x) {
@@ -70,16 +71,35 @@ function typeLabel(x) {
   return notificationTypeLabels[t] || KINDS.find(k => k.v === kindOf(x))?.l || '通知';
 }
 
+function matchesQuery(x, query) {
+  if (!query) return true;
+  const fields = [
+    x.groupName,
+    nameOf(x),
+    x.senderUsername,
+    x.displayName,
+    x.title,
+    x.message,
+    typeof x.details === 'string' ? x.details : '',
+    typeLabel(x),
+  ];
+  return fields.some((v) => String(v || '').toLowerCase().includes(query));
+}
+
 const currentShown = computed(() => {
   let list = current.value || [];
   if (kindSel.value !== 'all') list = list.filter(x => kindOf(x) === kindSel.value);
   if (onlyUnseen.value) list = list.filter(x => !x.seen);
+  const query = q.value.trim().toLowerCase();
+  if (query) list = list.filter(x => matchesQuery(x, query));
   return list;
 });
 const historyShown = computed(() => {
-  const list = history.value || [];
-  if (kindSel.value === 'all') return list;
-  return list.filter(x => kindOf(x) === kindSel.value);
+  let list = history.value || [];
+  if (kindSel.value !== 'all') list = list.filter(x => kindOf(x) === kindSel.value);
+  const query = q.value.trim().toLowerCase();
+  if (query) list = list.filter(x => matchesQuery(x, query));
+  return list;
 });
 
 // 全部已读（VRChat API 无批量端点：逐个标记未读，最多 15 条避免拖慢限流）
@@ -144,9 +164,14 @@ async function act(x, action) {
     const groupId = x.details && (x.details.groupId || (x.details.group && x.details.group.id));
     let url; let payload;
     if (isGroupInvite) {
-      if (!groupId) throw new Error('这条群组邀请没有带群组 ID，请在 VRChat 里操作');
-      url = '/api/dashboard/notifications/group-join';
-      payload = { groupId, notificationId: x.id };
+      if (action === 'accept') {
+        if (!groupId) throw new Error('这条群组邀请没有带群组 ID，请在 VRChat 里操作');
+        url = '/api/dashboard/notifications/group-join';
+        payload = { groupId, notificationId: x.id };
+      } else {
+        url = '/api/dashboard/notification-action';
+        payload = { action: 'hide', notificationId: x.id };
+      }
     } else if (isInvite) {
       url = '/api/dashboard/notifications/invite-response';
       payload = { notificationId: x.id, accept: action === 'accept' };
@@ -157,8 +182,8 @@ async function act(x, action) {
     const r = await post(url, payload);
     if (r && r.error) throw new Error(r.error);
     const okText = {
-      accept: isInvite ? '已接受邀请' : '已接受好友申请',
-      decline: isInvite ? '已拒绝邀请' : '已拒绝',
+      accept: isGroupInvite ? '已加入群组' : (isInvite ? '已接受邀请' : '已接受好友申请'),
+      decline: isGroupInvite ? '已忽略群组邀请' : (isInvite ? '已拒绝邀请' : '已拒绝'),
       see: '已标为已读',
       hide: '已隐藏',
     };
@@ -198,7 +223,7 @@ function typeIcon(x) {
   if (k === 'friendRequest') return 'pi-user-plus';
   if (k === 'invite') return 'pi-arrow-right-arrow-left';
   if (k === 'requestInvite') return 'pi-arrow-right';
-  if (k === 'group') return 'pi-users';
+  if (k === 'group' || k === 'groupInvite') return 'pi-users';
   if (k === 'message') return 'pi-comment';
   return 'pi-bell';
 }
@@ -213,21 +238,28 @@ onUnmounted(() => clearInterval(timer));
   <div class="nt">
     <div class="nt-head">
       <h2><i class="pi pi-bell"></i> 通知</h2>
-      <span class="nt-count">当前 {{ currentShown.length }} · 历史 {{ historyShown.length }}</span>
+      <span class="ui-badge-cnt nt-count">当前 {{ currentShown.length }} · 历史 {{ historyShown.length }}</span>
       <Button size="small" icon="pi pi-check" :loading="seeingAll" label="全部已读" title="标记当前未读通知为已读（最多 15 条）" @click="markAllSeen" />
       <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="reload" aria-label="刷新" />
     </div>
 
-    <div class="nt-chips" role="group" aria-label="通知类型筛选">
-      <button v-for="k in KINDS" :key="k.v" class="chip" :class="{ active: kindSel === k.v }" :aria-pressed="(kindSel === k.v).toString()" @click="setKind(k.v)">{{ k.l }}</button>
-      <button class="chip nt-unseen" :class="{ active: onlyUnseen }" @click="onlyUnseen = !onlyUnseen"><i class="pi pi-bell"></i> 只看未读</button>
+    <div class="ui-toolbar">
+      <div class="nt-chips" role="group" aria-label="通知类型筛选">
+        <button v-for="k in KINDS" :key="k.v" class="chip" :class="{ active: kindSel === k.v }" :aria-pressed="(kindSel === k.v).toString()" @click="setKind(k.v)">{{ k.l }}</button>
+        <button class="chip nt-unseen" :class="{ active: onlyUnseen }" :aria-pressed="onlyUnseen.toString()" @click="onlyUnseen = !onlyUnseen"><i class="pi pi-bell"></i> 只看未读</button>
+      </div>
+      <div class="ui-search nt-search">
+        <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
+        <input v-model="q" placeholder="搜索发送者 / 群组 / 内容…" class="nt-input" aria-label="搜索通知" />
+        <button v-if="q" type="button" class="ui-search-clear" title="清空" aria-label="清空搜索" @click="q = ''"><i class="pi pi-times"></i></button>
+      </div>
     </div>
 
     <div v-if="loading && !current && !history" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
 
     <template v-else>
       <!-- 当前通知（可操作） -->
-      <h3 class="nt-sec"><i class="pi pi-bell"></i> 当前通知</h3>
+      <h3 class="nt-sec"><i class="pi pi-bell"></i> 当前通知 <span class="ui-badge-cnt">{{ currentShown.length }}</span></h3>
       <!-- 2026-11-17 第 172 轮：错误态排在空态之前（断网时不能显示「暂无待处理通知」） -->
       <div v-if="loadErr" role="status" class="empty" style="padding:14px">
         <i class="pi pi-exclamation-triangle empty-icon" aria-hidden="true"></i>
@@ -263,26 +295,26 @@ onUnmounted(() => clearInterval(timer));
                  原实现只有 friendRequest 分支给接受/拒绝，其余（含 invite / requestInvite）
                  只剩「标为已读 / 隐藏」⇒ 用户收到邀请无法响应。
                  后端 /notifications/invite-response（PUT /invite/{id}/response）早已存在，前端从未调用。 -->
-            <template v-if="kindOf(x) === 'friendRequest' || kindOf(x) === 'invite' || kindOf(x) === 'requestInvite'">
-              <Button size="small" icon="pi pi-check" rounded :loading="acting.has(x.id + ':accept')"
-                :aria-label="kindOf(x) === 'friendRequest' ? '接受好友申请' : '接受邀请'"
-                :title="kindOf(x) === 'friendRequest' ? '接受' : '接受邀请'"
+            <template v-if="kindOf(x) === 'friendRequest' || kindOf(x) === 'invite' || kindOf(x) === 'requestInvite' || kindOf(x) === 'groupInvite'">
+              <Button size="small" icon="pi pi-check" label="接受" :loading="acting.has(x.id + ':accept')"
+                :aria-label="kindOf(x) === 'friendRequest' ? '接受好友申请' : (kindOf(x) === 'groupInvite' ? '接受群组邀请' : '接受邀请')"
+                :title="kindOf(x) === 'friendRequest' ? '接受好友申请' : (kindOf(x) === 'groupInvite' ? '加入该群组' : '接受邀请')"
                 @click.stop="act(x, 'accept')" />
-              <Button size="small" icon="pi pi-times" rounded text severity="secondary" :loading="acting.has(x.id + ':decline')"
+              <Button size="small" icon="pi pi-times" text severity="secondary" label="拒绝" :loading="acting.has(x.id + ':decline')"
                 :aria-label="kindOf(x) === 'friendRequest' ? '拒绝好友申请' : '拒绝邀请'"
-                :title="kindOf(x) === 'friendRequest' ? '拒绝' : '拒绝邀请'"
+                :title="kindOf(x) === 'friendRequest' ? '拒绝好友申请' : (kindOf(x) === 'groupInvite' ? '忽略群组邀请' : '拒绝邀请')"
                 @click.stop="act(x, 'decline')" />
             </template>
             <template v-else>
-              <Button size="small" icon="pi pi-envelope" rounded text severity="secondary" :loading="acting.has(x.id + ':see')" aria-label="标为已读" title="标为已读" @click.stop="act(x, 'see')" />
-              <Button size="small" icon="pi pi-trash" rounded text severity="secondary" :loading="acting.has(x.id + ':hide')" aria-label="隐藏" title="隐藏" @click.stop="act(x, 'hide')" />
+              <Button size="small" icon="pi pi-envelope" text severity="secondary" label="已读" :loading="acting.has(x.id + ':see')" aria-label="标为已读" title="标为已读" @click.stop="act(x, 'see')" />
+              <Button size="small" icon="pi pi-trash" text severity="secondary" label="隐藏" :loading="acting.has(x.id + ':hide')" aria-label="隐藏" title="隐藏" @click.stop="act(x, 'hide')" />
             </template>
           </div>
         </div>
       </div>
 
       <!-- 历史通知（只读回看） -->
-      <div class="nt-sec"><i class="pi pi-history"></i> 历史通知</div>
+      <h3 class="nt-sec"><i class="pi pi-history"></i> 历史通知 <span class="ui-badge-cnt">{{ historyShown.length }}</span></h3>
       <div v-if="!historyShown.length" class="empty" style="padding:14px">暂无历史通知——已处理的通知会归档到这里</div>
       <div v-else class="nt-list">
         <div v-for="x in historyShown" :key="x.eventId" class="nt-row nt-ro">
@@ -321,18 +353,17 @@ onUnmounted(() => clearInterval(timer));
 
 <style scoped>
 .nt { padding: 4px; }
-.nt-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-.nt-count { font-size: 11px; color: var(--text-dim); flex: 1; }
-.nt-row.unseen { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.nt-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.nt-count { margin-right: auto; font-variant-numeric: tabular-nums; }
+.nt-row.unseen { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); border-left: 3px solid var(--accent); }
 .nt-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex: none; }
-.nt-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
-
-
-
+.nt-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1 1 320px; min-width: 0; }
+.nt-search { width: 220px; }
+.nt-input { flex: 1; min-width: 0; }
 
 .nt-sec { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: var(--text-dim); margin: 14px 0 8px; text-transform: uppercase; letter-spacing: 0.4px; }
 .nt-list { display: flex; flex-direction: column; gap: 6px; }
-.nt-row { display: flex; align-items: flex-start; gap: 9px; padding: 8px 9px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border-soft); }
+.nt-row { display: flex; align-items: flex-start; gap: 9px; padding: 9px 11px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border-soft); transition: border-color 0.12s, background 0.12s; }
 .nt-row:hover { border-color: var(--accent); }
 .nt-ro { opacity: 0.92; }
 .nt-av { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: none; }
@@ -358,11 +389,14 @@ onUnmounted(() => clearInterval(timer));
 .nt-preview-close { position: fixed; top: 14px; right: 14px; color: var(--on-overlay); background: var(--on-overlay-chip); }
 .nt-preview-open { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); color: var(--on-overlay); font-size: 12px; background: var(--on-overlay-chip-2); padding: 6px 14px; border-radius: 999px; text-decoration: none; }
 .nt-preview-open:hover { background: var(--on-overlay-chip-hover); }
-.nt-acts { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.nt-acts { display: flex; flex-direction: row; align-items: center; gap: 6px; flex: none; align-self: center; }
 
 @media (max-width: 899px) {
-  .nt-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+  .nt-row { flex-wrap: wrap; }
+  .nt-body { min-width: 180px; }
+  .nt-acts { margin-left: auto; }
+  .nt-chips { flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
   .nt-chips::-webkit-scrollbar { display: none; }
-  .nt-acts { flex-direction: row; }
+  .nt-search { width: 100%; }
 }
 </style>

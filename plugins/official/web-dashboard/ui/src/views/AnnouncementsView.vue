@@ -171,12 +171,14 @@ onMounted(load);
 .ga-chips { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; }
 .ga-chips .chip { max-width: 100%; min-width: 0; overflow-wrap: anywhere; white-space: normal; text-align: left; }
 
-.ga-day { display: flex; align-items: center; gap: 8px; margin: 10px 0 3px; font-size: 11px; color: var(--text-dim); }
+.ga-day { display: flex; align-items: center; gap: 10px; margin: 12px 0 4px; font-size: 11px; font-weight: 600; color: var(--text-dim); }
+.ga-day span { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 999px; padding: 2px 10px; line-height: 16px; }
 .ga-day::after { content: ''; flex: 1; height: 1px; background: var(--border-soft); }
 .ga-list { display: flex; flex-direction: column; gap: 6px; }
-.ga-item { display: flex; flex-direction: column; gap: 4px; }
-.ga-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border-soft); cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; transition: border-color 0.12s; }
-.ga-row:hover, .ga-row.open { border-color: var(--accent); }
+.ga-item { display: flex; flex-direction: column; gap: 5px; }
+.ga-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border-soft); cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; transition: border-color 0.12s, background 0.12s; }
+.ga-row:hover { border-color: var(--accent); }
+.ga-row.open { border-color: var(--accent); border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 4%, var(--surface)); }
 .ga-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ga-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
 .ga-line { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
@@ -190,11 +192,11 @@ onMounted(load);
 .ga-time { font-size: 11px; color: var(--text-dim); margin-left: auto; flex: none; }
 .ga-snippet { font-size: 12px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ga-chev { color: var(--text-dim); font-size: 12px; flex: none; }
-.ga-detail { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 10px; padding: 12px 14px; margin-left: 20px; }
-.ga-text { font-size: 13px; line-height: 1.65; margin: 0; white-space: pre-wrap; word-break: break-word; color: var(--text); }
-.ga-copyrow { display: flex; justify-content: flex-end; margin-top: 6px; }
+.ga-detail { background: var(--surface-2); border: 1px solid var(--border-soft); border-left: 3px solid color-mix(in srgb, var(--accent) 45%, var(--border-soft)); border-radius: 10px; padding: 14px 16px; margin-left: 20px; display: flex; flex-direction: column; gap: 10px; }
+.ga-text { font-size: 13px; line-height: 1.7; margin: 0; white-space: pre-wrap; word-break: break-word; color: var(--text); }
+.ga-copyrow { display: flex; justify-content: flex-end; padding-top: 6px; border-top: 1px dashed var(--border-soft); }
 /* 公告封面大图 + 放大预览遮罩 */
-.ga-img { display: block; max-width: 100%; max-height: 260px; border-radius: 8px; margin-bottom: 10px; object-fit: contain; cursor: zoom-in; border: 1px solid var(--border-soft); }
+.ga-img { display: block; max-width: 100%; max-height: 260px; border-radius: 8px; object-fit: contain; cursor: zoom-in; border: 1px solid var(--border-soft); }
 .ga-preview { position: fixed; inset: 0; z-index: 3000; background: var(--overlay); display: flex; align-items: center; justify-content: center; padding: 24px; }
 .ga-preview-img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; box-shadow: 0 8px 40px var(--shadow-strong); }
 .ga-preview-close { position: fixed; top: 14px; right: 14px; color: var(--on-overlay); background: var(--on-overlay-chip); }

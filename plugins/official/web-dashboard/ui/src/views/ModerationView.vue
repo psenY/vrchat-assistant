@@ -92,9 +92,9 @@ onMounted(load);
     </div>
 
     <div class="ui-toolbar">
-      <div class="md-chips" role="group" aria-label="列表筛选">
-        <button class="chip" :class="{ active: tab === 'blocked' }" :aria-pressed="(tab === 'blocked').toString()" @click="tab = 'blocked'">黑名单 ({{ blocked.length }})</button>
-        <button class="chip" :class="{ active: tab === 'muted' }" :aria-pressed="(tab === 'muted').toString()" @click="tab = 'muted'">静音列表 ({{ muted.length }})</button>
+      <div class="ui-seg md-chips" role="group" aria-label="列表筛选">
+        <button type="button" class="ui-seg-btn" :class="{ active: tab === 'blocked' }" :aria-pressed="(tab === 'blocked').toString()" @click="tab = 'blocked'">黑名单 ({{ blocked.length }})</button>
+        <button type="button" class="ui-seg-btn" :class="{ active: tab === 'muted' }" :aria-pressed="(tab === 'muted').toString()" @click="tab = 'muted'">静音列表 ({{ muted.length }})</button>
       </div>
       <div class="ui-search md-search">
         <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
@@ -131,18 +131,36 @@ onMounted(load);
       <div class="md-clear-wrap"><Button size="small" icon="pi pi-filter-slash" label="清除筛选" @click="q = ''" /></div>
     </div>
     <div v-else class="md-list">
-      <div v-for="x in filtered" :key="x.userId" class="md-row">
-        <span class="md-dot" v-bind="dot(x.trustLevel)" :title="x.trustLevel || ''"></span>
-        <Avatar :image="x.avatarImageUrl || ''" :label="avatarLabel(x.avatarImageUrl, x.displayName)" shape="circle" size="normal" />
-        <button type="button" class="md-info" @click="openUser(x.userId)">
-          <b class="md-name" :title="x.displayName || x.userId">{{ x.displayName || x.userId }}</b>
-          <small class="md-sub" :title="x.userId">{{ x.userId }}<template v-if="statusLabels[x.status] || x.status"> · {{ statusLabels[x.status] || x.status }}</template></small>
-        </button>
-        <span class="md-kind-badge" :class="tab === 'blocked' ? 'is-block' : 'is-mute'">
-          <i class="pi" :class="tab === 'blocked' ? 'pi-ban' : 'pi-volume-off'" aria-hidden="true"></i>
-          {{ tab === 'blocked' ? '已屏蔽' : '已静音' }}
-        </span>
-        <Button size="small" severity="danger" text :loading="acting === x.userId + ':' + (tab === 'blocked' ? 'block' : 'mute')" label="解除" @click="remove(x)" />
+      <div
+        v-for="x in filtered"
+        :key="x.userId"
+        class="md-row"
+        v-clickable="() => openUser(x.userId)"
+      >
+        <div class="md-top">
+          <span class="md-dot" v-bind="dot(x.trustLevel)" :title="x.trustLevel || ''"></span>
+          <Avatar :image="x.avatarImageUrl || ''" :label="avatarLabel(x.avatarImageUrl, x.displayName)" shape="circle" size="normal" />
+          <div class="md-info">
+            <b class="md-name" :title="x.displayName || x.userId">{{ x.displayName || x.userId }}</b>
+            <small class="md-sub mono" :title="x.userId + ((statusLabels[x.status] || x.status) ? ' · ' + (statusLabels[x.status] || x.status) : '')">
+              {{ x.userId }}<template v-if="statusLabels[x.status] || x.status"> · {{ statusLabels[x.status] || x.status }}</template>
+            </small>
+          </div>
+        </div>
+        <div class="md-foot">
+          <span class="md-kind-badge" :class="tab === 'blocked' ? 'is-block' : 'is-mute'">
+            <i class="pi" :class="tab === 'blocked' ? 'pi-ban' : 'pi-volume-off'" aria-hidden="true"></i>
+            {{ tab === 'blocked' ? '已屏蔽' : '已静音' }}
+          </span>
+          <Button
+            size="small"
+            severity="danger"
+            text
+            :loading="acting === x.userId + ':' + (tab === 'blocked' ? 'block' : 'mute')"
+            label="解除"
+            @click.stop="remove(x)"
+          />
+        </div>
       </div>
     </div>
   </div>
@@ -152,38 +170,56 @@ onMounted(load);
 .md { padding: 4px; }
 .md-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .md-count { margin-right: auto; }
-.md-chips { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.md-chips { overflow-x: auto; scrollbar-width: none; flex: none; }
 .md-chips::-webkit-scrollbar { display: none; }
 .md-search { flex: 1 1 200px; max-width: 340px; margin-left: auto; }
 .md-filter-input { flex: 1; min-width: 0; }
 
-.md-list { display: flex; flex-direction: column; gap: 5px; }
+.md-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
 .md-row {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
   border-radius: 10px;
   background: var(--surface);
   border: 1px solid var(--border-soft);
-  transition: border-color 0.12s, background 0.12s;
+  cursor: pointer;
+  transition: border-color 0.14s, background 0.14s, transform 0.12s, box-shadow 0.14s;
 }
-.md-row:hover { border-color: var(--accent); background: var(--surface-2); }
+.md-row:hover {
+  border-color: var(--accent);
+  background: var(--surface-2);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px var(--shadow-soft);
+}
+.md-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.md-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
 .md-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--text-dim); }
 .md-info {
   min-width: 0;
   flex: 1;
-  text-align: left;
-  background: none;
-  border: none;
-  padding: 0;
-  color: inherit;
-  font-family: inherit;
-  cursor: pointer;
 }
-.md-info:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .md-name { font-size: 13px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.md-sub { font-size: 11px; color: var(--text-dim); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.md-sub { font-size: 11px; color: var(--text-dim); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+.md-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-soft);
+}
 
 .md-kind-badge {
   display: inline-flex;

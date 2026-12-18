@@ -16,6 +16,11 @@ const onlyFav = ref(false);
 // 好友地图统计（dashboard.friendWorldStats 服务，#165 数据层）
 const fws = ref(null);
 const fwsDays = ref(30);
+const fwsExpanded = ref(false);
+const visibleFws = computed(() => {
+  const list = fws.value || [];
+  return fwsExpanded.value || list.length <= 6 ? list : list.slice(0, 6);
+});
 
 // 2026-11-24：加请求序号防乱序覆盖。实测快速切「7天→90天」时，
 // 7 天的旧响应后到会把 90 天的结果覆盖掉 —— 界面显示的窗口与实际选择不符。
@@ -95,8 +100,8 @@ onMounted(load);
   <div class="ws">
     <div class="ws-head">
       <h2><i class="pi pi-globe"></i> 足迹</h2>
-      <div class="ws-sorts" role="group" aria-label="足迹排序">
-        <button v-for="s in SORTS" :key="s.v" class="chip" :class="{ active: sortBy === s.v }" :aria-pressed="(sortBy === s.v).toString()" @click="setSort(s.v)">{{ s.l }}</button>
+      <div class="ui-seg ws-sorts" role="group" aria-label="足迹排序">
+        <button v-for="s in SORTS" :key="s.v" type="button" class="ui-seg-btn" :class="{ active: sortBy === s.v }" :aria-pressed="(sortBy === s.v).toString()" @click="setSort(s.v)">{{ s.l }}</button>
       </div>
       <span class="ws-count">最近去过的世界</span>
       <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="reload" aria-label="刷新" />
@@ -109,26 +114,32 @@ onMounted(load);
         <h3>好友常去的世界</h3>
         <span class="fws-sub">最近 {{ fwsDays }} 天 · 按去过的好友数排序</span>
         <span class="fws-spacer"></span>
-        <button class="chip" :class="{ active: fwsDays === 7 }" :aria-pressed="(fwsDays === 7).toString()" @click="fwsDays = 7; loadFws()">7天</button>
-        <button class="chip" :class="{ active: fwsDays === 30 }" :aria-pressed="(fwsDays === 30).toString()" @click="fwsDays = 30; loadFws()">30天</button>
-        <button class="chip" :class="{ active: fwsDays === 90 }" :aria-pressed="(fwsDays === 90).toString()" @click="fwsDays = 90; loadFws()">90天</button>
+        <div class="ui-seg fws-days" role="group" aria-label="统计天数">
+          <button v-for="d in [7, 30, 90]" :key="d" type="button" class="ui-seg-btn" :class="{ active: fwsDays === d }" :aria-pressed="(fwsDays === d).toString()" @click="fwsDays = d; loadFws()">{{ d }}天</button>
+        </div>
       </div>
       <div v-if="fws === null" class="fws-empty">加载中…</div>
       <div v-else-if="!fws.length" class="fws-empty">暂无好友世界记录（统计自动累积）</div>
-      <div v-else class="fws-list">
-        <div v-for="s in fws" :key="s.worldId" class="fws-row">
-          <img v-if="s.imageUrl" :src="s.imageUrl" class="fws-thumb" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
-          <div v-else class="fws-thumb fws-thumb-empty"></div>
-          <div class="fws-info">
-            <b class="fws-name" :title="s.worldName || s.worldId" v-clickable="(e) => (s.worldId && openWorld(s.worldId))">{{ s.worldName || s.worldId }}</b>
-            <small class="fws-meta" :title="s.visitors + ' 位好友去过 · ' + s.visits + ' 次' + ((s.friends || []).length ? ' · ' + (s.friends || []).join('、') : '')">
-              {{ s.visitors }} 位好友去过 · {{ s.visits }} 次
-              <template v-if="(s.friends || []).length"> · {{ (s.friends || []).join('、') }}</template>
-            </small>
+      <template v-else>
+        <div class="fws-list">
+          <div v-for="(s, idx) in visibleFws" :key="s.worldId" class="fws-row" v-clickable="() => s.worldId && openWorld(s.worldId)">
+            <span class="fws-rank mono">#{{ idx + 1 }}</span>
+            <img v-if="s.imageUrl" :src="s.imageUrl" class="fws-thumb" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
+            <div v-else class="fws-thumb fws-thumb-empty"><i class="pi pi-globe"></i></div>
+            <div class="fws-info">
+              <b class="fws-name" :title="s.worldName || s.worldId" v-clickable="(e) => (s.worldId && openWorld(s.worldId))">{{ s.worldName || s.worldId }}</b>
+              <small class="fws-meta" :title="s.visitors + ' 位好友去过 · ' + s.visits + ' 次' + ((s.friends || []).length ? ' · ' + (s.friends || []).join('、') : '')">
+                {{ s.visitors }} 位好友去过 · {{ s.visits }} 次
+                <template v-if="(s.friends || []).length"> · {{ (s.friends || []).join('、') }}</template>
+              </small>
+            </div>
+            <Button size="small" text icon="pi pi-external-link" title="打开世界页" @click.stop="openWorld(s.worldId)" aria-label="打开世界页" />
           </div>
-          <Button size="small" text icon="pi pi-external-link" title="打开世界页" @click="openWorld(s.worldId)" aria-label="打开世界页" />
         </div>
-      </div>
+        <div v-if="fws.length > 6" class="fws-more">
+          <Button size="small" text :icon="fwsExpanded ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" :label="fwsExpanded ? '收起' : '展开全部 ' + fws.length + ' 个'" @click="fwsExpanded = !fwsExpanded" />
+        </div>
+      </template>
     </div>
 
     <div class="ui-toolbar">
@@ -182,14 +193,14 @@ onMounted(load);
 
 <style scoped>
 .ws { padding: 4px; }
-.ws-sorts { display: flex; gap: 5px; }
+.ws-sorts { flex: none; }
 .ws-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .ws-count { font-size: 11px; color: var(--text-dim); flex: 1; }
 .ws-box { display: flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 0 10px; height: 34px; flex: 1 1 200px; min-width: 140px; transition: border-color 0.15s, box-shadow 0.15s; }
 .ws-input { flex: 1; min-width: 0; height: 100%; background: transparent; border: none; outline: none; color: var(--text); font-size: 13px; font-family: inherit; }
 
 .ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
-.ws-card { position: relative; background: var(--surface); border: 1px solid var(--border-soft); border-radius: 10px; overflow: hidden; cursor: pointer; transition: border-color 0.12s; display: flex; flex-direction: column; }
+.ws-card { position: relative; min-width: 0; background: var(--surface); border: 1px solid var(--border-soft); border-radius: 10px; overflow: hidden; cursor: pointer; transition: border-color 0.12s; display: flex; flex-direction: column; }
 .ws-card:hover { border-color: var(--accent); }
 .ws-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ws-imgwrap { position: relative; }
@@ -224,14 +235,20 @@ onMounted(load);
 .fws-head i { color: var(--accent); }
 .fws-sub { color: var(--text-dim); font-size: 12px; }
 .fws-spacer { flex: 1; }
-.fws-list { display: flex; flex-direction: column; gap: 8px; }
-.fws-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; background: var(--surface-2); }
-.fws-thumb { width: 64px; height: 40px; border-radius: 6px; object-fit: cover; flex: none; }
-.fws-thumb-empty { background: var(--surface-3); }
+.fws-days { flex: none; }
+.fws-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(216px, 1fr)); gap: 8px; }
+.fws-row { min-width: 0; display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border-soft); cursor: pointer; transition: border-color 0.12s; }
+.fws-row:hover { border-color: var(--accent); }
+.fws-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fws-rank { flex: none; min-width: 22px; font-size: 11px; font-weight: 700; color: var(--text-dim); text-align: center; }
+.fws-row:first-child .fws-rank { color: var(--accent); }
+.fws-thumb { width: 52px; height: 34px; border-radius: 6px; object-fit: cover; flex: none; background: var(--surface-3); }
+.fws-thumb-empty { display: flex; align-items: center; justify-content: center; color: var(--text-dim); font-size: 13px; }
 .fws-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .fws-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 24px; display: flex; align-items: center; cursor: pointer; }
 .fws-name:hover { color: var(--accent); text-decoration: underline; }
 .fws-meta { color: var(--text-dim); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fws-empty { color: var(--text-dim); font-size: 12px; padding: 8px 0; }
-@media (max-width: 640px) { .fws-thumb { width: 52px; height: 34px; } }
+.fws-more { display: flex; justify-content: center; margin-top: 8px; }
+@media (max-width: 640px) { .fws-thumb { width: 46px; height: 30px; } }
 </style>

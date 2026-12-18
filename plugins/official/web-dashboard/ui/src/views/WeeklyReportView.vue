@@ -78,6 +78,7 @@ const hourBars = computed(() => {
   }));
 });
 const hourMax = computed(() => Math.max(1, ...hourBars.value.map((b) => b.value)));
+const maxWorldMinutes = computed(() => Math.max(1, ...(report.value?.topWorlds || []).slice(0, 10).map((w) => Number(w.minutes) || 0)));
 
 const ov = computed(() => (report.value && report.value.overview) || {});
 const totalHour = computed(() => fmtMin(ov.value.totalMinutes) || '0 分钟');
@@ -109,8 +110,8 @@ onBeforeUnmount(() => {
       <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="load" aria-label="刷新" />
     </div>
 
-    <div class="wr-chips" role="group" aria-label="报告天数">
-      <button v-for="d in [7, 14, 30]" :key="d" class="chip" :class="{ active: days === d }" :aria-pressed="(days === d).toString()" @click="setDays(d)">近 {{ d }} 天</button>
+    <div class="ui-seg wr-chips" role="group" aria-label="报告天数">
+      <button v-for="d in [7, 14, 30]" :key="d" type="button" class="ui-seg-btn" :class="{ active: days === d }" :aria-pressed="(days === d).toString()" @click="setDays(d)">近 {{ d }} 天</button>
     </div>
 
     <div v-if="loadErr" class="wr-error" role="status">
@@ -164,66 +165,69 @@ onBeforeUnmount(() => {
         <div v-else class="empty" style="padding:12px">暂无世界足迹——和好友同屏后自动累积</div>
       </div>
 
-      <!-- 世界 Top -->
-      <div class="wr-sec">
-        <div class="sec-head">
-          <h3 class="sec-title">游玩世界排行</h3>
-          <span v-if="(report.topWorlds || []).length" class="ui-badge-cnt">{{ Math.min(report.topWorlds.length, 10) }} 个</span>
+      <!-- 世界 Top + 同屏伙伴 Top -->
+      <div class="wr-cols">
+        <div class="wr-sec">
+          <div class="sec-head">
+            <h3 class="sec-title">游玩世界排行</h3>
+            <span v-if="(report.topWorlds || []).length" class="ui-badge-cnt">{{ Math.min(report.topWorlds.length, 10) }} 个</span>
+          </div>
+          <div v-if="(report.topWorlds || []).length" class="tw-list">
+            <button v-for="(w, i) in report.topWorlds.slice(0, 10)" :key="w.worldId" class="tw-row" @click="openWorld(w.worldId)">
+              <span class="tw-bar" :style="{ width: Math.max(4, Math.round(((Number(w.minutes) || 0) / maxWorldMinutes) * 100)) + '%' }" aria-hidden="true"></span>
+              <span class="tw-rank" :class="{ 'is-top': i < 3 }">{{ i + 1 }}</span>
+              <span class="tw-name">{{ w.name || w.worldId }}</span>
+              <span class="tw-sub">{{ w.visits }} 次</span>
+              <span class="tw-min">{{ fmtMin(w.minutes) }}</span>
+            </button>
+          </div>
+          <div v-else class="empty" style="padding:12px">暂无世界数据——和好友一起逛过世界后自动统计</div>
         </div>
-        <div v-if="(report.topWorlds || []).length" class="tw-list">
-          <button v-for="(w, i) in report.topWorlds.slice(0, 10)" :key="w.worldId" class="tw-row" @click="openWorld(w.worldId)">
-            <span class="tw-rank" :class="{ 'is-top': i < 3 }">{{ i + 1 }}</span>
-            <span class="tw-name">{{ w.name || w.worldId }}</span>
-            <span class="tw-sub">{{ w.visits }} 次</span>
-            <span class="tw-min">{{ fmtMin(w.minutes) }}</span>
-          </button>
-        </div>
-        <div v-else class="empty" style="padding:12px">暂无世界数据——和好友一起逛过世界后自动统计</div>
-      </div>
 
-      <!-- 同屏伙伴 Top -->
-      <div class="wr-sec">
-        <div class="sec-head">
-          <h3 class="sec-title">同屏伙伴排行</h3>
-          <span v-if="(report.topCompanions || []).length" class="ui-badge-cnt">{{ Math.min(report.topCompanions.length, 10) }} 位</span>
-        </div>
-        <div v-if="(report.topCompanions || []).length" class="cp-list">
-          <button v-for="(c, i) in report.topCompanions.slice(0, 10)" :key="c.userId" class="cp-row" @click="openUser(c.userId)">
-            <span class="cp-rank" :class="{ 'is-top': i < 3 }">{{ i + 1 }}</span>
-            <span class="cp-name" :title="c.nickname || c.displayName">{{ c.nickname || c.displayName }}</span>
-            <span class="cp-sub">同屏 {{ c.days }} 天 · {{ c.matchCount }} 次</span>
-          </button>
-        </div>
-        <div v-else class="empty" style="padding:12px">暂无同屏记录——与好友在同实例待过即计入</div>
-      </div>
-
-      <!-- 群组活动 -->
-      <div v-if="groupRows.length" class="wr-sec">
-        <div class="sec-head">
-          <h3 class="sec-title">群组活动</h3>
-          <span class="ui-badge-cnt">{{ groupRows.length }} 个</span>
-        </div>
-        <div class="ga-list">
-          <button v-for="a in groupRows" :key="a.groupId" class="ga-row" @click="openGroup(a.groupId)">
-            <i class="pi pi-users ga-icon"></i>
-            <span class="ga-name" :title="a.groupName">{{ a.groupName }}</span>
-            <span class="ga-sub">{{ a.count }} 条 · {{ a.worlds.size }} 个世界 · {{ a.memberCount }} 成员</span>
-          </button>
+        <div class="wr-sec">
+          <div class="sec-head">
+            <h3 class="sec-title">同屏伙伴排行</h3>
+            <span v-if="(report.topCompanions || []).length" class="ui-badge-cnt">{{ Math.min(report.topCompanions.length, 10) }} 位</span>
+          </div>
+          <div v-if="(report.topCompanions || []).length" class="cp-list">
+            <button v-for="(c, i) in report.topCompanions.slice(0, 10)" :key="c.userId" class="cp-row" @click="openUser(c.userId)">
+              <span class="cp-rank" :class="{ 'is-top': i < 3 }">{{ i + 1 }}</span>
+              <span class="cp-name" :title="c.nickname || c.displayName">{{ c.nickname || c.displayName }}</span>
+              <span class="cp-sub">同屏 {{ c.days }} 天 · {{ c.matchCount }} 次</span>
+            </button>
+          </div>
+          <div v-else class="empty" style="padding:12px">暂无同屏记录——与好友在同实例待过即计入</div>
         </div>
       </div>
 
-      <!-- 好友群组活跃（friendGroupCalendar：好友在哪些群组活动） -->
-      <div v-if="(report.friendGroupCalendar || []).length" class="wr-sec">
-        <div class="sec-head">
-          <h3 class="sec-title">好友群组活跃</h3>
-          <span class="ui-badge-cnt">{{ report.friendGroupCalendar.length }} 个</span>
+      <!-- 群组活动 + 好友群组活跃 -->
+      <div v-if="groupRows.length || (report.friendGroupCalendar || []).length" class="wr-cols">
+        <div v-if="groupRows.length" class="wr-sec">
+          <div class="sec-head">
+            <h3 class="sec-title">群组活动</h3>
+            <span class="ui-badge-cnt">{{ groupRows.length }} 个</span>
+          </div>
+          <div class="ga-list">
+            <button v-for="a in groupRows" :key="a.groupId" class="ga-row" @click="openGroup(a.groupId)">
+              <i class="pi pi-users ga-icon"></i>
+              <span class="ga-name" :title="a.groupName">{{ a.groupName }}</span>
+              <span class="ga-sub">{{ a.count }} 条 · {{ a.worlds.size }} 个世界 · {{ a.memberCount }} 成员</span>
+            </button>
+          </div>
         </div>
-        <div class="ga-list">
-          <button v-for="c in report.friendGroupCalendar" :key="c.groupId" class="ga-row" @click="openGroup(c.groupId)">
-            <i class="pi pi-users ga-icon"></i>
-            <span class="ga-name" :title="c.groupName || c.groupId">{{ c.groupName || c.groupId }}</span>
-            <span class="ga-sub">{{ c.friendCount || 0 }} 位好友 · {{ c.eventCount || 0 }} 次活动 · {{ c.worldCount || 0 }} 个世界</span>
-          </button>
+
+        <div v-if="(report.friendGroupCalendar || []).length" class="wr-sec">
+          <div class="sec-head">
+            <h3 class="sec-title">好友群组活跃</h3>
+            <span class="ui-badge-cnt">{{ report.friendGroupCalendar.length }} 个</span>
+          </div>
+          <div class="ga-list">
+            <button v-for="c in report.friendGroupCalendar" :key="c.groupId" class="ga-row" @click="openGroup(c.groupId)">
+              <i class="pi pi-users ga-icon"></i>
+              <span class="ga-name" :title="c.groupName || c.groupId">{{ c.groupName || c.groupId }}</span>
+              <span class="ga-sub">{{ c.friendCount || 0 }} 位好友 · {{ c.eventCount || 0 }} 次活动 · {{ c.worldCount || 0 }} 个世界</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -256,16 +260,17 @@ onBeforeUnmount(() => {
 .wr { padding: 4px; }
 .wr-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .wr-count { font-size: 11px; color: var(--text-dim); flex: 1; }
-.wr-chips { display: flex; gap: 6px; margin-bottom: 12px; }
+.wr-chips { margin-bottom: 12px; }
 .wr-error { padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); overflow-wrap: anywhere; margin-bottom: 12px; }
 .wr-body { display: flex; flex-direction: column; gap: 14px; }
+.wr-cols { display: grid; grid-template-columns: 1fr; gap: 14px; }
 .kpi-ico { font-size: 11px; color: var(--accent); margin-right: 2px; }
 .stat-wide { grid-column: span 2; border-color: color-mix(in srgb, var(--accent) 28%, var(--border-soft)); }
 .sb-link { background: none; border: none; padding: 0; text-align: left; cursor: pointer; color: inherit; font-family: inherit; display: flex; flex-direction: column; }
 .sb-link b { font-size: 16px; color: var(--accent); }
 .sb-link small { font-size: 11px; color: var(--text-dim); }
 .sb-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-.wr-sec { background: var(--surface); border: 1px solid var(--border-soft); border-radius: 10px; padding: 14px 16px; }
+.wr-sec { min-width: 0; background: var(--surface); border: 1px solid var(--border-soft); border-radius: 10px; padding: 14px 16px; }
 .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .sec-title { font-size: 13px; font-weight: 700; margin: 0; }
 .daily-list { display: flex; flex-direction: column; gap: 8px; }
@@ -280,14 +285,15 @@ onBeforeUnmount(() => {
 .dl-chip:hover { border-color: var(--accent); }
 .dl-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .tw-list, .cp-list { display: flex; flex-direction: column; gap: 6px; }
-.tw-row, .cp-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border-soft); cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; transition: border-color 0.12s, background 0.12s; }
+.tw-row, .cp-row { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border-soft); cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; transition: border-color 0.12s, background 0.12s; }
 .tw-row:hover, .cp-row:hover { border-color: var(--accent); background: var(--surface-3); }
 .tw-row:focus-visible, .cp-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.tw-rank, .cp-rank { font-size: 11px; font-weight: 700; color: var(--text-dim); width: 24px; height: 24px; border-radius: 6px; background: var(--surface-3); flex: none; display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-mono, monospace); }
+.tw-bar { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 10%, transparent); pointer-events: none; transition: width 0.2s ease; }
+.tw-rank, .cp-rank { position: relative; z-index: 1; font-size: 11px; font-weight: 700; color: var(--text-dim); width: 24px; height: 24px; border-radius: 6px; background: var(--surface-3); flex: none; display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-mono, monospace); }
 .tw-rank.is-top, .cp-rank.is-top { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent); }
-.tw-name, .cp-name { font-size: 13px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tw-sub, .cp-sub { font-size: 11px; color: var(--text-dim); flex: none; }
-.tw-min { font-size: 12px; font-weight: 600; flex: none; width: 80px; text-align: right; font-family: var(--font-mono, monospace); color: var(--accent); }
+.tw-name, .cp-name { position: relative; z-index: 1; font-size: 13px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tw-sub, .cp-sub { position: relative; z-index: 1; font-size: 11px; color: var(--text-dim); flex: none; }
+.tw-min { position: relative; z-index: 1; font-size: 12px; font-weight: 600; flex: none; width: 80px; text-align: right; font-family: var(--font-mono, monospace); color: var(--accent); }
 .ga-list { display: flex; flex-direction: column; gap: 6px; }
 .ga-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border-soft); cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; transition: border-color 0.12s, background 0.12s; }
 .ga-row:hover { border-color: var(--accent); background: var(--surface-3); }
@@ -306,6 +312,11 @@ onBeforeUnmount(() => {
 .hr-peak i { background: var(--accent); }
 .hr-tick { font-size: 9px; color: var(--text-dim); margin-top: 3px; font-family: var(--font-mono, monospace); }
 .hr-hint { font-size: 11px; color: var(--text-dim); margin: 6px 0 0; }
+
+@media (min-width: 1120px) {
+  .wr-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .wr-cols > .wr-sec:only-child { grid-column: 1 / -1; }
+}
 
 /* 移动端：stat-wide 不再跨列、每日足迹世界 chips 换行、ga-row 子项收缩 */
 @media (max-width: 899px) {

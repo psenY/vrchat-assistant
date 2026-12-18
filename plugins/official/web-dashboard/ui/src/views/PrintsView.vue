@@ -181,9 +181,9 @@ onMounted(load);
   <div class="pr">
     <div class="pr-head">
       <h2><i class="pi pi-images"></i> 媒体</h2>
-      <div class="pr-tabs" role="group" aria-label="媒体类型">
-        <button class="chip" :class="{ active: tab === 'prints' }" :aria-pressed="(tab === 'prints').toString()" @click="switchTab('prints')">相册{{ prints ? ' (' + prints.length + ')' : '' }}</button>
-        <button class="chip" :class="{ active: tab === 'gallery' }" :aria-pressed="(tab === 'gallery').toString()" @click="switchTab('gallery')">画廊{{ gallery ? ' (' + gallery.length + ')' : '' }}</button>
+      <div class="ui-seg pr-tabs" role="group" aria-label="媒体类型">
+        <button type="button" class="ui-seg-btn" :class="{ active: tab === 'prints' }" :aria-pressed="(tab === 'prints').toString()" @click="switchTab('prints')">相册{{ prints ? ' (' + prints.length + ')' : '' }}</button>
+        <button type="button" class="ui-seg-btn" :class="{ active: tab === 'gallery' }" :aria-pressed="(tab === 'gallery').toString()" @click="switchTab('gallery')">画廊{{ gallery ? ' (' + gallery.length + ')' : '' }}</button>
       </div>
       <span class="pr-count">{{ tab === 'prints' ? 'VRChat Plus 照片' : '资料展示图' }}</span>
       <Button size="small" icon="pi pi-upload" :loading="uploading" label="上传" :title="tab === 'prints' ? '上传照片到 VRChat Plus 相册' : '上传图片到 VRChat Plus 画廊'" @click="pickImage" />
@@ -233,6 +233,7 @@ onMounted(load);
             <div class="pr-meta">
               <small class="pr-date mono">{{ date(p.createdAt) }} {{ time(p.createdAt) }}</small>
               <span v-if="fmtNote(p)" class="pr-note" :title="fmtNote(p)">{{ fmtNote(p) }}</span>
+              <span v-if="tab === 'prints' && p.worldName" class="pr-world" :title="p.worldName"><i class="pi pi-globe" aria-hidden="true"></i> {{ p.worldName }}</span>
             </div>
           </button>
           <button type="button" class="pr-del" :title="'删除' + (tab === 'prints' ? '照片' : '图片')" :aria-label="'删除' + (tab === 'prints' ? '照片' : '图片')" @click="removeMedia(p)">
@@ -272,7 +273,7 @@ onMounted(load);
 <style scoped>
 .pr { padding: 4px; }
 .pr-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
-.pr-tabs { display: flex; gap: 5px; }
+.pr-tabs { flex: none; }
 .hidden-file { display: none; }
 .pr-search { flex: 1 1 200px; max-width: 320px; }
 .pr-input { flex: 1; min-width: 0; height: 100%; background: transparent; border: none; outline: none; color: var(--text); font-size: 13px; font-family: inherit; }
@@ -283,21 +284,24 @@ onMounted(load);
 
 .pr-count { font-size: 11px; color: var(--text-dim); flex: 1; }
 .pr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
-.pr-card { position: relative; border: 1px solid var(--border-soft); border-radius: 10px; overflow: hidden; background: var(--surface); cursor: pointer; padding: 0; text-align: left; color: inherit; font-family: inherit; transition: border-color 0.12s; display: flex; flex-direction: column; }
+.pr-card { position: relative; min-width: 0; border: 1px solid var(--border-soft); border-radius: 10px; overflow: hidden; background: var(--surface); cursor: pointer; padding: 0; text-align: left; color: inherit; font-family: inherit; transition: border-color 0.12s; display: flex; flex-direction: column; }
 .pr-card:hover { border-color: var(--accent); }
 .pr-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .pr-img { width: 100%; aspect-ratio: 16/10; object-fit: cover; display: block; background: var(--surface-2); transition: transform 0.15s; }
 .pr-noimg { display: flex; align-items: center; justify-content: center; color: var(--text-dim); font-size: 20px; }
-.pr-del { position: absolute; top: 6px; right: 6px; background: var(--overlay-soft); border: none; border-radius: 50%; width: 24px; height: 24px; color: var(--danger); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 11px; }
-.pr-del:hover { background: color-mix(in srgb, var(--danger) 25%, transparent); }
-.pr-cardbtn { border: none; background: none; padding: 0; cursor: pointer; text-align: left; color: inherit; font-family: inherit; display: flex; flex-direction: column; }
+.pr-del { position: absolute; top: 6px; right: 6px; background: var(--overlay-soft); backdrop-filter: blur(6px); border: 1px solid color-mix(in srgb, var(--on-overlay) 18%, transparent); border-radius: 50%; width: 28px; height: 28px; color: var(--danger); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 12px; opacity: 0.72; transition: opacity 0.14s, background 0.14s, transform 0.12s; }
+.pr-card:hover .pr-del, .pr-card:focus-within .pr-del, .pr-del:focus-visible { opacity: 1; }
+.pr-del:hover { background: var(--overlay); transform: scale(1.06); }
+.pr-cardbtn { border: none; background: none; padding: 0; cursor: pointer; text-align: left; color: inherit; font-family: inherit; display: flex; flex-direction: column; min-width: 0; }
 .pr-cardbtn:hover .pr-img { transform: scale(1.03); }
 .pr-cardbtn:hover .pr-note, .pr-cardbtn:hover .pr-date { color: var(--text); }
 .pr-cardbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
 .pr-cardbtn:active { transform: scale(0.995); }
-.pr-meta { padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pr-meta { padding: 7px 9px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .pr-date { font-size: 10px; color: var(--text-dim); }
 .pr-note { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-world { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-width: 0; font-size: 10px; color: var(--text-dim); background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 6px; padding: 1px 6px; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; align-self: flex-start; }
+.pr-world .pi { font-size: 10px; color: var(--accent); flex: none; }
 .pr-nav { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .pr-navcount { font-size: 12px; color: var(--text-dim); }
 .pr-preview { display: flex; flex-direction: column; gap: 10px; }
@@ -315,5 +319,6 @@ onMounted(load);
 @media (max-width: 899px) {
   .pr-search { max-width: none; }
   .pr-grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 6px; }
+  .pr-del { width: 34px; height: 34px; font-size: 14px; opacity: 1; }
 }
 </style>

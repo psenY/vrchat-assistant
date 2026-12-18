@@ -284,11 +284,12 @@ async function submitStatus() {
 .rb-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 4px 8px; font-weight: 700; font-size: 13px; }
 .rb-num { font-size: 11px; color: var(--text-dim); background: var(--surface-3); padding: 1px 7px; border-radius: 10px; }
 .me-item {
-  padding: 8px;
+  padding: 10px;
   margin-bottom: 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--surface-2);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 6%, var(--surface-2)), var(--surface-2));
+  box-shadow: 0 2px 8px var(--shadow-soft);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -296,55 +297,58 @@ async function submitStatus() {
 .me-top { display: flex; align-items: center; gap: 9px; cursor: pointer; }
 .me-top:hover .me-text b { color: var(--accent); }
 .me-text { min-width: 0; flex: 1; }
-.me-text b { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.me-text small { display: flex; align-items: center; gap: 4px; color: var(--text-dim); font-size: 10.5px; white-space: nowrap; overflow: hidden; }
+.me-text b { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.me-text small { display: flex; align-items: center; gap: 4px; color: var(--text-dim); font-size: 11px; white-space: nowrap; overflow: hidden; }
 /* 2026-11-17 第 82 轮：同 .fc-st / .rf-st */
 .me-st { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .me-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; transform: translateY(1px); }
 
 /* 状态快速设置 */
-.me-preset { border-top: 1px dashed var(--border); padding-top: 7px; display: flex; flex-direction: column; gap: 6px; }
+.me-preset { border-top: 1px dashed var(--border); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
 .mp-btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .mp-btn {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  font-size: 10.5px;
-  padding: 4px 1px;
+  height: 26px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 0 3px;
   white-space: nowrap;
-  border-radius: 6px;
+  border-radius: 7px;
   border: 1px solid var(--border);
   background: var(--surface-3);
   color: var(--text-dim);
   cursor: pointer;
   font-family: inherit;
-  transition: all 0.12s;
+  transition: border-color 0.14s, background 0.14s, color 0.14s, box-shadow 0.14s;
 }
-.mp-btn:hover { border-color: var(--accent); color: var(--text); }
-.mp-btn.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.mp-btn.selected { border-color: var(--accent); color: var(--text); background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.mp-btn:hover { border-color: var(--accent); color: var(--text); background: var(--surface); }
+.mp-btn.active { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.mp-btn.selected { border-color: var(--accent); color: var(--text); background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: 0 0 0 1px var(--accent) inset, 0 1px 4px color-mix(in srgb, var(--accent) 20%, transparent); }
 .mp-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
-.mp-error { display: block; font-size: 10.5px; color: var(--danger); padding: 3px 4px 0; }
+.mp-error { display: block; font-size: 11px; color: var(--danger); padding: 3px 4px 0; }
 .mp-row { display: flex; align-items: center; gap: 6px; }
 .mp-input {
   flex: 1;
   min-width: 0;
+  height: 30px;
   background: var(--surface-3);
   border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 4px 8px;
+  border-radius: 7px;
+  padding: 0 8px;
   color: var(--text);
-  font-size: 11px;
+  font-size: 12px;
   outline: none;
   font-family: inherit;
-  transition: border-color 0.12s;
+  transition: border-color 0.14s, box-shadow 0.14s;
 }
 /* 2026-11-17 第 176 轮：补 :focus-visible。
    原来只有 :focus { border-color } —— 键盘 Tab 到此处时仅边框变色，
    实测在深色模式下几乎看不出来（getComputedStyle 无 outline / 无 box-shadow）。
    全站其余 52 条焦点规则都用 outline: 2px solid var(--accent)，此处补齐。 */
-.mp-input:focus { border-color: var(--accent); }
+.mp-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent); }
 .mp-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .rb-search {
   width: 100%;
@@ -367,33 +371,35 @@ async function submitStatus() {
 .rs-clear { font-size: 10px; color: var(--text-dim); cursor: pointer; padding: 2px; flex: none; }
 .rs-clear:hover { color: var(--text); }
 .rb-sec { margin-top: 10px; }
-.rb-sec-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.4px; padding: 2px 2px 6px; }
+.rb-sec-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.4px; padding: 4px 4px 6px; }
 /* 2026-11-24：区段标题改成 h3 后要压掉浏览器默认外边距，否则每段多出约 13px 空隙 */
 .rb-sec-head h3 { margin: 0; font: inherit; color: inherit; }
 .rb-cnt { font-size: 10px; background: var(--surface-3); padding: 0 6px; border-radius: 8px; }
 /* 最近一起玩：区头可折叠 + 展开更多 */
-.rb-sec-toggle { cursor: pointer; user-select: none; border-radius: 6px; }
+.rb-sec-toggle { cursor: pointer; user-select: none; border-radius: 6px; padding: 4px 6px; margin: 0 -2px 2px; transition: background 0.12s, color 0.12s; }
+.rb-sec-toggle:hover { background: var(--surface-2); color: var(--text); }
 .rb-sec-toggle:hover span:first-child { color: var(--text); }
 .co-arrow { font-size: 9px; opacity: 0.7; margin-left: auto; }
 .co-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.co-more { font-size: 10.5px; color: var(--accent); text-align: center; padding: 4px 0 2px; cursor: pointer; user-select: none; }
+.co-more { font-size: 11px; color: var(--accent); text-align: center; padding: 4px 0 2px; cursor: pointer; user-select: none; }
 .co-more:hover { text-decoration: underline; }
 .rb-empty { color: var(--text-dim); font-size: 11px; padding: 6px 4px; }
 .rb-groups { display: flex; flex-direction: column; gap: 6px; }
-.wg { border: 1px solid var(--border-soft); border-radius: 8px; overflow: hidden; }
+.wg { border: 1px solid var(--border-soft); border-radius: 8px; overflow: hidden; transition: border-color 0.14s; }
+.wg:hover { border-color: var(--border); }
 .wg.accent { border-color: var(--accent); }
 .wg-head {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
-  padding: 5px 8px;
+  padding: 6px 8px;
   background: var(--surface-2);
   color: var(--text-dim);
   cursor: pointer;
   user-select: none;
-  transition: background 0.1s, color 0.1s;
+  transition: background 0.12s, color 0.12s;
 }
 .wg-head:hover { background: var(--surface-3); color: var(--text); }
 .wg-arrow { flex: none; font-size: 9px; opacity: 0.7; transition: transform 0.12s; }
@@ -464,16 +470,16 @@ async function submitStatus() {
 @media (max-width: 899px) {
   /* 我卡片 + 状态设置：2×2 大按钮，描述框加高 */
   .mp-btns { grid-template-columns: repeat(2, 1fr); gap: 6px; }
-  .mp-btn { padding: 9px 4px; font-size: 11.5px; border-radius: 8px; }
-  .mp-input { padding: 8px 10px; font-size: 12.5px; }
+  .mp-btn { height: 36px; padding: 0 8px; font-size: 12px; border-radius: 8px; }
+  .mp-input { height: 36px; padding: 0 10px; font-size: 13px; }
   .me-text b { font-size: 13px; }
   .me-item { padding: 10px; }
-  .mp-row .p-button { width: 34px; height: 34px; }
+  .mp-row .p-button { width: 36px; height: 36px; }
   .wg-head { padding: 8px; }
   .wg-label { font-size: 11px; }
   .rb-friend { padding: 8px 9px; }
-  .rb-friend b { font-size: 12.5px; }
-  .rf-text small { font-size: 10.5px; }
+  .rb-friend b { font-size: 13px; }
+  .rf-text small { font-size: 11px; }
   /* 搜索框全端统一 36px（桌面+移动一致，不再分裂） */
 }
 .wg-pending { font-size: 10px; color: var(--warn); margin-left: 2px; flex: none; }

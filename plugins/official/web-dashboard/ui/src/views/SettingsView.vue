@@ -379,12 +379,17 @@ onMounted(load);
   border: 1px solid var(--border);
   border-radius: 10px;
   cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
+  transition: border-color 0.15s, background 0.15s, transform 0.12s, box-shadow 0.15s;
 }
-.theme-card:hover { border-color: var(--text-dim); }
+.theme-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px var(--shadow-soft);
+}
 .theme-card.active {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 8%, var(--surface-2));
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-2));
+  box-shadow: 0 1px 4px var(--shadow-soft), inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 .theme-card:has(.sr-radio:focus-visible) {
   outline: 2px solid var(--accent);
@@ -522,12 +527,17 @@ onMounted(load);
   border: 1px solid var(--border);
   border-radius: 10px;
   cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
+  transition: border-color 0.15s, background 0.15s, transform 0.12s, box-shadow 0.15s;
 }
-.mode-card:hover { border-color: var(--text-dim); }
+.mode-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px var(--shadow-soft);
+}
 .mode-card.active {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 8%, var(--surface-2));
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface-2));
+  box-shadow: 0 1px 4px var(--shadow-soft), inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 .mode-card:has(.sr-radio:focus-visible) {
   outline: 2px solid var(--accent);
@@ -565,19 +575,23 @@ onMounted(load);
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 8px;
-  border-radius: 999px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--surface-2);
   color: var(--text);
   font-size: 11px;
+  font-family: inherit;
   cursor: pointer;
-  transition: border-color 0.12s, background 0.12s;
+  transition: border-color 0.14s, background 0.14s, transform 0.12s, box-shadow 0.14s;
 }
 .ph-chip:hover {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 10%, var(--surface-2));
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
 }
+.ph-chip:active { transform: scale(0.97); }
+.ph-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ph-chip code { font-family: var(--font-mono); color: var(--accent); font-size: 11px; }
 .ph-desc { color: var(--text-dim); font-size: 10px; }
 
@@ -607,6 +621,10 @@ onMounted(load);
 .set-hint { color: var(--text-dim); font-size: 11px; line-height: 1.5; }
 .set-meta { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
 .set-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+@media (max-width: 899px) {
+  .ph-chip { height: 34px; padding: 0 11px; }
+}
 
 @media (max-width: 640px) {
   .set-card { padding: 14px; }

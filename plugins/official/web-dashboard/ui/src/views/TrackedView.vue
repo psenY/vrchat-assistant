@@ -352,8 +352,16 @@ onMounted(load);
           <div v-else-if="!(changesMap[x.userId] || []).length" class="tk-empty">暂无资料变化记录（bio/状态稳定，或尚未开始每小时快照）</div>
           <div v-else-if="!filteredChanges(x.userId).length" class="tk-empty">该类型暂无变化记录——每小时快照一次，有差异才会记</div>
           <div v-else>
-            <div class="tc-filters" role="group" aria-label="变化类型筛选">
-              <button v-for="t in CHANGE_TYPES" :key="t.v" class="chip tc-chip" :class="{ active: changeFilter === t.v }" :aria-pressed="(changeFilter === t.v).toString()" @click="changeFilter = t.v">{{ t.l }}</button>
+            <div class="ui-seg tc-filters" role="group" aria-label="变化类型筛选">
+              <button
+                v-for="t in CHANGE_TYPES"
+                :key="t.v"
+                type="button"
+                class="ui-seg-btn"
+                :class="{ active: changeFilter === t.v }"
+                :aria-pressed="(changeFilter === t.v).toString()"
+                @click="changeFilter = t.v"
+              >{{ t.l }}</button>
             </div>
             <div v-if="filteredChanges(x.userId).length" class="tk-timeline">
               <div v-for="c in filteredChanges(x.userId)" :key="c.eventId" class="tk-change">
@@ -451,13 +459,34 @@ onMounted(load);
 
 .tk-detail { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 10px; padding: 10px 12px; margin-left: 34px; }
 .tk-empty { font-size: 12px; color: var(--text-dim); padding: 6px 2px; }
-/* 1) 筛选 chip 行：允许换行、均匀间距，避免「头像」被拆成孤字 */
-.tc-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
-.tc-chip { padding: 4px 12px; font-size: 12px; height: 32px; white-space: nowrap; }
-.tk-timeline { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; }
-.tk-change { display: flex; gap: 10px; }
-/* 2) 时间列：等宽数字 + 稍宽，时间与内容对齐 */
-.tc-rail { flex: none; width: 86px; display: flex; flex-direction: column; align-items: flex-end; padding-top: 2px; font-variant-numeric: tabular-nums; }
+/* 1) 筛选分段条：允许换行 */
+.tc-filters { flex-wrap: wrap; margin-bottom: 10px; }
+.tk-timeline { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; padding-left: 2px; }
+.tk-change { display: flex; gap: 12px; position: relative; }
+.tk-change::before {
+  content: '';
+  position: absolute;
+  left: 85px;
+  top: 14px;
+  bottom: -14px;
+  width: 1px;
+  background: var(--border);
+}
+.tk-change:last-child::before { display: none; }
+/* 2) 时间列：等宽数字 + 稍宽，时间与内容对齐 + 时间线节点圆点 */
+.tc-rail { flex: none; width: 86px; display: flex; flex-direction: column; align-items: flex-end; padding: 2px 12px 0 0; font-variant-numeric: tabular-nums; position: relative; }
+.tc-rail::after {
+  content: '';
+  position: absolute;
+  right: -3px;
+  top: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface-2);
+  z-index: 1;
+}
 .tc-time { font-size: 11px; color: var(--text); font-weight: 600; }
 .tc-date { font-size: 10px; color: var(--text-dim); }
 /* 5) 卡片：与其它列表一致的分隔与悬停反馈 */
@@ -500,8 +529,8 @@ onMounted(load);
 
 /* ── friend-page-2026-09-22（用户：「先按好友页的样式统一」）──────────────────
    以下样式与 FriendsView.vue 一致（同变量同数值 ✓），仅作用域在本组件 ✓ */
-.friend-card { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); cursor: pointer; transition: background 0.12s, border-color 0.12s; }
-.friend-card:hover { background: var(--surface-2); border-color: var(--border); }
+.friend-card { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px; background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); cursor: pointer; transition: background 0.12s, border-color 0.12s; }
+.friend-card:hover { background: var(--surface-2); border-color: var(--accent); }
 .fc-text { min-width: 0; flex: 1; }
 .fc-text b { display: block; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fc-text small { color: var(--text-dim); font-size: 11px; display: flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

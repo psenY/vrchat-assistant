@@ -51,10 +51,10 @@ function clearRecent() {
 }
 
 const TYPES = [
-  { v: 'users', l: '用户', ph: '搜索用户名…' },
-  { v: 'worlds', l: '世界', ph: '搜索世界名…' },
-  { v: 'groups', l: '群组', ph: '搜索群组名…' },
-  { v: 'avatars', l: '模型', ph: '搜索模型名…' },
+  { v: 'users', l: '用户', icon: 'pi-user', ph: '搜索用户名…' },
+  { v: 'worlds', l: '世界', icon: 'pi-globe', ph: '搜索世界名…' },
+  { v: 'groups', l: '群组', icon: 'pi-users', ph: '搜索群组名…' },
+  { v: 'avatars', l: '模型', icon: 'pi-user-edit', ph: '搜索模型名…' },
 ];
 const TYPE_LABEL = { users: '用户', worlds: '世界', groups: '群组', avatars: '模型' };
 const KIND_LABEL = { user: '玩家', world: '世界', avatar: '模型', group: '群组' };
@@ -118,8 +118,11 @@ onUnmounted(() => clearTimeout(debounceTimer));
       <span v-if="q.trim() && results !== null && !loading && !loadErr" class="ui-badge-cnt">{{ shown.length }} 条结果</span>
     </div>
 
-    <div class="sv-types" role="group" aria-label="搜索类型">
-      <button v-for="t in TYPES" :key="t.v" class="chip" :class="{ active: type === t.v }" :aria-pressed="(type === t.v).toString()" @click="setType(t.v)">{{ t.l }}</button>
+    <div class="ui-seg sv-types" role="group" aria-label="搜索类型">
+      <button v-for="t in TYPES" :key="t.v" type="button" class="ui-seg-btn" :class="{ active: type === t.v }" :aria-pressed="(type === t.v).toString()" @click="setType(t.v)">
+        <i class="pi" :class="t.icon" aria-hidden="true"></i>
+        {{ t.l }}
+      </button>
     </div>
 
     <div v-if="recent.length" class="sv-recent" role="group" aria-label="最近搜索">
@@ -173,7 +176,7 @@ onUnmounted(() => clearTimeout(debounceTimer));
 <style scoped>
 .sv { padding: 4px; }
 .sv-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-.sv-types { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.sv-types { margin-bottom: 10px; }
 .sv-recent { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
 .sv-rlabel { font-size: 11px; color: var(--text-dim); }
 .sv-rchip { border: 1px solid var(--border); background: var(--surface-2); color: var(--text-dim); border-radius: 999px; padding: 3px 11px; font-size: 11px; cursor: pointer; transition: all 0.12s; font-family: inherit; display: inline-flex; align-items: center; gap: 4px; }
@@ -186,9 +189,9 @@ onUnmounted(() => clearTimeout(debounceTimer));
 .sv-searchbar { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .sv-box { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 0 10px; height: 36px; transition: border-color 0.15s, box-shadow 0.15s; }
 .sv-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent); }
-.sv-reshead { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-dim); margin-bottom: 2px; }
-.sv-list { display: flex; flex-direction: column; gap: 6px; }
-.sv-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border-soft); cursor: pointer; transition: border-color 0.12s, background 0.12s; }
+.sv-reshead { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-dim); margin-bottom: 2px; }
+.sv-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.sv-row { min-width: 0; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border-soft); cursor: pointer; transition: border-color 0.12s, background 0.12s; }
 .sv-row:hover { border-color: var(--accent); background: var(--surface-2); }
 .sv-av { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; flex: none; background: var(--surface-3); }
 .sv-av-empty { display: flex; align-items: center; justify-content: center; color: var(--text-dim); font-weight: 600; }
@@ -204,7 +207,7 @@ onUnmounted(() => clearTimeout(debounceTimer));
 .sv-arrow { flex: none; color: var(--text-dim); }
 
 @media (max-width: 899px) {
-  .sv-types { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+  .sv-types { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .sv-types::-webkit-scrollbar { display: none; }
   /* C1 触控目标：搜索历史 chips 与清除按钮移动端加大 */
   .sv-rchip { padding: 5px 13px; font-size: 12px; min-height: 32px; }

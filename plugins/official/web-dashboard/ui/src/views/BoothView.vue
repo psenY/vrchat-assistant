@@ -191,8 +191,10 @@ async function openDetail(item) {
     </div>
     <div v-else-if="favFilter" class="bh-grid">
       <div v-for="it in favItems" :key="it.id" class="bh-card">
-        <img v-if="it.imageUrl" :src="it.imageUrl" class="bh-img" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
-        <div v-else class="bh-img bh-noimg"><i class="pi pi-box"></i></div>
+        <div class="bh-cover" v-clickable="() => openDetail(it)" :title="'查看详情：' + it.name">
+          <img v-if="it.imageUrl" :src="it.imageUrl" class="bh-img" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
+          <div v-else class="bh-img bh-noimg"><i class="pi pi-box"></i></div>
+        </div>
         <div class="bh-info">
           <b class="bh-name" :title="it.name" v-clickable="(e) => openDetail(it)">{{ it.name }}</b>
           <div class="bh-meta">
@@ -217,8 +219,11 @@ async function openDetail(item) {
     <div v-else-if="!results.length" class="empty" style="padding:24px">无匹配素材，试试其他关键词。</div>
     <div v-else class="bh-grid">
       <div v-for="it in results" :key="it.id" class="bh-card">
-        <img v-if="it.imageUrl" :src="it.imageUrl" class="bh-img" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
-        <div v-else class="bh-img bh-noimg"><i class="pi pi-box"></i></div>
+        <div class="bh-cover" v-clickable="() => openDetail(it)" :title="'查看详情：' + it.name">
+          <img v-if="it.imageUrl" :src="it.imageUrl" class="bh-img" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
+          <div v-else class="bh-img bh-noimg"><i class="pi pi-box"></i></div>
+          <span v-if="it.wishlistCount != null" class="bh-wish" title="BOOTH 收藏热度"><i class="pi pi-heart-fill"></i> {{ fmtWish(it.wishlistCount) }}</span>
+        </div>
         <div class="bh-info">
           <b class="bh-name" :title="it.name" v-clickable="(e) => openDetail(it)">{{ it.name }}</b>
           <div class="bh-meta">
@@ -243,15 +248,20 @@ async function openDetail(item) {
             :label="isFav(detail.id) ? '已收藏' : '收藏'" size="small" @click="toggleFav({ id: detail.id, name: detail.name, price: detail.price, imageUrl: detail.imageUrl || (detail.images && detail.images[0] && detail.images[0].original), url: detail.url })" />
         </div>
         <img v-if="detail.imageUrl || (detail.images && detail.images[0])" :src="detail.imageUrl || detail.images[0].original" class="bh-big" alt="" @error="(e) => { e.target.alt = '图片加载失败（链接可能已过期）'; }" />
-        <div class="bh-drows">
-          <div v-if="detail.price" class="bh-drow"><span>价格</span><b class="bh-price">{{ detail.price }}</b></div>
-          <div v-if="detail.wishlistCount != null" class="bh-drow"><span>收藏</span><b>{{ fmtWish(detail.wishlistCount) }}</b></div>
-          <div v-if="detail.shopName || detail.shop" class="bh-drow"><span>店铺</span><b>{{ detail.shopName || detail.shop }}</b>
-            <Button size="small" text icon="pi pi-search" label="搜该店" @click="searchShop" />
+        <div class="facts">
+          <div class="facts-group">商品信息</div>
+          <div v-if="detail.price" class="fact"><span>价格</span><span><b class="bh-price">{{ detail.price }}</b></span></div>
+          <div v-if="detail.wishlistCount != null" class="fact"><span>收藏热度</span><span><b>{{ fmtWish(detail.wishlistCount) }}</b></span></div>
+          <div v-if="detail.shopName || detail.shop" class="fact">
+            <span>店铺</span>
+            <span class="bh-shopval"><b>{{ detail.shopName || detail.shop }}</b><Button size="small" text icon="pi pi-search" label="搜该店" @click="searchShop" /></span>
           </div>
-          <div v-if="detail.isSoldOut != null" class="bh-drow"><span>状态</span><b>{{ detail.isSoldOut ? '已售罄' : '在售' }}</b></div>
-          <div v-if="detail.tags && detail.tags.length" class="bh-drow"><span>标签</span><span class="bh-tags"><button v-for="t in detail.tags.slice(0, 6)" :key="t" class="chip bh-tag" :title="'搜索标签：' + t" @click="searchTag(t)">{{ t }}</button></span></div>
-          <div v-if="detail.description" class="bh-drow"><span>简介</span><span class="bh-desc">{{ detail.description }}</span></div>
+          <div v-if="detail.isSoldOut != null" class="fact"><span>状态</span><span><b>{{ detail.isSoldOut ? '已售罄' : '在售' }}</b></span></div>
+          <div v-if="detail.tags && detail.tags.length" class="fact fact-wide"><span>标签</span><span class="bh-tags"><button v-for="t in detail.tags.slice(0, 6)" :key="t" class="chip bh-tag" :title="'搜索标签：' + t" @click="searchTag(t)">{{ t }}</button></span></div>
+          <template v-if="detail.description">
+            <div class="facts-group">商品简介</div>
+            <p class="bh-desc">{{ detail.description }}</p>
+          </template>
         </div>
         <a v-if="detail.url" class="bh-open bh-openbig" :href="detail.url" target="_blank" rel="noopener"><i class="pi pi-external-link"></i> 在 BOOTH 打开</a>
       </div>
@@ -274,10 +284,15 @@ async function openDetail(item) {
 .bh-rclear { color: var(--text-dim); }
 .bh-hint { font-size: 12px; color: var(--text-dim); padding: 8px 2px; }
 .bh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-.bh-card { border: 1px solid var(--border-soft); border-radius: 10px; overflow: hidden; background: var(--surface); display: flex; flex-direction: column; }
+.bh-card { min-width: 0; border: 1px solid var(--border-soft); border-radius: 10px; overflow: hidden; background: var(--surface); display: flex; flex-direction: column; }
 .bh-card:hover { border-color: var(--accent); }
-.bh-img { width: 100%; aspect-ratio: 1/1; object-fit: cover; background: var(--surface-2); display: block; }
+.bh-cover { position: relative; overflow: hidden; cursor: pointer; background: var(--surface-2); }
+.bh-cover:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.bh-img { width: 100%; aspect-ratio: 1/1; object-fit: cover; background: var(--surface-2); display: block; transition: transform 0.18s ease; }
+.bh-cover:hover .bh-img { transform: scale(1.04); }
 .bh-noimg { display: flex; align-items: center; justify-content: center; color: var(--text-dim); font-size: 22px; }
+.bh-wish { position: absolute; bottom: 6px; right: 6px; display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; color: var(--on-overlay); background: var(--overlay-soft); border: 1px solid color-mix(in srgb, var(--on-overlay) 18%, transparent); border-radius: 999px; padding: 1px 7px; line-height: 16px; pointer-events: none; }
+.bh-wish .pi { font-size: 10px; color: var(--star); }
 .bh-info { padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; min-width: 0; flex: 1; }
 .bh-name { font-size: 12px; font-weight: 600; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
 .bh-name:hover { color: var(--accent); text-decoration: underline; }
@@ -289,13 +304,11 @@ async function openDetail(item) {
 .bh-detail { display: flex; flex-direction: column; gap: 12px; }
 .bh-dfav { display: flex; justify-content: flex-end; }
 .bh-big { width: 100%; border-radius: 8px; max-height: 320px; object-fit: contain; background: var(--surface-2); border: 1px solid var(--border-soft); }
-.bh-drows { display: flex; flex-direction: column; gap: 8px; }
-.bh-drow { display: flex; align-items: baseline; gap: 10px; font-size: 12px; }
-.bh-drow > span:first-child { color: var(--text-dim); flex: none; width: 42px; }
+.bh-shopval { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
 .bh-tags { display: flex; gap: 4px; flex-wrap: wrap; }
 .bh-tag { padding: 1px 8px; font-size: 10px; height: 22px; cursor: pointer; }
 .bh-tag:hover { border-color: var(--accent); color: var(--text); }
-.bh-desc { color: var(--text); line-height: 1.6; white-space: pre-wrap; }
+.bh-desc { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--text); line-height: 1.65; white-space: pre-wrap; word-break: break-word; }
 .bh-openbig { margin-top: 4px; margin-left: 0; align-self: flex-start; }
 
 @media (max-width: 899px) {

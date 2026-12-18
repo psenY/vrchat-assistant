@@ -109,9 +109,9 @@ onMounted(load);
     </div>
 
     <div class="ui-toolbar">
-      <div class="av-chips" role="group" aria-label="模型类别筛选">
-        <button class="chip" :class="{ active: tab === 'my' }" :aria-pressed="(tab === 'my').toString()" @click="tab = 'my'">我的模型 ({{ myAvatars.length }})</button>
-        <button class="chip" :class="{ active: tab === 'fav' }" :aria-pressed="(tab === 'fav').toString()" @click="tab = 'fav'">收藏模型 ({{ favAvatars.length }})</button>
+      <div class="ui-seg av-chips" role="group" aria-label="模型类别筛选">
+        <button type="button" class="ui-seg-btn" :class="{ active: tab === 'my' }" :aria-pressed="(tab === 'my').toString()" @click="tab = 'my'">我的模型 ({{ myAvatars.length }})</button>
+        <button type="button" class="ui-seg-btn" :class="{ active: tab === 'fav' }" :aria-pressed="(tab === 'fav').toString()" @click="tab = 'fav'">收藏模型 ({{ favAvatars.length }})</button>
       </div>
       <div class="ui-search av-search">
         <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
@@ -135,16 +135,17 @@ onMounted(load);
         <div class="av-cover-wrap"><img v-if="a.imageUrl" class="av-cover" :src="a.imageUrl" :alt="a.name" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" /><div v-else class="av-cover av-nocover"><i class="pi pi-user-edit"></i></div><span v-if="isCurrent(a)" class="ac-current-badge">当前</span></div>
         <div class="ac-body">
           <b class="ac-name" :title="a.name || a.avatarId || a.id">{{ a.name || a.avatarId || a.id }}</b>
-          <small class="ac-sub">
-            <template v-if="a.authorName"><span
+          <div class="ac-meta">
+            <small v-if="a.authorName" class="ac-sub"><span
               v-if="a.authorId && a.authorId.startsWith('usr_')"
               class="av-author"
               role="button"
               tabindex="0"
               :title="'查看作者：' + a.authorName"
               v-clickable.stop="(e) => openUser({ userId: a.authorId, displayName: a.authorName })"
-            >作者 {{ a.authorName }}</span><span v-else>作者 {{ a.authorName }}</span> · </template>{{ releaseLabel(a.releaseStatus) }}
-          </small>
+            >{{ a.authorName }}</span><span v-else>{{ a.authorName }}</span></small>
+            <span v-if="a.releaseStatus" class="ac-rel" :class="a.releaseStatus === 'public' ? 'ac-rel-pub' : 'ac-rel-priv'">{{ releaseLabel(a.releaseStatus) }}</span>
+          </div>
         </div>
         <div class="ac-actions" @click.stop>
           <button v-if="tab === 'my'" type="button" class="ac-act-btn ac-select" :class="{ current: isCurrent(a) }" :title="isCurrent(a) ? '当前使用中' : '设为当前模型'" :aria-label="'设为当前模型 ' + (a.name || '')" @click.stop="selectAvatar(a)">
@@ -167,11 +168,11 @@ onMounted(load);
 .av-input { flex: 1; min-width: 0; height: 100%; background: transparent; border: none; outline: none; color: var(--text); font-size: 13px; font-family: inherit; }
 /* 2026-11-17 第 76 轮：补 overflow-x。此前只有 flex + nowrap，标签一多就会溢出到视口外
    与 .ft-chips / .nt-chips 等保持一致：横向滚动而非溢出。 */
-.av-chips { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.av-chips { overflow-x: auto; scrollbar-width: none; }
 .av-chips::-webkit-scrollbar { display: none; }
 
 .av-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-.av-card { position: relative; border: 1px solid var(--border-soft); border-radius: 10px; overflow: hidden; background: var(--surface); cursor: pointer; padding: 0; text-align: left; color: inherit; font-family: inherit; transition: border-color 0.12s; }
+.av-card { position: relative; min-width: 0; border: 1px solid var(--border-soft); border-radius: 10px; overflow: hidden; background: var(--surface); cursor: pointer; padding: 0; text-align: left; color: inherit; font-family: inherit; transition: border-color 0.12s; }
 .av-card:hover { border-color: var(--accent); }
 .av-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .av-cover-wrap { position: relative; width: 100%; }
@@ -185,10 +186,14 @@ onMounted(load);
 .ac-fav.on { color: var(--star); }
 .ac-select { color: var(--ok); }
 .ac-select.current { background: var(--accent-solid); color: var(--on-accent); border-color: var(--accent-solid); }
-.ac-body { padding: 8px 9px; }
+.ac-body { padding: 8px 10px 9px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .ac-name { font-size: 12px; font-weight: 600; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ac-name:hover { color: var(--accent); text-decoration: underline; }
-.ac-sub { font-size: 10px; color: var(--text-dim); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+.ac-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.ac-sub { font-size: 11px; color: var(--text-dim); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.ac-rel { flex: none; font-size: 10px; font-weight: 600; border-radius: 999px; padding: 0 7px; line-height: 16px; border: 1px solid var(--border-soft); background: var(--surface-2); color: var(--text-dim); }
+.ac-rel-pub { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, var(--border-soft)); background: color-mix(in srgb, var(--ok) 10%, transparent); }
+.ac-rel-priv { color: var(--text-dim); }
 
 @media (max-width: 899px) {
   .av-search { max-width: none; width: 100%; margin-left: 0; }

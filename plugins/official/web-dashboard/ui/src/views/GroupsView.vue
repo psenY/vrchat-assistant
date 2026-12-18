@@ -139,16 +139,19 @@ onMounted(async () => {
         <img v-if="g.iconUrl" class="mg-icon mg-icon-img" :src="g.iconUrl" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
         <div v-else class="mg-icon"><i class="pi pi-sitemap"></i></div>
         <div class="mg-info">
-          <b class="mg-name" :title="g.name || g.groupId">{{ g.name || g.groupId }}</b>
-          <small v-if="annText(g)" class="mg-ann" :title="'最新公告：' + annText(g)"><i class="pi pi-megaphone"></i> {{ annText(g) }}</small>
-          <small class="mg-sub">
-            <template v-if="g.shortCode">#{{ g.shortCode }} · </template>
-            {{ g.memberCount != null ? g.memberCount + ' 成员' : '' }}{{ g.myRank ? ' · ' + rankLabel(g.myRank) : '' }}
-          </small>
+          <div class="mg-title-row">
+            <b class="mg-name" :title="g.name || g.groupId">{{ g.name || g.groupId }}</b>
+            <span v-if="g.isVerified" class="mg-verified" title="已认证群组"><i class="pi pi-verified"></i></span>
+          </div>
+          <small v-if="annText(g)" class="mg-ann" :title="'最新公告：' + annText(g)"><i class="pi pi-megaphone"></i> <span>{{ annText(g) }}</span></small>
+          <div class="mg-sub">
+            <span v-if="g.shortCode" class="mono">#{{ g.shortCode }}</span>
+            <span v-if="g.memberCount != null">{{ g.memberCount }} 成员</span>
+            <span v-if="g.myRank" class="mg-rank">{{ rankLabel(g.myRank) }}</span>
+          </div>
         </div>
-        <span v-if="g.isVerified" class="mg-verified" title="已认证群组"><i class="pi pi-verified"></i></span>
-        <i class="pi pi-chevron-right mg-arrow" aria-hidden="true"></i>
         <Button v-if="String(g.groupId || '').startsWith('grp_')" class="mg-copy" icon="pi pi-link" text size="small" rounded :aria-label="'复制群组链接 ' + (g.name || '')" title="复制群组链接" @click.stop="copyGroupLink(g)" />
+        <i class="pi pi-chevron-right mg-arrow" aria-hidden="true"></i>
       </div>
     </div>
   </div>
@@ -160,21 +163,25 @@ onMounted(async () => {
 .mg-count { font-size: 11px; color: var(--text-dim); flex: 1; min-width: 120px; }
 .mg-search { width: 210px; }
 .mg-input { flex: 1; min-width: 0; height: 100%; background: transparent; border: none; outline: none; color: var(--text); font-size: 13px; font-family: inherit; }
-.mg-list { display: flex; flex-direction: column; gap: 5px; }
-.mg-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border-soft); cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; transition: border-color 0.12s; }
-.mg-invites { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px dashed var(--border-soft); }
-.mg-inv-head { font-size: 11px; color: var(--text-dim); margin-bottom: 2px; }
+.mg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.mg-row { min-width: 0; display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border-soft); cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; transition: border-color 0.12s; }
+.mg-invites { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-bottom: 4px; padding-bottom: 10px; border-bottom: 1px dashed var(--border-soft); }
+.mg-inv-head { grid-column: 1 / -1; font-size: 11px; color: var(--text-dim); }
 .mg-invite { border: 1px dashed var(--border); }
 .mg-row:hover { border-color: var(--accent); }
 .mg-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .mg-icon { width: 42px; height: 42px; border-radius: 10px; background: var(--surface-2); display: flex; align-items: center; justify-content: center; color: var(--accent); flex: none; font-size: 18px; }
 .mg-icon-img { display: block; width: 42px; height: 42px; border-radius: 10px; object-fit: cover; flex: none; }
-.mg-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
-.mg-name { font-size: 14px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mg-ann { display: block; font-size: 11px; color: var(--accent); opacity: 0.9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.mg-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.mg-title-row { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.mg-name { font-size: 13px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.mg-ann { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--accent); opacity: 0.9; min-width: 0; }
+.mg-ann .pi { font-size: 10px; flex: none; }
+.mg-ann span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .mg-copy { flex: none; }
-.mg-sub { font-size: 11px; color: var(--text-dim); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mg-verified { color: var(--accent); flex: none; }
+.mg-sub { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 11px; color: var(--text-dim); min-width: 0; }
+.mg-rank { display: inline-flex; align-items: center; font-size: 10px; font-weight: 600; color: var(--text-dim); background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 999px; padding: 0 6px; line-height: 16px; white-space: nowrap; }
+.mg-verified { color: var(--accent); flex: none; font-size: 12px; }
 .mg-arrow { color: var(--text-dim); flex: none; font-size: 12px; }
 
 @media (max-width: 899px) {

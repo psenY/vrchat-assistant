@@ -64,6 +64,7 @@ function setDays(d) {
 const maxHour = computed(() => Math.max(1, ...(stats.value.byHour || []).map((h) => Number(h.value) || 0)));
 const dayMax = computed(() => Math.max(1, ...(stats.value.byDay || []).map((d) => Number(d.count) || 0)));
 const typeTotal = computed(() => (stats.value.byType || []).reduce((a, x) => a + (Number(x.count) || 0), 0));
+const maxTopCount = computed(() => Math.max(1, ...(stats.value.topFriends || []).map((f) => Number(f.count) || 0)));
 const TYPE_LABEL = {
   'friend-online': '上线', 'friend-offline': '离线', 'friend-location': '位置',
   'friend-active': '状态', 'friend-update': '资料', 'friend-update-avatar': '模型',
@@ -90,18 +91,18 @@ onMounted(load);
       <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" aria-label="刷新" @click="load" />
     </div>
 
-    <div class="ch-chips" role="group" aria-label="统计天数">
-      <button v-for="d in [7, 14, 30]" :key="d" class="chip" :class="{ active: days === d }" :aria-pressed="(days === d).toString()" @click="setDays(d)">近 {{ d }} 天</button>
+    <div class="ui-seg ch-chips" role="group" aria-label="统计天数">
+      <button v-for="d in [7, 14, 30]" :key="d" type="button" class="ui-seg-btn" :class="{ active: days === d }" :aria-pressed="(days === d).toString()" @click="setDays(d)">近 {{ d }} 天</button>
     </div>
 
     <div v-if="loading && !stats.totalEvents" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
 
     <div v-else class="ch-body">
       <div class="stat-cards">
-        <div class="stat-box"><span class="sb-label">当前在线好友</span><b class="sb-val">{{ stats.onlineNow || 0 }}</b></div>
-        <div class="stat-box"><span class="sb-label">动态事件总数</span><b class="sb-val">{{ stats.totalEvents || 0 }}</b></div>
-        <div class="stat-box"><span class="sb-label">游玩总时长</span><b class="sb-val">{{ fmtMin(gameStats.totalMinutes) || '0 分钟' }}</b></div>
-        <div class="stat-box"><span class="sb-label">游戏会话数</span><b class="sb-val">{{ gameStats.count || 0 }}</b></div>
+        <div class="stat-box"><span class="sb-label"><i class="pi pi-users kpi-ico" aria-hidden="true"></i> 当前在线好友</span><b class="sb-val">{{ stats.onlineNow || 0 }}</b></div>
+        <div class="stat-box"><span class="sb-label"><i class="pi pi-bolt kpi-ico" aria-hidden="true"></i> 动态事件总数</span><b class="sb-val">{{ stats.totalEvents || 0 }}</b></div>
+        <div class="stat-box"><span class="sb-label"><i class="pi pi-clock kpi-ico" aria-hidden="true"></i> 游玩总时长</span><b class="sb-val">{{ fmtMin(gameStats.totalMinutes) || '0 分钟' }}</b></div>
+        <div class="stat-box"><span class="sb-label"><i class="pi pi-play kpi-ico" aria-hidden="true"></i> 游戏会话数</span><b class="sb-val">{{ gameStats.count || 0 }}</b></div>
       </div>
 
       <!-- 2026-11-17 第 173 轮：全失败时给出持久横幅。
@@ -179,34 +180,37 @@ onMounted(load);
         <div v-else class="empty" style="padding:12px">暂无每日数据（需要跨天的记录）</div>
       </div>
 
-      <div class="chart-sec">
-        <div class="sec-head">
-          <h3 class="sec-title">活跃好友排行（近 {{ days }} 天）</h3>
-          <span v-if="(stats.topFriends || []).length" class="ui-badge-cnt">{{ stats.topFriends.length }} 位</span>
-        </div>
-        <div v-if="(stats.topFriends || []).length" class="top-list">
-          <button v-for="(f, i) in stats.topFriends" :key="f.userId" class="top-row" @click="openUser(f.userId)">
-            <span class="top-rank" :class="{ 'is-top': i < 3 }">{{ i + 1 }}</span>
-            <span class="top-name">{{ f.displayName || f.userId }}</span>
-            <span class="top-count">{{ f.count }} 条</span>
-          </button>
-        </div>
-        <div v-else class="empty" style="padding:12px">暂无好友活动数据（好友有动态后自动累积）</div>
-      </div>
-
-      <div class="chart-sec">
-        <div class="sec-head">
-          <h3 class="sec-title">事件类型分布（共 {{ typeTotal }} 条）</h3>
-          <span v-if="(stats.byType || []).length" class="ui-badge-cnt">{{ stats.byType.length }} 类</span>
-        </div>
-        <div v-if="(stats.byType || []).length" class="type-list">
-          <div v-for="t in stats.byType.slice(0, 12)" :key="t.type" class="type-row">
-            <span class="tp-name" :title="typeLabel(t.type) + '（' + t.type + '）'">{{ typeLabel(t.type) }}</span>
-            <div class="tp-bar"><div class="tp-fill" :style="{ width: Math.max(2, Math.round((Number(t.count) / typeTotal) * 100)) + '%' }"></div></div>
-            <span class="tp-count">{{ t.count }}</span>
+      <div class="ch-cols">
+        <div class="chart-sec">
+          <div class="sec-head">
+            <h3 class="sec-title">活跃好友排行（近 {{ days }} 天）</h3>
+            <span v-if="(stats.topFriends || []).length" class="ui-badge-cnt">{{ stats.topFriends.length }} 位</span>
           </div>
+          <div v-if="(stats.topFriends || []).length" class="top-list">
+            <button v-for="(f, i) in stats.topFriends" :key="f.userId" class="top-row" @click="openUser(f.userId)">
+              <span class="top-bar" :style="{ width: Math.max(4, Math.round(((Number(f.count) || 0) / maxTopCount) * 100)) + '%' }" aria-hidden="true"></span>
+              <span class="top-rank" :class="{ 'is-top': i < 3 }">{{ i + 1 }}</span>
+              <span class="top-name">{{ f.displayName || f.userId }}</span>
+              <span class="top-count">{{ f.count }} 条</span>
+            </button>
+          </div>
+          <div v-else class="empty" style="padding:12px">暂无好友活动数据（好友有动态后自动累积）</div>
         </div>
-        <div v-else class="empty" style="padding:12px">暂无事件数据（事件库为空或筛选过窄）</div>
+
+        <div class="chart-sec">
+          <div class="sec-head">
+            <h3 class="sec-title">事件类型分布（共 {{ typeTotal }} 条）</h3>
+            <span v-if="(stats.byType || []).length" class="ui-badge-cnt">{{ stats.byType.length }} 类</span>
+          </div>
+          <div v-if="(stats.byType || []).length" class="type-list">
+            <div v-for="t in stats.byType.slice(0, 12)" :key="t.type" class="type-row">
+              <span class="tp-name" :title="typeLabel(t.type) + '（' + t.type + '）'">{{ typeLabel(t.type) }}</span>
+              <div class="tp-bar"><div class="tp-fill" :style="{ width: Math.max(2, Math.round((Number(t.count) / typeTotal) * 100)) + '%' }"></div></div>
+              <span class="tp-count">{{ t.count }}</span>
+            </div>
+          </div>
+          <div v-else class="empty" style="padding:12px">暂无事件数据（事件库为空或筛选过窄）</div>
+        </div>
       </div>
     </div>
   </div>
@@ -216,10 +220,12 @@ onMounted(load);
 .ch { padding: 4px; }
 .ch-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .ch-count { font-size: 11px; color: var(--text-dim); flex: 1; }
-.ch-chips { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; overflow-x: auto; scrollbar-width: none; }
+.ch-chips { margin-bottom: 12px; overflow-x: auto; scrollbar-width: none; }
 .ch-chips::-webkit-scrollbar { display: none; }
 .ch-body { display: flex; flex-direction: column; gap: 14px; }
-.chart-sec { background: var(--surface); border: 1px solid var(--border-soft); border-radius: 10px; padding: 14px 16px; }
+.ch-cols { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.kpi-ico { font-size: 11px; color: var(--accent); margin-right: 2px; }
+.chart-sec { min-width: 0; background: var(--surface); border: 1px solid var(--border-soft); border-radius: 10px; padding: 14px 16px; }
 .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
 .sec-title { font-size: 13px; font-weight: 700; margin: 0; }
 .hm-wrap { background: var(--surface-2); border: 1px solid var(--border-soft); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
@@ -253,18 +259,23 @@ onMounted(load);
 .day-bar:hover { opacity: 1; }
 .day-lbl { font-size: 9px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; font-family: var(--font-mono, monospace); }
 .top-list { display: flex; flex-direction: column; gap: 6px; }
-.top-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border-soft); cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; transition: border-color 0.12s, background 0.12s; }
+.top-row { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border-soft); cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; transition: border-color 0.12s, background 0.12s; }
 .top-row:hover { border-color: var(--accent); background: var(--surface-3); }
 .top-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.top-rank { font-size: 11px; font-weight: 700; color: var(--text-dim); width: 24px; height: 24px; border-radius: 6px; background: var(--surface-3); flex: none; display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-mono, monospace); }
+.top-bar { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 10%, transparent); pointer-events: none; transition: width 0.2s ease; }
+.top-rank { position: relative; z-index: 1; font-size: 11px; font-weight: 700; color: var(--text-dim); width: 24px; height: 24px; border-radius: 6px; background: var(--surface-3); flex: none; display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-mono, monospace); }
 .top-rank.is-top { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent); }
-.top-name { font-size: 13px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.top-count { font-size: 11px; color: var(--text-dim); flex: none; font-family: var(--font-mono, monospace); }
+.top-name { position: relative; z-index: 1; font-size: 13px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top-count { position: relative; z-index: 1; font-size: 11px; color: var(--text-dim); flex: none; font-family: var(--font-mono, monospace); }
 .type-row { display: flex; align-items: center; gap: 10px; }
 .tp-name { font-size: 12px; width: 90px; flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tp-bar { flex: 1; height: 8px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border-soft); overflow: hidden; }
 .tp-fill { height: 100%; background: var(--accent); border-radius: 4px; }
 .tp-count { font-size: 11px; color: var(--text-dim); width: 42px; text-align: right; font-family: var(--font-mono, monospace); }
+
+@media (min-width: 1120px) {
+  .ch-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
 
 @media (max-width: 899px) {
   .hm-cells { gap: 1px; }

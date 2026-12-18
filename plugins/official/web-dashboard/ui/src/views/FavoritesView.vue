@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
-import { openWorld, openUser, openPreview, setView } from '../store.js';
+import { openWorld, openAvatar, openUser, openPreview, setView } from '../store.js';
 import { get, post } from '../api.js';
 import { toast } from '../toast.js';
 import { confirm } from '../confirm.js';
@@ -296,15 +296,15 @@ const statusText = (f) => {
                   <div v-else class="world-img world-img-empty"><i class="pi pi-globe"></i></div>
                   <div class="world-info">
                     <b class="ellipsis" :title="w.worldName">{{ w.worldName }}</b>
-                    <div class="text-dim world-sub">{{ w.authorName }}</div>
+                    <div class="text-dim world-sub ellipsis" :title="w.authorName">{{ w.authorName }}</div>
                     <div class="world-meta">
                       <span v-if="w.category" class="cat">{{ w.category }}</span>
                       <span v-if="w.favorites"><i class="pi pi-heart"></i>{{ w.favorites }}</span>
                     </div>
                   </div>
-                  <div class="wc-actions">
-                    <Button icon="pi pi-arrow-right" text size="small" class="rm-btn" title="移动分组" :aria-label="'移动分组 ' + w.worldName" @click.stop="toggleMove(w)" />
-                    <Button icon="pi pi-star-fill" severity="warn" text size="small" class="rm-btn" title="取消收藏" :loading="removing.has('world:' + w.worldId)" @click.stop="removeFav('world', w.worldId, w.worldName)" aria-label="取消收藏" />
+                  <div class="wc-actions" @click.stop>
+                    <Button icon="pi pi-arrow-right" text rounded size="small" class="fv-act-btn" title="移动分组" :aria-label="'移动分组 ' + w.worldName" @click.stop="toggleMove(w)" />
+                    <Button icon="pi pi-star-fill" severity="warn" text rounded size="small" class="fv-act-btn fv-act-fav" title="取消收藏" :loading="removing.has('world:' + w.worldId)" @click.stop="removeFav('world', w.worldId, w.worldName)" aria-label="取消收藏" />
                   </div>
                   <div v-if="moveMenuFor === w.worldId" class="move-menu" @click.stop>
                     <div class="mm-title">移动到收藏夹</div>
@@ -341,14 +341,17 @@ const statusText = (f) => {
             <div v-for="[g, list] in visibleAvatarGroups" :key="g" class="fv-group">
               <h3 class="fv-group-head"><i class="pi pi-bookmark"></i>{{ favName(g) }} <span class="ui-badge-cnt fv-group-count">{{ list.length }}</span></h3>
               <div class="avatar-grid">
-                <div v-for="a in list" :key="a.avatarId" class="avatar-card" v-clickable="(e) => (openPreview(a.imageUrl || ''))">
+                <div v-for="a in list" :key="a.avatarId" class="avatar-card" v-clickable="(e) => openAvatar(a.avatarId)">
                   <img v-if="a.imageUrl" :src="a.imageUrl" class="avatar-img" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
                   <div v-else class="avatar-img avatar-img-empty"><i class="pi pi-user"></i></div>
                   <div class="avatar-info">
                     <b class="ellipsis" :title="a.name">{{ a.name }}</b>
-                    <div class="text-dim">{{ a.authorName || '' }}</div>
+                    <div class="text-dim ellipsis" :title="a.authorName || ''">{{ a.authorName || '' }}</div>
                   </div>
-                  <Button icon="pi pi-star-fill" severity="warn" text size="small" class="rm-btn" title="取消收藏" :loading="removing.has('avatar:' + a.avatarId)" @click.stop="removeFav('avatar', a.avatarId, a.name)" aria-label="取消收藏" />
+                  <div class="ac-fav-actions" @click.stop>
+                    <Button v-if="a.imageUrl" icon="pi pi-search-plus" text rounded size="small" class="fv-act-btn" title="查看大图" :aria-label="'查看大图 ' + (a.name || '')" @click.stop="openPreview(a.imageUrl || '')" />
+                    <Button icon="pi pi-star-fill" severity="warn" text rounded size="small" class="fv-act-btn fv-act-fav" title="取消收藏" :loading="removing.has('avatar:' + a.avatarId)" @click.stop="removeFav('avatar', a.avatarId, a.name)" aria-label="取消收藏" />
+                  </div>
                 </div>
               </div>
             </div>
@@ -379,10 +382,10 @@ const statusText = (f) => {
                   <img v-if="f.avatarUrl" :src="f.avatarUrl" class="fav-friend-av" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
                   <div v-else class="fav-friend-av fav-friend-av-empty">{{ (f.name || '?')[0] }}</div>
                   <div class="fav-friend-info">
-                    <b>{{ f.name }}</b>
+                    <b class="ellipsis" :title="f.name">{{ f.name }}</b>
                     <div class="text-dim">{{ statusText(f) }}</div>
                   </div>
-                  <Button icon="pi pi-star-fill" severity="warn" text size="small" class="rm-btn" title="取消收藏" :loading="removing.has('friend:' + f.userId)" @click.stop="removeFav('friend', f.userId, f.name)" aria-label="取消收藏" />
+                  <Button icon="pi pi-star-fill" severity="warn" text rounded size="small" class="rm-btn" title="取消收藏" :loading="removing.has('friend:' + f.userId)" @click.stop="removeFav('friend', f.userId, f.name)" aria-label="取消收藏" />
                 </div>
               </div>
             </div>
@@ -417,41 +420,47 @@ const statusText = (f) => {
 
 .chip-n { font-size: 10px; opacity: 0.75; }
 .world-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
-.wc-actions { position: absolute; top: 6px; right: 6px; display: flex; gap: 2px; background: var(--overlay-soft); border-radius: 8px; padding: 1px; }
+.wc-actions, .ac-fav-actions { position: absolute; top: 6px; right: 6px; display: flex; align-items: center; gap: 4px; z-index: 2; }
+.fv .wc-actions .fv-act-btn, .fv .ac-fav-actions .fv-act-btn { width: 28px; height: 28px; min-width: 28px; min-height: 28px; padding: 0; border-radius: 50%; background: var(--overlay-soft); border: 1px solid color-mix(in srgb, var(--on-overlay) 18%, transparent); color: var(--on-overlay); }
+.fv .wc-actions .fv-act-btn:hover, .fv .ac-fav-actions .fv-act-btn:hover { background: var(--overlay); color: var(--on-overlay); border-color: color-mix(in srgb, var(--on-overlay) 32%, transparent); }
+.fv .wc-actions .fv-act-btn.fv-act-fav, .fv .ac-fav-actions .fv-act-btn.fv-act-fav { color: var(--star); }
 .move-menu { position: absolute; top: 38px; right: 6px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 6px; z-index: 30; min-width: 140px; box-shadow: 0 6px 20px var(--shadow-soft); }
 .mm-title { font-size: 11px; color: var(--text-dim); padding: 2px 8px 6px; }
 .mm-item { display: block; width: 100%; text-align: left; background: none; border: none; color: var(--text); font-size: 12px; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-family: inherit; }
 .mm-item:hover { background: var(--surface-3); }
 .mm-item:disabled { opacity: 0.5; cursor: default; }
 .mm-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.world-card { position: relative; background: var(--surface); border: 1px solid var(--border-soft); border-radius: 8px; overflow: hidden; cursor: pointer; transition: border-color 0.12s; }
+.world-card { position: relative; min-width: 0; background: var(--surface); border: 1px solid var(--border-soft); border-radius: 8px; overflow: hidden; cursor: pointer; transition: border-color 0.12s; }
 .world-card:hover { border-color: var(--accent); }
 .world-img { width: 100%; height: 84px; object-fit: cover; display: block; background: var(--surface-3); }
 .world-img-empty, .avatar-img-empty { display: flex; align-items: center; justify-content: center; color: var(--text-dim); }
-.world-info { padding: 7px 8px; }
+.world-info { padding: 7px 8px; min-width: 0; }
 .world-info b { font-size: 12px; display: block; }
 .world-sub { font-size: 11px; }
 .world-meta { display: flex; gap: 6px; margin-top: 4px; font-size: 10px; color: var(--text-dim); }
 .cat { background: var(--surface-3); border-radius: 6px; padding: 0 5px; line-height: 14px; }
-.rm-btn { position: absolute; top: 4px; right: 4px; }
+.fv .fav-friend .rm-btn { flex: none; margin-left: auto; width: 28px; height: 28px; min-width: 28px; min-height: 28px; padding: 0; border-radius: 8px; }
 .avatar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
-.avatar-card { position: relative; background: var(--surface); border: 1px solid var(--border-soft); border-radius: 8px; overflow: hidden; cursor: pointer; transition: border-color 0.12s; }
+.avatar-card { position: relative; min-width: 0; background: var(--surface); border: 1px solid var(--border-soft); border-radius: 8px; overflow: hidden; cursor: pointer; transition: border-color 0.12s; }
 .avatar-card:hover { border-color: var(--accent); }
 .avatar-img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; background: var(--surface-3); }
-.avatar-info { padding: 6px 7px; }
+.avatar-info { padding: 6px 7px; min-width: 0; }
 .avatar-info b { font-size: 12px; display: block; }
-.fav-friend-list { display: flex; flex-direction: column; gap: 4px; }
-.fav-friend { position: relative; display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: 8px; cursor: pointer; background: var(--surface); border: 1px solid var(--border-soft); }
+.avatar-info .text-dim { font-size: 11px; }
+.fav-friend-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(216px, 1fr)); gap: 8px; }
+.fav-friend { min-width: 0; display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 8px; cursor: pointer; background: var(--surface); border: 1px solid var(--border-soft); transition: border-color 0.12s; }
 .fav-friend:hover { border-color: var(--accent); }
 .fav-friend-av { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: none; }
 .fav-friend-av-empty { display: flex; align-items: center; justify-content: center; background: var(--surface-3); color: var(--text-dim); font-size: 14px; font-weight: 600; }
 .fav-friend-info { flex: 1; min-width: 0; }
 .fav-friend-info b { font-size: 13px; display: block; }
+.fav-friend-info .text-dim { font-size: 11px; }
 
 /* 移动端：收藏夹 chips 单行横向滚动（与动态页类型 chips 同处理） */
 @media (max-width: 899px) {
   .fv-search { width: 100%; order: 4; }
   .fv-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
   .fv-chips::-webkit-scrollbar { display: none; }
+  .fv .wc-actions .fv-act-btn, .fv .ac-fav-actions .fv-act-btn, .fv .fav-friend .rm-btn { width: 34px; height: 34px; min-width: 34px; min-height: 34px; }
 }
 </style>

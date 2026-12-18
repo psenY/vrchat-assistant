@@ -114,15 +114,15 @@ onMounted(() => { loadCal(true); load(); });
     </div>
 
     <div class="ui-toolbar ev-bar">
-      <div class="ev-chips" role="group" aria-label="活动来源">
-        <button class="chip" :class="{ active: source === 'vrc' }" :aria-pressed="(source === 'vrc').toString()" @click="setSource('vrc')">VRChat 日历</button>
-        <button class="chip" :class="{ active: source === 'community' }" :aria-pressed="(source === 'community').toString()" @click="setSource('community')">社区聚合</button>
+      <div class="ui-seg ev-chips" role="group" aria-label="活动来源">
+        <button type="button" class="ui-seg-btn" :class="{ active: source === 'vrc' }" :aria-pressed="(source === 'vrc').toString()" @click="setSource('vrc')">VRChat 日历</button>
+        <button type="button" class="ui-seg-btn" :class="{ active: source === 'community' }" :aria-pressed="(source === 'community').toString()" @click="setSource('community')">社区聚合</button>
       </div>
-      <div v-if="source === 'vrc'" class="ev-chips" role="group" aria-label="日历范围">
-        <button v-for="s in CAL_SCOPES" :key="s.v" class="chip" :class="{ active: calScope === s.v }" :aria-pressed="(calScope === s.v).toString()" @click="setCalScope(s.v)">{{ s.l }}</button>
+      <div v-if="source === 'vrc'" class="ui-seg ev-chips" role="group" aria-label="日历范围">
+        <button v-for="s in CAL_SCOPES" :key="s.v" type="button" class="ui-seg-btn" :class="{ active: calScope === s.v }" :aria-pressed="(calScope === s.v).toString()" @click="setCalScope(s.v)">{{ s.l }}</button>
       </div>
-      <div v-else class="ev-chips" role="group" aria-label="时间窗口">
-        <button v-for="w in WINDOWS" :key="w.v" class="chip" :class="{ active: win === w.v }" :aria-pressed="(win === w.v).toString()" @click="setWindow(w.v)">{{ w.l }}</button>
+      <div v-else class="ui-seg ev-chips" role="group" aria-label="时间窗口">
+        <button v-for="w in WINDOWS" :key="w.v" type="button" class="ui-seg-btn" :class="{ active: win === w.v }" :aria-pressed="(win === w.v).toString()" @click="setWindow(w.v)">{{ w.l }}</button>
       </div>
     </div>
 
@@ -130,7 +130,7 @@ onMounted(() => { loadCal(true); load(); });
       <div v-if="calLoading && !calEvents.length" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
       <div v-else-if="!calEvents.length" class="empty" style="padding:24px">暂无活动{{ calScope === 'following' ? '（关注的群组发布活动后会出现在这里）' : '' }}</div>
       <div v-else class="ev-list">
-        <div v-for="e in calEvents" :key="e.id" class="ev-card">
+        <div v-for="e in calEvents" :key="e.id" class="ev-card" :class="{ 'is-live': isLive(e.startsAt, e.endsAt) }">
           <div class="ev-row" v-clickable="() => (expanded = expanded === e.id ? '' : e.id)">
             <img v-if="e.imageUrl" :src="e.imageUrl" class="ev-icon ev-calimg" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
             <div v-else class="ev-icon ev-noicon"><i class="pi pi-calendar"></i></div>
@@ -175,7 +175,7 @@ onMounted(() => { loadCal(true); load(); });
         {{ data && data.error ? '加载失败：' + data.error : '暂无活动（可 set_community_events_google_key 启用 VRCEve/VRCEvent-KR 日历源）' }}
       </div>
       <div v-else class="ev-list">
-        <div v-for="e in events" :key="(e.group_id || '') + (e.start || '') + e.name" class="ev-card">
+        <div v-for="e in events" :key="(e.group_id || '') + (e.start || '') + e.name" class="ev-card" :class="{ 'is-live': isLive(e.start, e.end) }">
           <div class="ev-row" v-clickable="() => (expanded = expanded === evtKey(e) ? '' : evtKey(e))">
             <img v-if="e.icon_url" :src="e.icon_url" class="ev-icon" alt="" loading="lazy" @error="(e) => { e.target.style.display = 'none'; }" />
             <div v-else class="ev-icon ev-noicon"><i class="pi pi-calendar"></i></div>
@@ -220,10 +220,11 @@ onMounted(() => { loadCal(true); load(); });
 .ev-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .ev-count { font-size: 11px; color: var(--text-dim); flex: 1; min-width: 120px; }
 .ev-bar { justify-content: space-between; }
-.ev-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.ev-chips { overflow-x: auto; scrollbar-width: none; }
 .ev-chips::-webkit-scrollbar { display: none; }
 .ev-list { display: flex; flex-direction: column; gap: 8px; }
 .ev-card { background: var(--surface); border: 1px solid var(--border-soft); border-radius: 10px; overflow: hidden; transition: border-color 0.12s; }
+.ev-card.is-live { border-left: 3px solid var(--ok); }
 .ev-card:hover { border-color: var(--border); }
 .ev-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; cursor: pointer; text-align: left; width: 100%; color: inherit; font-family: inherit; background: none; border: none; }
 .ev-row:hover { background: var(--surface-2); }

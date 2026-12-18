@@ -25,8 +25,8 @@ const fileExists = ref(true);   // monitor.log 是否存在
 const filePath = ref('');
 
 const SOURCES = [
-  { v: 'db', l: '数据库' },
-  { v: 'file', l: '文件' },
+  { v: 'db', l: '数据库', icon: 'pi-database' },
+  { v: 'file', l: '文件', icon: 'pi-file' },
 ];
 const KINDS = LOG_KINDS;
 const KIND_LABEL = LOG_KIND_LABEL;
@@ -167,8 +167,19 @@ onUnmounted(() => {
       <Button size="small" text icon="pi pi-refresh" :loading="loading" title="刷新" @click="reload" aria-label="刷新" />
     </div>
 
-    <div class="lv-src" role="group" aria-label="日志来源">
-      <button v-for="s in SOURCES" :key="s.v" class="chip chip-src" :class="{ active: src === s.v }" :aria-pressed="(src === s.v).toString()" @click="setSrc(s.v)">{{ s.l }}</button>
+    <div class="ui-seg lv-src" role="group" aria-label="日志来源">
+      <button
+        v-for="s in SOURCES"
+        :key="s.v"
+        type="button"
+        class="ui-seg-btn"
+        :class="{ active: src === s.v }"
+        :aria-pressed="(src === s.v).toString()"
+        @click="setSrc(s.v)"
+      >
+        <i class="pi" :class="s.icon" aria-hidden="true"></i>
+        {{ s.l }}
+      </button>
     </div>
 
     <div v-if="src === 'db'" class="lv-chips" role="group" aria-label="日志类别筛选">
@@ -176,8 +187,16 @@ onUnmounted(() => {
     </div>
 
     <div v-else class="ui-toolbar lv-filebar">
-      <div class="lv-chips" role="group" aria-label="日志级别筛选">
-        <button v-for="l in LEVELS_FILTER" :key="l.v" class="chip" :class="{ active: lvlSel === l.v }" :aria-pressed="(lvlSel === l.v).toString()" @click="setLevel(l.v)">{{ l.l }}</button>
+      <div class="ui-seg lv-lvl-seg" role="group" aria-label="日志级别筛选">
+        <button
+          v-for="l in LEVELS_FILTER"
+          :key="l.v"
+          type="button"
+          class="ui-seg-btn"
+          :class="{ active: lvlSel === l.v }"
+          :aria-pressed="(lvlSel === l.v).toString()"
+          @click="setLevel(l.v)"
+        >{{ l.l }}</button>
       </div>
       <div class="lv-chips" role="group" aria-label="日志来源标签筛选">
         <button v-for="n in NAMES" :key="n.v" class="chip" :class="{ active: nameSel === n.v }" :aria-pressed="(nameSel === n.v).toString()" @click="setName(n.v)">{{ n.l }}</button>
@@ -220,6 +239,12 @@ onUnmounted(() => {
       {{ src === 'file' ? '暂无文件日志条目（试调低筛选或稍后刷新）' : '暂无日志记录（服务运行平稳时此处安静是正常的）' }}
     </div>
     <div v-else class="lv-list">
+      <div class="lv-cols" aria-hidden="true">
+        <span class="lv-col-time">时间</span>
+        <span class="lv-col-lvl">级别</span>
+        <span class="lv-col-tag">来源</span>
+        <span class="lv-col-msg">内容</span>
+      </div>
       <div
         v-for="(x, i) in shown"
         :key="(src === 'file' ? 'f' : 'd') + '-' + i + '-' + x.ts"
@@ -256,7 +281,8 @@ onUnmounted(() => {
 .lv { padding: 4px; }
 .lv-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .lv-count { font-size: 11px; color: var(--text-dim); flex: 1; }
-.lv-src { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+.lv-src { margin-bottom: 10px; }
+.lv-lvl-seg { flex: none; }
 .lv-filebar .lv-chips { margin-bottom: 0; }
 .lv-search { flex: 1 1 180px; max-width: 280px; }
 .lv-search-input { flex: 1; min-width: 0; }
@@ -272,6 +298,22 @@ onUnmounted(() => {
   border-radius: 10px;
   padding: 6px;
 }
+.lv-cols {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 6px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--border-soft);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-dim);
+  letter-spacing: 0.03em;
+}
+.lv-col-time { width: 92px; flex: none; }
+.lv-col-lvl { min-width: 48px; text-align: center; flex: none; }
+.lv-col-tag { min-width: 52px; flex: none; }
+.lv-col-msg { flex: 1; min-width: 0; }
 .lv-row {
   display: flex;
   align-items: center;
@@ -362,6 +404,7 @@ onUnmounted(() => {
 @media (max-width: 899px) {
   .lv-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
   .lv-chips::-webkit-scrollbar { display: none; }
+  .lv-cols { display: none; }
   .lv-row { flex-wrap: wrap; row-gap: 4px; }
   .lv-msg { white-space: normal; flex-basis: 100%; }
   .lv-filebar { flex-wrap: nowrap; overflow-x: auto; }
