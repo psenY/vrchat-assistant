@@ -3,6 +3,7 @@ import { toast } from '../toast.js';
 import { ref, watch, computed, onUnmounted } from 'vue';
 import { store, openUser, openWorld, restoreFocusAfterModal } from '../store.js';
 import { get, imgUrl } from '../api.js';
+import { avatarLabel } from '../utils.js';
 import { createSeqGuard } from '../utils/seq-guard.js';
 
 const visible = computed({
@@ -73,30 +74,49 @@ function pick(u) {
   store.quickSearchOpen = false;
   openUser(u.userId || u.id || u);
 }
+function onEnter() {
+  const first = local.value[0] || remote.value[0];
+  if (first) pick(first);
+}
+function friendImg(f) {
+  return imgUrl(f.userIcon || f.avatarUrl);
+}
+function remoteImg(u) {
+  return imgUrl(u.image || u.currentAvatarImageUrl || u.currentAvatarThumbnailImageUrl || u.userIcon || u.avatarUrl);
+}
 </script>
 
 <template>
-  <Dialog v-model:visible="visible" header="快速搜索" :style="{ width: 'min(460px, 92vw)' }" :dismissable-mask="true" @after-show="focusInput" @after-hide="returnFocus">
+  <Dialog v-model:visible="visible" header="快速搜索" :style="{ width: 'min(560px, 92vw)' }" :dismissable-mask="true" @after-show="focusInput" @after-hide="returnFocus">
     <!-- 2026-11-17 第 122 轮：补 aria-label。
      只有 placeholder 时，读屏软件对「这是搜索框」的识别不可靠（部分读屏不读 placeholder）。
      Dialog 的 header 是对话框标题，不是输入框的可访问名。 -->
-    <InputText v-model="q" placeholder="输入玩家名…（Enter 打开资料）" class="qs-input w-full"
-               aria-label="搜索玩家名" autocomplete="off" autofocus />
+    <div class="ui-toolbar qs-toolbar">
+      <div class="ui-search qs-search">
+        <i class="pi pi-search ui-search-ico" aria-hidden="true"></i>
+        <input v-model="q" placeholder="输入玩家名…（Enter 打开资料）" class="qs-input"
+               aria-label="搜索玩家名" autocomplete="off" autofocus @keydown.enter="onEnter" />
+        <button v-if="q" type="button" class="ui-search-clear" title="清空" aria-label="清空搜索" @click="q = ''; focusInput()">
+          <i class="pi pi-times" aria-hidden="true"></i>
+        </button>
+        <kbd class="qs-kbd">ESC</kbd>
+      </div>
+    </div>
     <div v-if="searching" class="loading-mini"><ProgressSpinner style="width:28px;height:28px" strokeWidth="4" /></div>
     <div v-else-if="!q.trim()" class="empty" style="padding:16px">输入名字搜索好友 / VRChat 用户</div>
     <div v-else>
       <div v-if="local.length" class="qs-sec">
-        <div class="qs-label">好友</div>
+        <div class="qs-label"><span>好友</span><span class="ui-badge-cnt">{{ local.length }}</span></div>
         <div v-for="f in local" :key="f.userId" class="qs-item" v-clickable="(e) => (pick(f))" >
-          <Avatar :image="imgUrl(f.userIcon || f.avatarUrl)" shape="circle" size="small" :label="imgUrl(f.userIcon || f.avatarUrl) ? '' : (f.displayName || '?').charAt(0).toUpperCase()" />
+          <Avatar :image="friendImg(f)" shape="circle" size="small" :label="avatarLabel(friendImg(f), f.displayName)" />
           <span class="qs-name">{{ f.displayName }}</span>
           <span class="qs-sub">{{ f.isOnline ? '在线' : '离线' }}</span>
         </div>
       </div>
       <div v-if="remote.length" class="qs-sec">
-        <div class="qs-label">VRChat 用户</div>
+        <div class="qs-label"><span>VRChat 用户</span><span class="ui-badge-cnt">{{ remote.length }}</span></div>
         <div v-for="u in remote" :key="u.userId || u.id" class="qs-item" v-clickable="(e) => (pick(u))" >
-          <Avatar :image="imgUrl(u.image || u.currentAvatarImageUrl || u.currentAvatarThumbnailImageUrl || u.userIcon)" shape="circle" size="small" :label="imgUrl(u.image || u.currentAvatarImageUrl || u.currentAvatarThumbnailImageUrl || u.userIcon) ? '' : (u.name || u.displayName || '?').charAt(0).toUpperCase()" />
+          <Avatar :image="remoteImg(u)" shape="circle" size="small" :label="avatarLabel(remoteImg(u), u.name || u.displayName)" />
           <span class="qs-name">{{ u.name || u.displayName }}</span>
           <span class="qs-sub">{{ u.sub || u.status || '' }}</span>
         </div>
@@ -107,10 +127,32 @@ function pick(u) {
 </template>
 
 <style scoped>
-.w-full { width: 100%; }
+.qs-toolbar { margin-bottom: 4px; }
+.qs-search { flex: 1; width: 100%; height: 38px; }
+.qs-kbd {
+  font-size: 10px;
+  color: var(--text-dim);
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-family: var(--font-mono, monospace);
+  line-height: 14px;
+  flex: none;
+}
 .qs-sec { margin-top: 12px; }
-.qs-label { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 6px; }
-.qs-item { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; cursor: pointer; }
+.qs-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin-bottom: 6px;
+}
+.qs-item { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; cursor: pointer; transition: background 0.12s; }
 .qs-item:hover { background: var(--surface-2); }
 .qs-name { font-weight: 600; font-size: 13px; }
 .qs-sub { margin-left: auto; color: var(--text-dim); font-size: 11px; }

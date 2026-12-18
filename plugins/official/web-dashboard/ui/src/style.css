@@ -185,7 +185,7 @@ a[href]:active {
   button:not(:disabled):active,
   a[href]:active { transform: none; }
 }
-.nav-item.active { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); }
+.nav-item.active { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); font-weight: 600; }
 .nav-item.active::before {
   content: '';
   position: absolute;
@@ -197,6 +197,7 @@ a[href]:active {
   background: var(--accent);
 }
 .nav-item .ni-ico { width: 20px; text-align: center; font-size: 15px; flex: none; }
+.nav-item.active .ni-ico { color: var(--accent); }
 .nav-badge {
   margin-left: auto;
   min-width: 18px;
@@ -678,9 +679,9 @@ button { font-family: inherit; }
 .empty-icon { font-size: 26px; display: block; margin: 0 auto 10px; color: var(--text-dim); opacity: 0.55; }
 
 /* 搜索框焦点态：focus-within 高亮边框（可用性+精致） */
-.bh-box:focus-within, .sv-box:focus-within, .ws-box:focus-within, .ft-search:focus-within, .op-box:focus-within, .ta-box:focus-within {
+.bh-box:focus-within, .sv-box:focus-within, .ws-box:focus-within, .ft-search:focus-within, .op-box:focus-within, .ta-box:focus-within, .rb-search:focus-within, .ui-search:focus-within {
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.15);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 /* 网格卡片悬停微浮起（足迹/相册/素材/模型/收藏 共用；克制 1px + 柔影） */
@@ -689,7 +690,7 @@ button { font-family: inherit; }
 }
 .ws-card:hover, .pr-card:hover, .bh-card:hover, .av-card:hover, .world-card:hover, .avatar-card:hover {
   transform: translateY(-1px);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
+  box-shadow: 0 4px 14px var(--shadow-soft);
 }
 
 /* 移动端全局 chips 高度统一在文件前半的 @media 块里定义（40px，2026-11-17）——
@@ -716,31 +717,75 @@ button { font-family: inherit; }
 /* 右侧栏：标题 / 搜索框 / 关注图标 */
 
 /* 2026-11-17 第二批：搜索框 / 空态 / 列表头的样式补齐 */
-.fv-head { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-dim); margin-bottom: 8px; }
+.fv-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
 .chip-src { font-size: 9.5px; color: var(--text-dim); margin-left: 4px; opacity: 0.8; }
 .nt-unseen { font-weight: 600; color: var(--text); }
-.sv-input, .ta-input, .ws-input {
-  width: 100%; height: 34px; padding: 0 12px;
-  background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
-  color: var(--text); font-size: 13px; font-family: inherit;
+.sv-input, .ta-input, .ws-input, .rs-input, .bh-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font-size: 13px;
+  font-family: inherit;
 }
-.sv-input:focus-visible, .ta-input:focus-visible, .ws-input:focus-visible {
-  outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent);
+.sv-input::placeholder, .ta-input::placeholder, .ws-input::placeholder, .rs-input::placeholder, .bh-input::placeholder {
+  color: var(--text-dim);
+  opacity: 0.8;
 }
-.sv-input::placeholder, .ta-input::placeholder, .ws-input::placeholder { color: var(--text-dim); }
 .page-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
 .set-loading { font-size: 12px; color: var(--text-dim); padding: 8px 0; }
 .ws-visits { font-size: 11px; color: var(--text-dim); }
 
 .rb-title { font-size: 12.5px; font-weight: 600; color: var(--text); letter-spacing: 0.02em; }
-.rs-input {
-  flex: 1; min-width: 0; height: 30px; padding: 0 10px;
-  background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
-  color: var(--text); font-size: 12.5px; font-family: inherit;
-}
-.rs-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
-.rs-input::placeholder { color: var(--text-dim); }
 .rb-watch { font-size: 10px; color: var(--accent-2); margin-left: 4px; flex: none; }
+
+/* 共享 VRCX Obsidian & Violet 原语 */
+.ui-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.ui-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+  min-width: 0;
+}
+.ui-search-ico { font-size: 12px; color: var(--text-dim); flex: none; }
+.ui-search-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  border-radius: 50%;
+  cursor: pointer;
+  padding: 0;
+  flex: none;
+  transition: color 0.12s, background 0.12s;
+}
+.ui-search-clear:hover { color: var(--text); background: var(--surface-3); }
+.ui-badge-cnt {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-dim);
+  background: var(--surface-2);
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  padding: 1px 9px;
+  line-height: 18px;
+}
 
 /* 快速搜索输入框 */
 .qs-input { width: 100%; }
@@ -766,16 +811,9 @@ button { font-family: inherit; }
 .wd-web { display: inline-flex; align-items: center; margin-left: 4px; color: var(--accent); }
 .wd-note { font-size: 11.5px; color: var(--text-dim); }
 
-/* 模型弹窗徽章 / 玩家 ID / BOOTH 输入框 / 省略号 */
+/* 模型弹窗徽章 / 玩家 ID / 省略号 */
 .wd-badge { font-size: 10px; color: var(--text-dim); }
 .id-text { word-break: break-all; font-size: 11.5px; }
-.bh-input {
-  width: 100%; height: 34px; padding: 0 12px;
-  background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px;
-  color: var(--text); font-size: 13px; font-family: inherit;
-}
-.bh-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
-.bh-input::placeholder { color: var(--text-dim); }
 .ellipsis { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* 动态：类型图标 / 展开动作 / 无限滚动哨兵 */
@@ -855,6 +893,8 @@ button { font-family: inherit; }
 @media (max-width: 899px) {
   .rs-input { height: 36px; }
   input.search-input { height: 36px; }
+  .ui-search { height: 36px; }
+  html .rb-search { height: 36px; }
 }
 
 /* 2026-11-17 第 248 轮：PrimeVue 的 Aura preset 在 :root 设同名变量且注入顺序靠后

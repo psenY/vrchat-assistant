@@ -84,7 +84,7 @@ const NAV_GROUPS = [
   { g: '核心', items: [
     { view: 'feed', ico: 'pi pi-bolt', label: '动态' },
     { view: 'friends', ico: 'pi pi-users', label: '好友' },
-    { view: 'tracked', ico: 'pi pi-eye', label: '非好友追踪' },
+    { view: 'tracked', ico: 'pi pi-user-plus', label: '非好友追踪' },
     { view: 'players', ico: 'pi pi-id-card', label: '玩家' },
     { view: 'notifications', ico: 'pi pi-bell', label: '通知' },
     { view: 'search', ico: 'pi pi-search', label: '搜索' },
@@ -95,7 +95,7 @@ const NAV_GROUPS = [
     { view: 'avatars', ico: 'pi pi-user-edit', label: '模型' },
     { view: 'prints', ico: 'pi pi-images', label: '相册' },
     { view: 'booth', ico: 'pi pi-shopping-bag', label: '素材' },
-    { view: 'groups', ico: 'pi pi-users', label: '群组' },
+    { view: 'groups', ico: 'pi pi-sitemap', label: '群组' },
     { view: 'announcements', ico: 'pi pi-megaphone', label: '公告' },
   ]},
   { g: '发现', items: [
@@ -298,7 +298,7 @@ async function refresh() {
     <a href="#main-content" class="skip-link" @click.prevent="focusMain">跳到主内容</a>
     <header class="app-header">
       <Button v-if="store.isMobile" icon="pi pi-bars" text rounded @click="store.navOpen = true" aria-label="打开菜单" />
-      <span class="brand">VRChat Assistant</span>
+      <span class="brand"><i class="pi pi-bolt brand-ico" aria-hidden="true"></i>VRChat Assistant</span>
       <div class="header-right">
         <Button v-if="store.isMobile" icon="pi pi-users" text rounded aria-label="好友列表" title="好友列表"
           @click="store.friendsOpen = true" />
@@ -492,7 +492,8 @@ async function refresh() {
 }
 .load-error-banner i { color: var(--danger); }
 .load-error-banner span { flex: 1; }
-.header-bell-dot { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--danger); color: var(--on-overlay); font-size: 9px; font-weight: 700; line-height: 16px; text-align: center; box-sizing: border-box; }
+.header-bell-dot { position: absolute; top: 2px; right: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; border: 1.5px solid var(--surface); background: var(--danger); color: var(--on-overlay); font-size: 9px; font-weight: 700; line-height: 13px; text-align: center; box-sizing: border-box; }
+.brand-ico { color: var(--accent); font-size: 13px; margin-right: 6px; }
 .to-top { position: fixed; right: 18px; bottom: 76px; z-index: 50; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--border); background: var(--surface-3); color: var(--text); cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px var(--shadow-soft); transition: transform 0.12s, border-color 0.12s; }
 .to-top:hover { border-color: var(--accent); transform: translateY(-1px); }
 /* 2026-11-17 第 93 轮：小屏把 .to-top 从 38px **缩小到 34px** —— 方向反了。
@@ -501,8 +502,9 @@ async function refresh() {
 @media (max-width: 899px) { .to-top { bottom: 70px; right: 12px; width: 44px; height: 44px; } }
 .nav-badge { background: var(--danger); color: var(--on-accent); font-size: 9px; border-radius: 8px; padding: 0 4px; margin-left: 4px; line-height: 14px; display: inline-block; vertical-align: 1px; }
 .drawer-nav { display: flex; flex-direction: column; gap: 2px; }
-.drawer-group { font-size: 10px; color: var(--text-dim); margin: 10px 8px 3px; text-transform: uppercase; letter-spacing: 0.06em; }
-.rail-group { font-size: 9px; color: var(--text-dim); margin: 10px 8px 3px; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.7; }
+.drawer-group { font-size: 10px; font-weight: 600; color: var(--text-dim); margin: 12px 8px 4px; text-transform: uppercase; letter-spacing: 0.06em; }
+.rail-group { font-size: 10px; font-weight: 600; color: var(--text-dim); margin: 12px 8px 4px; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.72; }
+.rail-group:first-child { margin-top: 2px; }
 .drawer-group:first-child { margin-top: 0; }
 /* 移动端好友抽屉：RightBar 撑满并内部滚动（rb-inner 自带 height:100% + overflow-y:auto） */
 :deep(.friends-drawer .p-drawer-content) { padding: 0; overflow: hidden; }

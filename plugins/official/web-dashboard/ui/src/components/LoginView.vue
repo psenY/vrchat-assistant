@@ -42,14 +42,17 @@ async function submit() {
 <template>
   <div class="login-wrap">
     <div class="login-card">
-      <div class="login-logo"><i class="pi pi-shield"></i></div>
+      <div class="login-logo"><i class="pi pi-shield" aria-hidden="true"></i></div>
+      <div class="login-pill-wrap">
+        <span class="login-pill"><i class="pi pi-lock" aria-hidden="true"></i> 访问鉴权</span>
+      </div>
       <h1 class="login-title">VRChat Assistant</h1>
       <p class="login-sub">输入访问令牌以进入监控面板</p>
       <form @submit.prevent="submit">
         <div class="login-field">
           <label for="login-token">访问令牌</label>
           <div class="login-input-row">
-            <i class="pi pi-key login-ico"></i>
+            <i class="pi pi-key login-ico" aria-hidden="true"></i>
             <input
               id="login-token"
               v-model="token"
@@ -77,23 +80,102 @@ async function submit() {
 </template>
 
 <style scoped>
-.login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--surface); }
-.login-card { width: min(380px, 92vw); background: var(--surface-2); border: 1px solid var(--border); border-radius: 16px; padding: 36px 28px; box-shadow: 0 12px 40px var(--shadow-soft); }
-.login-logo { width: 52px; height: 52px; margin: 0 auto 14px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 24px; }
-.login-title { text-align: center; font-size: 19px; margin: 0 0 4px; color: var(--text); }
-.login-sub { text-align: center; font-size: 12.5px; color: var(--text-dim); margin: 0 0 24px; }
-.login-field label { display: block; font-size: 12px; color: var(--text-dim); margin-bottom: 6px; }
+.login-wrap {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: radial-gradient(circle at 50% 22%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 62%), var(--bg);
+}
+.login-card {
+  width: min(380px, 92vw);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 34px 28px 28px;
+  box-shadow: 0 16px 48px var(--shadow-soft);
+}
+.login-logo {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 12px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, transparent), color-mix(in srgb, var(--accent-solid) 12%, transparent));
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+}
+.login-pill-wrap { display: flex; justify-content: center; margin-bottom: 10px; }
+.login-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+}
+.login-pill .pi { font-size: 10px; }
+.login-title { text-align: center; font-size: 18px; font-weight: 700; margin: 0 0 4px; color: var(--text); letter-spacing: 0.2px; }
+.login-sub { text-align: center; font-size: 12px; color: var(--text-dim); margin: 0 0 22px; }
+.login-field label { display: block; font-size: 12px; font-weight: 500; color: var(--text-dim); margin-bottom: 6px; }
 .login-input-row { position: relative; display: flex; align-items: center; }
-.login-ico { position: absolute; left: 12px; color: var(--text-dim); font-size: 14px; pointer-events: none; }
-.login-input { flex: 1; height: 44px; padding: 0 44px 0 36px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-size: 14px; font-family: var(--font-mono, monospace); outline: none; transition: border-color 0.15s; }
+.login-ico { position: absolute; left: 12px; color: var(--text-dim); font-size: 14px; pointer-events: none; transition: color 0.15s; }
+.login-input-row:focus-within .login-ico { color: var(--accent); }
+.login-input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 44px 0 36px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 14px;
+  font-family: var(--font-mono, monospace);
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
 /* 2026-11-17 第 176 轮：补 :focus-visible（原来只有边框变色，键盘用户看不出焦点）。 */
-.login-input:focus { border-color: var(--accent); }
+.login-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+}
 .login-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.login-eye { position: absolute; right: 8px; width: 32px; height: 32px; background: none; border: none; color: var(--text-dim); cursor: pointer; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
-.login-eye:hover { color: var(--text); }
+.login-eye { position: absolute; right: 8px; width: 32px; height: 32px; background: none; border: none; color: var(--text-dim); cursor: pointer; border-radius: 6px; display: flex; align-items: center; justify-content: center; transition: color 0.12s, background 0.12s; }
+.login-eye:hover { color: var(--text); background: var(--surface-3); }
 .login-error { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding: 8px 10px; background: color-mix(in srgb, var(--danger) 12%, transparent); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent); border-radius: 8px; color: var(--danger); font-size: 12px; }
-.login-btn { width: 100%; height: 44px; margin-top: 16px; background: var(--accent); border: none; border-radius: 10px; color: var(--on-accent); font-size: 14px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: opacity 0.15s; }
-.login-btn:hover:not(:disabled) { opacity: 0.9; }
+.login-btn {
+  width: 100%;
+  height: 44px;
+  margin-top: 16px;
+  background: var(--accent-solid);
+  border: none;
+  border-radius: 10px;
+  color: var(--on-accent);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: filter 0.15s, transform 0.15s, box-shadow 0.15s, opacity 0.15s;
+}
+.login-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent-solid) 32%, transparent);
+}
+.login-btn:active:not(:disabled) { transform: translateY(0); }
 .login-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .login-hint { display: flex; align-items: flex-start; gap: 6px; margin-top: 18px; font-size: 11px; color: var(--text-dim); line-height: 1.5; }
 .login-hint .pi { margin-top: 2px; flex: none; }
