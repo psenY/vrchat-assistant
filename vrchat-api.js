@@ -10,7 +10,8 @@
  */
 import http from 'node:http';
 import https from 'node:https';
-import { readFileSync, writeFileSync, existsSync, chmodSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, chmodSync, statSync, mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { recordOpsLog } from './core/ops-log.js';
 import { getLogger } from './core/logger.js';
 
@@ -156,46 +157,35 @@ export class VrchatApiClient {
     return false;
   }
 
-  saveCookieToFile(path) {
-    this._cookiePath = path || this._cookiePath;
+  saveCookieToFile(cookiePath) {
+    this._cookiePath = cookiePath || this._cookiePath;
     if (this._cookiePath) {
-      // ★ 2026-12-07：写认证 cookie 必须 0600。
+      // ★ 2026-12-07：写认证 cookie 必须 0600，父目录必须 0700（DEVELOPMENT.md §4.x）。
       //   authCookie 是 VRChat 的有效登录凭据（拿着它就能冒充账号），
-      //   而原来 writeFileSync 不带 mode ⇒ 按 umask（通常 022）得 644，
-      //   本机其它用户可读。实测默认路径是 <repo>/data/auth_cookie.txt。
-      //   这里显式指定 mode；对已存在的旧文件也补一次 chmod 收紧。
-      //   ★ 2026-12-07 修（复审 #9）：原来的 catch 分支是
-      //       writeFileSync(this._cookiePath, this.authCookie);   // 不带 mode
-      //     那等于「降级到零」：按 umask 又是 644，既没保护也不报错。
-      //     而 chmod 失败最典型的场景（文件属主不是当前进程 / 只读挂载）
-      //     恰好也是第二次 writeFileSync 同样会成功的场景
-      //     ⇒ 凭据仍以 644 落盘，而代码以为「已降级处理」。
-      //     现在：兜底也带 mode；再读回 stat 校验，仍不达标就明确告警。
+      //   禁止在 catch 里退回不带 mode 的 writeFileSync；落盘后回读 stat 校验并用 logger 告警。
+      const dir = dirname(this._cookiePath);
+      try {
+        mkdirSync(dir, { recursive: true, mode: 0o700 });
+        chmodSync(dir, 0o700);
+      } catch (dirErr) {
+        log.warn(`[auth] cookie 目录权限未能收紧到 700（${dirErr.message}）：${dir}`);
+      }
       try {
         writeFileSync(this._cookiePath, this.authCookie, { mode: 0o600 });
         chmodSync(this._cookiePath, 0o600);
       } catch (e) {
-        try {
-          writeFileSync(this._cookiePath, this.authCookie, { mode: 0o600 });
-        } catch {
-          // ★ 有意不带 mode（爬虫/静态扫描器会因此报警，这里是例外）：
-          //   走到这里意味着「带 mode 的写」已经失败了两次（文件属主不对 /
-          //   目录只读等）。此时**功能优先** —— 先把 cookie 写进去让登录能继续，
-          //   权限问题由下面的 statSync 回读校验负责告警。
-          //   若在这里也失败，说明连写都写不进，调用方会在下次认证时拿到 401。
-          try { writeFileSync(this._cookiePath, this.authCookie); } catch { /* 无计可施 */ }   // 有意不带 mode（见上）
-        }
-        // 无论走了哪条路，最后都读回真实权限；不达标就大声说出来
-        try {
-          const m = statSync(this._cookiePath).mode & 0o777;
-          if (m & 0o077) {
-            console.warn('[auth] cookie 文件权限仍为 %s，未能收紧到 600：%s'
-              + '（该文件里是有效登录凭据，请手动 chmod）',
-            m.toString(8), this._cookiePath);
-          }
-        } catch { /* stat 失败就跳过 */ }
-        void e;
+        log.warn(`[auth] cookie 文件写入或收紧权限失败（${e.message}）：${this._cookiePath}`);
       }
+      // 无论是否报错，落盘后都回读真实权限；不达标就通过 logger 明确告警
+      try {
+        const m = statSync(this._cookiePath).mode & 0o777;
+        if (m & 0o077) {
+          log.warn(
+            `[auth] cookie 文件权限仍为 ${m.toString(8)}，未能收紧到 600：${this._cookiePath}`
+            + '（该文件里是有效登录凭据，请手动 chmod）'
+          );
+        }
+      } catch { /* stat 失败（例如文件尚未成功创建）跳过 */ }
     }
   }
 

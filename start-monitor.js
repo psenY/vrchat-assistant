@@ -121,6 +121,9 @@ async function _updateFriendState(event) {
     case 'friend-active':
       friendState.setOnline(event.userId);
       break;
+    case 'friend-delete':
+      if (event.userId) lastOnlineAt.delete(event.userId);
+      break;
   }
 }
 
@@ -135,8 +138,11 @@ const lastOnlineAt = new Map();
 
 // 对账定时器：模块级（不用 globalThis —— 那是临时/取巧的写法，且会污染全局）
 let onlineReconcileTimer = null;
+let _onlineRefreshRunning = false;
 
 async function _refreshOnlineState() {
+  if (_onlineRefreshRunning) return;
+  _onlineRefreshRunning = true;
   const { api, friendState, storage } = ctx;
   try {
     // offline=false = 仅返回在线+active 好友（docs vrchat.community /reference/get-friends；
@@ -228,9 +234,21 @@ async function _refreshOnlineState() {
       } catch { /* 补事件失败不影响状态对账 */ }
       fixed++;
     }
+    // 清理已解除好友的 lastOnlineAt 缓存条目（防止长跑累积）
+    try {
+      const friendRows = storage.query('SELECT user_id FROM friends');
+      if (Array.isArray(friendRows)) {
+        const friendIds = new Set(friendRows.map(r => r.user_id));
+        for (const uid of lastOnlineAt.keys()) {
+          if (!friendIds.has(uid)) lastOnlineAt.delete(uid);
+        }
+      }
+    } catch { /* 清理失败不影响对账 */ }
     log(`[重连] 刷新在线状态: 在线 ${online.length} 人${fixed ? `，断线窗口对账补离线 ${fixed} 人` : ''}`);
   } catch (err) {
     log(`[警告] 刷新在线状态失败: ${err.message}`);
+  } finally {
+    _onlineRefreshRunning = false;
   }
 }
 
@@ -244,9 +262,12 @@ function inferTrustFromTags(tags) {
   if (t.includes('system_trust_basic')) return 'New User';
   return '';
 }
+let _avatarSyncRunning = false;
 async function _syncFriendAvatars() {
+  if (_avatarSyncRunning) return;
+  _avatarSyncRunning = true;
   const { api, rateLimiter, storage } = ctx;
-  if (!api || !rateLimiter) return;
+  if (!api || !rateLimiter) { _avatarSyncRunning = false; return; }
   let updated = 0;
   try {
     // 全量好友 = offline=false（在线+active）∪ offline=true（离线）——docs 实测：不传参数仅返回在线（2/13），
@@ -286,6 +307,8 @@ async function _syncFriendAvatars() {
     if (updated) log(`[头像] 好友头像补全: 更新 ${updated} 人（全量=在线+离线双列表）`);
   } catch (err) {
     log(`[警告] 好友头像补全失败: ${err.message}`);
+  } finally {
+    _avatarSyncRunning = false;
   }
 }
 
@@ -341,8 +364,11 @@ let _trackedRefreshRunning = false;  // 手动/定时刷新并发闸（防重复
 const dn0 = (u) => u.display_name || u.user_id;
 
 async function _refreshTrackedNonFriends() {
+  if (_trackedRefreshRunning) return;
+  _trackedRefreshRunning = true;
   const { api, rateLimiter, storage } = ctx;
-  if (!api || !rateLimiter) return;
+  if (!api || !rateLimiter) { _trackedRefreshRunning = false; return; }
+  try {
   const list = storage.query(`SELECT * FROM tracked_non_friends WHERE removed_at = ''`);
   if (!list.length) return;
   let ok = 0;
@@ -484,6 +510,9 @@ async function _refreshTrackedNonFriends() {
     } catch { /* 404/网络错误跳过，非致命 */ }
   }
   if (ok) log(`[追踪] 追踪非好友刷新: ${ok}/${list.length} 位已更新`);
+  } finally {
+    _trackedRefreshRunning = false;
+  }
 }
 
 // 对照 events 表该用户最新 bio/status 事件，变化则记录（事件带头像）
@@ -730,10 +759,7 @@ function registerCoreServices(loader, ctx) {
   // 相同旧头像/旧状态会重复插入 friend-update 事件（diff 只在串行下保证去重）
   loader.services.set('dashboard.refreshTracked', () => {
     if (_trackedRefreshRunning) return { ok: true, started: false, reason: 'already-running' };
-    _trackedRefreshRunning = true;
-    _refreshTrackedNonFriends()
-      .catch(() => {})
-      .finally(() => { _trackedRefreshRunning = false; });
+    _refreshTrackedNonFriends().catch(() => {});
     return { ok: true, started: true };
   });
   loader.serviceOwners.set('dashboard.refreshTracked', 'core');
@@ -990,12 +1016,17 @@ setOpsLogSink((kind, level, message) => {
   ctx.wsManager.start();
 
   // 7a. 数据库自动备份：启动时立即做一次 + 每 24h 一次（保留最近 2 份）
+  let _backupRunning = false;
   const runAutoBackup = async () => {
+    if (_backupRunning) return;
+    _backupRunning = true;
     try {
       const r = await ctx.storage.backup(BACKUP_DIR);
       log(`[备份] 自动备份完成: ${r.path} (${r.size} bytes)`);
     } catch (e) {
       log(`[警告] 自动备份失败: ${e.message}`);
+    } finally {
+      _backupRunning = false;
     }
   };
   runAutoBackup();
@@ -1047,12 +1078,19 @@ main().catch(err => {
 });
 
 // ── 优雅关闭 ──
+let _shuttingDown = false;
 async function shutdown(signal) {
+  if (_shuttingDown) return;
+  _shuttingDown = true;
   recordOpsLog('ops', 'info', `服务进程停止（${signal}——容器重建/手动停止）`);
-  const { wsManager, eventPipeline, storage, rateLimiter } = ctx;
+  const { wsManager, eventPipeline, storage, rateLimiter, pluginLoader } = ctx;
   log(`\n[警告] 收到 ${signal}，正在关闭...`);
   try {
+    if (onlineReconcileTimer) { clearInterval(onlineReconcileTimer); onlineReconcileTimer = null; }
     if (wsManager) wsManager.stop();
+    if (pluginLoader && typeof pluginLoader.unloadAll === 'function') {
+      try { await pluginLoader.unloadAll(); } catch { /* 退出路径不抛 */ }
+    }
     if (eventPipeline) eventPipeline.flush();
     // review #193 🟡：退出前把未满窗口的慢等待聚合桶 flush 出来，否则「禁静默降级」只对运行期成立
     if (rateLimiter && typeof rateLimiter.flushSlowWaitAgg === 'function') rateLimiter.flushSlowWaitAgg();

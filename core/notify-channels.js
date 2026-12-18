@@ -10,12 +10,29 @@
  * 所有通道失败一律静默吞掉（不抛），保证通知失败不影响主服务。
  */
 
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { logExtSuccess, logExtFailure } from './ext-log.js';
+
+const execFileAsync = promisify(execFile);
+
+// 常量 PowerShell toast 脚本：标题与正文通过环境变量注入，避免引号拼接与命令注入风险
+const WIN_TOAST_SCRIPT = [
+  '[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null',
+  '[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null',
+  '$toastXml = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)',
+  "$textNodes = $toastXml.GetElementsByTagName('text')",
+  '$textNodes.Item(0).AppendChild($toastXml.CreateTextNode($env:VRC_NOTIFY_TITLE)) | Out-Null',
+  '$textNodes.Item(1).AppendChild($toastXml.CreateTextNode($env:VRC_NOTIFY_MSG)) | Out-Null',
+  '$toast = [Windows.UI.Notifications.ToastNotification]::new($toastXml)',
+  "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('VRChat Monitor').Show($toast)",
+].join('; ');
+const WIN_TOAST_ENCODED = Buffer.from(WIN_TOAST_SCRIPT, 'utf16le').toString('base64');
 
 function makeDesktopChannel() {
   const platform = process.platform;
-  return (kind, message) => {
-    // 桌面通知失败一律静默降级（DBUS/notify 守护不可用时不应抛错影响主服务）
+  return async (kind, message) => {
+    // 桌面通知异步执行，不阻塞事件循环；失败一律静默降级（DBUS/notify 守护不可用时不应抛错影响主服务）
     try {
       const title = {
         needsTotp: 'VRChat 需要人工介入：TOTP 验证码',
@@ -23,26 +40,21 @@ function makeDesktopChannel() {
         reauthFailed: 'VRChat 会话失效：自动重认证失败',
         recovered: 'VRChat 已恢复正常',
       }[kind] || 'VRChat 通知';
+      const body = String(message ?? '');
 
       if (platform === 'linux') {
-        execFileSync('notify-send', ['--urgency=critical', title, message], { timeout: 5000 });
+        await execFileAsync('notify-send', ['--urgency=critical', title, body], { timeout: 5000 });
       } else if (platform === 'darwin') {
-        // 用 osascript 弹出 macOS 系统通知
-        const script = `display notification ${JSON.stringify(message)} with title ${JSON.stringify(title)}`;
-        execFileSync('osascript', ['-e', script], { timeout: 5000 });
+        // 用 osascript argv 传参弹出 macOS 系统通知（避免脚本字符串插值）
+        const script = 'on run argv\n  display notification (item 2 of argv) with title (item 1 of argv)\nend run';
+        await execFileAsync('osascript', ['-e', script, '--', title, body], { timeout: 5000 });
       } else if (platform === 'win32') {
-        // PowerShell toast 实现（本机 Linux 无法实测，交由上游验证；失败静默降级）
-        const ps = [
-          '[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]',
-          '[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime]',
-          `$toastXml = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02)`,
-          `$textNodes = $toastXml.GetElementsByTagName('text')`,
-          `$textNodes.Item(0).AppendChild($toastXml.CreateTextNode('${title}')) | Out-Null`,
-          `$textNodes.Item(1).AppendChild($toastXml.CreateTextNode('${message.replace(/'/g, "''")}')) | Out-Null`,
-          `$toast = [Windows.UI.Notifications.ToastNotification]::new($toastXml)`,
-          `[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('VRChat Monitor').Show($toast)`,
-        ].join('; ');
-        execFileSync('powershell', ['-NoProfile', '-Command', ps], { timeout: 5000 });
+        // PowerShell -EncodedCommand + env 传参（非阻塞异步 + 避免单引号插值）
+        await execFileAsync('powershell', ['-NoProfile', '-NonInteractive', '-EncodedCommand', WIN_TOAST_ENCODED], {
+          timeout: 5000,
+          windowsHide: true,
+          env: { ...process.env, VRC_NOTIFY_TITLE: title, VRC_NOTIFY_MSG: body },
+        });
       }
       // 其他未知平台：静默跳过（无桌面通知能力）
     } catch {
@@ -64,14 +76,27 @@ function makeWebhookChannel(webhookUrl) {
       message,
       time: new Date().toISOString(),
     };
-    const res = await fetch(webhookUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!res.ok) {
-      throw new Error(`webhook HTTP ${res.status}`);
+    const startedAt = Date.now();
+    let logged = false;
+    try {
+      const res = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) {
+        const err = new Error(`webhook HTTP ${res.status}`);
+        logged = true;
+        logExtFailure('Webhook', `发送通知(${kind})`, err, { durationMs: Date.now() - startedAt });
+        throw err;
+      }
+      logExtSuccess('Webhook', `发送通知(${kind})`, { durationMs: Date.now() - startedAt });
+    } catch (err) {
+      if (!logged) {
+        logExtFailure('Webhook', `发送通知(${kind})`, err, { durationMs: Date.now() - startedAt });
+      }
+      throw err;
     }
   };
 }

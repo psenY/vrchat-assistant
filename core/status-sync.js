@@ -70,7 +70,7 @@ export function suffixPattern(template) {
   const body = String(template == null ? "" : template).trim();
   if (!body) return null;
   let out = "";
-  const re = /\{(online|total|webOnline|gameOnline)\}/g;
+  const re = /\{(总在线|web在线|非web在线|online|total|webOnline|gameOnline)\}/g;
   let last = 0;
   let m;
   while ((m = re.exec(body)) !== null) {

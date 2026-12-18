@@ -54,21 +54,66 @@ const logApp = getLogger('app');
 
 // ── MCP 会话管理 ──
 const sessions = new Map();
+const DEFAULT_MAX_SESSIONS = 200;
+const DEFAULT_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_MAX_BODY_BYTES = 1_000_000;
+
+function maxSessions() {
+  const v = parseInt(process.env.VRC_MONITOR_MCP_MAX_SESSIONS, 10);
+  return Number.isFinite(v) && v > 0 ? v : DEFAULT_MAX_SESSIONS;
+}
+
+function sessionTtlMs() {
+  const v = parseInt(process.env.VRC_MONITOR_MCP_SESSION_TTL_MS, 10);
+  return Number.isFinite(v) && v > 0 ? v : DEFAULT_SESSION_TTL_MS;
+}
+
+function maxBodyBytes() {
+  const v = parseInt(process.env.VRC_MONITOR_MCP_MAX_BODY_BYTES, 10);
+  return Number.isFinite(v) && v > 0 ? v : DEFAULT_MAX_BODY_BYTES;
+}
+
+function pruneSessions(now = Date.now()) {
+  const ttl = sessionTtlMs();
+  for (const [id, s] of sessions) {
+    if (now - s.lastSeen > ttl) sessions.delete(id);
+  }
+  const cap = maxSessions();
+  while (sessions.size > cap) {
+    const oldest = sessions.keys().next().value;
+    if (oldest === undefined) break;
+    sessions.delete(oldest);
+  }
+}
 
 class McpSession {
   constructor() {
     this.id = randomUUID();
     this.initialized = false;
+    this.lastSeen = Date.now();
   }
 }
 
 function getOrCreateSession(sessionId) {
-  if (!sessionId || !sessions.has(sessionId)) {
-    const s = new McpSession();
-    sessions.set(s.id, s);
-    return s;
+  const now = Date.now();
+  pruneSessions(now);
+  if (sessionId && sessions.has(sessionId)) {
+    const existing = sessions.get(sessionId);
+    existing.lastSeen = now;
+    // LRU 刷新插入顺序
+    sessions.delete(sessionId);
+    sessions.set(sessionId, existing);
+    return existing;
   }
-  return sessions.get(sessionId);
+  const cap = maxSessions();
+  while (sessions.size >= cap) {
+    const oldest = sessions.keys().next().value;
+    if (oldest === undefined) break;
+    sessions.delete(oldest);
+  }
+  const s = new McpSession();
+  sessions.set(s.id, s);
+  return s;
 }
 
 // ── SSE 响应辅助 ──
@@ -197,6 +242,9 @@ async function handleRequest(req, res) {
 
   // MCP session termination（SDK 关闭连接时调用，2026-08-17 加：之前 404 导致客户端 warning）
   if (req.method === 'DELETE' && pathname === '/mcp') {
+    const rawSid = req.headers['mcp-session-id'];
+    const sid = Array.isArray(rawSid) ? rawSid[0] : rawSid;
+    if (sid) sessions.delete(sid);
     res.writeHead(204);
     res.end();
     return;
@@ -208,12 +256,56 @@ async function handleRequest(req, res) {
     return;
   }
 
-  let body = '';
-  req.on('data', (chunk) => body += chunk);
+  const limit = maxBodyBytes();
+  const sendTooLarge = () => {
+    if (res.headersSent) return;
+    const errBody = JSON.stringify({
+      jsonrpc: '2.0',
+      error: { code: -32000, message: `Request body exceeds ${limit} bytes limit` },
+      id: null,
+    });
+    res.writeHead(413, {
+      'Content-Type': 'application/json',
+      'Content-Length': Buffer.byteLength(errBody),
+      'Connection': 'close',
+      ...NOSNIFF,
+    });
+    res.end(errBody, () => { try { req.destroy(); } catch {} });
+  };
+
+  const contentLength = Number(req.headers['content-length']);
+  if (Number.isFinite(contentLength) && contentLength > limit) {
+    sendTooLarge();
+    return;
+  }
+
+  const chunks = [];
+  let totalBytes = 0;
+  let tooLarge = false;
+  req.on('data', (chunk) => {
+    if (tooLarge) return;
+    const len = Buffer.isBuffer(chunk) ? chunk.length : Buffer.byteLength(String(chunk));
+    totalBytes += len;
+    if (totalBytes > limit) {
+      tooLarge = true;
+      chunks.length = 0;
+      sendTooLarge();
+      return;
+    }
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+  });
+  req.on('error', (err) => {
+    if (tooLarge || res.headersSent) return;
+    log(`Request error: ${err.message}`);
+    sendError(res, null, 'Request error: ' + err.message);
+  });
   req.on('end', async () => {
+    if (tooLarge) return;
     try {
+      const body = Buffer.concat(chunks).toString('utf8');
       const rpc = JSON.parse(body);
-      const sessionId = req.headers['mcp-session-id'];
+      const rawSid = req.headers['mcp-session-id'];
+      const sessionId = Array.isArray(rawSid) ? rawSid[0] : rawSid;
       const session = getOrCreateSession(sessionId);
       logMCP.debug(`MCP ${rpc.method || '?'} ${body.slice(0, 60)}...`);
       await handleRpc(rpc, session, res);

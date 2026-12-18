@@ -32,9 +32,57 @@ const WORLD_FETCH_COOLDOWN_MS = Number.isFinite(WORLD_FETCH_COOLDOWN_RAW) && WOR
 // 回源失败冷却（2026-09-15 审查 💡1）：dashboard.world 失败时不写占位 → 若不做冷却，
 // 一个永久 404/不可见的世界会在每次 friends 请求里被反复回源（前端 120s 轮询 → 最坏每 ~2 分钟一次）。
 // 内存 Map 即可（重启即重置 → 重试一次，可接受）；无 schema 变更。
+// 长跑有界（§3.9 内存敏感）：统一通过 setBoundedMap / addBoundedSet 限制容量并清理过期条目。
+const MAX_WORLD_COOLDOWN = 2000;
+const MAX_WORLD_UNAVAILABLE = 2000;
+const MAX_LAST_AVATAR_CACHE = 2000;
+const MAX_AVATAR_NAME_CACHE = 4000;
+const MAX_USER_PROFILE_CACHE = 200;
+
+export function setBoundedMap(map, key, value, maxSize, isExpired = null) {
+  if (map.has(key)) map.delete(key);
+  if (map.size >= maxSize) {
+    if (typeof isExpired === 'function') {
+      const now = Date.now();
+      for (const [k, v] of map) {
+        if (isExpired(v, now)) map.delete(k);
+      }
+    }
+    while (map.size >= maxSize) {
+      const oldest = map.keys().next().value;
+      if (oldest === undefined) break;
+      map.delete(oldest);
+    }
+  }
+  map.set(key, value);
+}
+
+export function addBoundedSet(set, value, maxSize) {
+  if (set.has(value)) {
+    set.delete(value);
+  } else {
+    while (set.size >= maxSize) {
+      const oldest = set.values().next().value;
+      if (oldest === undefined) break;
+      set.delete(oldest);
+    }
+  }
+  set.add(value);
+}
+
 const worldFetchCooldown = new Map(); // worldId -> lastAttemptAt
 // worldId -> VRChat 对当前账号返回 404/403（不可见/已下架）。注意：实测 404 可能是**暂时**的（同一批世界 8 分钟后重试即 200）⇒ 只作「本次取不到」的标注，取到即撤销
 const worldUnavailable = new Set();
+
+function isWorldInCooldown(worldId, now = Date.now()) {
+  const ts = worldFetchCooldown.get(worldId);
+  if (ts === undefined) return false;
+  if (now - ts >= WORLD_FETCH_COOLDOWN_MS) {
+    worldFetchCooldown.delete(worldId);
+    return false;
+  }
+  return true;
+}
 const worldFetchInflight = new Map();   // worldId -> 正在进行的回源 Promise（并发去重）
 /** 同一世界在同一时刻只发一次回源（复审 ⚠️：dashboard.events 与 dashboard.friends 会在同一轮 bootstrap 的
  *  Promise.all 里并发点名同一个世界，而失败冷却要等失败之后才写入 ⇒ 没有 in-flight 去重会重复打 API）。 */
@@ -198,7 +246,7 @@ export function registerDashboardServices(loader, ctx) {
     try {
       const missing = rows.filter((r) => r.isOnline && r.worldId && String(r.worldId).startsWith('wrld_')
         && (!r.worldName || worldCacheStale(r.worldCacheUpdatedAt))
-        && (!worldFetchCooldown.has(r.worldId) || Date.now() - worldFetchCooldown.get(r.worldId) >= WORLD_FETCH_COOLDOWN_MS));
+        && !isWorldInCooldown(r.worldId));
       if (missing.length) {
         const worldSvc = loader.services.get('dashboard.world');
         (async () => {
@@ -311,8 +359,12 @@ export function registerDashboardServices(loader, ctx) {
   const _lastAvatarCache = new Map();
   const lastKnownAvatarUrl = (userId) => {
     if (!userId) return '';
+    const now = Date.now();
     const hit = _lastAvatarCache.get(userId);
-    if (hit && hit.until > Date.now()) return hit.url;
+    if (hit) {
+      if (hit.until > now) return hit.url;
+      _lastAvatarCache.delete(userId);
+    }
     let url = '';
     try {
       const r = ctx.storage.query(
@@ -324,7 +376,13 @@ export function registerDashboardServices(loader, ctx) {
         url = imgProxy(avatarThumb(c.avatarImageUrl) || '');
       }
     } catch { /* 查询失败按无图处理 */ }
-    _lastAvatarCache.set(userId, { url, until: Date.now() + (url ? 6 * 3600 * 1000 : 30 * 60 * 1000) });
+    setBoundedMap(
+      _lastAvatarCache,
+      userId,
+      { url, until: now + (url ? 6 * 3600 * 1000 : 30 * 60 * 1000) },
+      MAX_LAST_AVATAR_CACHE,
+      (v, t) => !v || v.until <= t
+    );
     return url;
   };
 
@@ -688,14 +746,14 @@ export function registerDashboardServices(loader, ctx) {
     if (!loader._avatarNameCacheLoaded) {
       loader._avatarNameCacheLoaded = true;
       try {
-        const rows = ctx.storage.query(`SELECT key, payload FROM planet_cache WHERE key LIKE 'avatar_name:%'`);
+        const rows = ctx.storage.query(`SELECT key, payload FROM planet_cache WHERE key LIKE 'avatar_name:%' ORDER BY rowid DESC LIMIT $lim`, { $lim: MAX_AVATAR_NAME_CACHE });
         for (const r of rows) {
           const fid = String(r.key).slice('avatar_name:'.length);
           try {
             const v = JSON.parse(r.payload);
             // 负缓存也要载入，否则每次翻页都会重试同一批不可解析的 fileId ✗
-            if (v && v.miss) { if (!v.until || v.until > Date.now()) anCache.set(fid, ''); }
-            else if (v && v.name) anCache.set(fid, v.name);
+            if (v && v.miss) { if (!v.until || v.until > Date.now()) setBoundedMap(anCache, fid, '', MAX_AVATAR_NAME_CACHE); }
+            else if (v && v.name) setBoundedMap(anCache, fid, v.name, MAX_AVATAR_NAME_CACHE);
           } catch { /* ignore */ }
         }
       } catch { /* 无表/查询失败则仅用内存缓存 */ }
@@ -703,12 +761,12 @@ export function registerDashboardServices(loader, ctx) {
     // 2026-09-22：补名**失败**时写负缓存（6 小时内不再重试同一 fileId）—— 深层页全是老数据，
     // 其 fileId 多不可解析，若失败什么都不写就会每次翻页重试同一批 ⇒ 限流器被打爆（实测 40–105 秒等待/分钟）
     const saveAvMiss = (fileId) => {
-      anCache.set(fileId, '');
+      setBoundedMap(anCache, fileId, '', MAX_AVATAR_NAME_CACHE);
       try { ctx.storage.setPlanetCache(`avatar_name:${fileId}`, { name: '', miss: true, until: Date.now() + 6 * 3600 * 1000 }); } catch { /* 落盘失败不影响响应 */ }
     };
     const saveAvName = (fileId, name) => {
       const ok = isPlausibleAvatarName(name);   // 2026-09-27：blob/文件名类脏值不入缓存
-      anCache.set(fileId, ok ? name : '');
+      setBoundedMap(anCache, fileId, ok ? name : '', MAX_AVATAR_NAME_CACHE);
       try { ctx.storage.setPlanetCache(`avatar_name:${fileId}`, ok ? { name, at: Date.now() } : { name: '', miss: true, until: Date.now() + 6 * 3600 * 1000 }); } catch { /* 落盘失败不影响响应 */ }
     };
     // 群组名后台补全（限流）：缓存未命中的群组事件拉 /groups/{id} 回填 group_cache，本次响应立即返回
@@ -849,14 +907,14 @@ export function registerDashboardServices(loader, ctx) {
         const need = [...new Set(result
           .filter((e) => e.worldId && String(e.worldId).startsWith('wrld_') && !e.worldName)
           .map((e) => e.worldId))]
-          .filter((id) => !worldFetchCooldown.has(id) || Date.now() - worldFetchCooldown.get(id) >= WORLD_FETCH_COOLDOWN_MS)
+          .filter((id) => !isWorldInCooldown(id))
           .slice(0, 5);
         if (need.length) {
           (async () => {
             for (const id of need) {
               try {
                 const w = await worldFetchOnce(worldSvc, id);   // 与 friends 预热共享同一张 in-flight 表
-                if (w && w.unavailable) worldUnavailable.add(id);   // 404/403：本次取不到，供出口标注（取到名字时会撤销）
+                if (w && w.unavailable) addBoundedSet(worldUnavailable, id, MAX_WORLD_UNAVAILABLE);   // 404/403：本次取不到，供出口标注（取到名字时会撤销）
                 const name = w && w.name;
                 if (name) for (const ev of result) if (ev.worldId === id) ev.worldName = name;
               } catch { /* 单个世界失败不影响响应（失败冷却由 dashboard.world 记录） */ }
@@ -1335,9 +1393,15 @@ export function registerDashboardServices(loader, ctx) {
           return pick(w);
         }
         // VRChat 对无权查看/已下架的世界返回 404（不是 403）⇒ 先记下来供界面标注；若之后取到名字会撤销标记（404 实测有过暂时态）
-        if (result.status === 404 || result.status === 403) worldUnavailable.add(worldId);
+        if (result.status === 404 || result.status === 403) addBoundedSet(worldUnavailable, worldId, MAX_WORLD_UNAVAILABLE);
       } catch { /* 超时/失败返回 null，由调用方回退缓存或占位 */ }
-      worldFetchCooldown.set(worldId, Date.now());   // 失败冷却（💡1），避免每请求重试一个不可见世界
+      setBoundedMap(
+        worldFetchCooldown,
+        worldId,
+        Date.now(),
+        MAX_WORLD_COOLDOWN,
+        (ts, now) => now - ts >= WORLD_FETCH_COOLDOWN_MS
+      );   // 失败冷却（💡1），避免每请求重试一个不可见世界
       return null;
     };
     const cached = ctx.storage.getWorldName(worldId);
@@ -1591,6 +1655,7 @@ export function registerDashboardServices(loader, ctx) {
     if (cached && Date.now() - cached.time < UP_TTL) {
       ({ user, groups, worlds, avatars, favoriteWorlds } = cached);
     } else {
+      if (cached) userProfileCache.delete(userId);
       const selfId = (ctx.api && ctx.api.currentUser && ctx.api.currentUser.id) || '';
       const [u, g, w, av] = await Promise.all([
         fetchApi(`/users/${uid}`),
@@ -1624,7 +1689,13 @@ export function registerDashboardServices(loader, ctx) {
           favoriteWorlds = (await Promise.all(groupTasks)).filter(Boolean);
         }
       } catch { favoriteWorlds = []; }
-      userProfileCache.set(userId, { time: Date.now(), user, groups, worlds, avatars, favoriteWorlds });
+      setBoundedMap(
+        userProfileCache,
+        userId,
+        { time: Date.now(), user, groups, worlds, avatars, favoriteWorlds },
+        MAX_USER_PROFILE_CACHE,
+        (v, now) => !v || now - v.time >= UP_TTL
+      );
     }
     // 共同好友：VRChat 专用端点 /users/{id}/mutuals/friends（服务器直接算共同好友，无需对方开启"共享好友列表"）
     // 旧实现用 /users/{id}/friends（对方全部好友）+ 本地交集，对方关闭共享时为空 → 共同好友不显示

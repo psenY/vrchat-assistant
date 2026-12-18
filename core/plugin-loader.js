@@ -535,6 +535,24 @@ export class PluginLoader {
     plugin.status = 'disabled';
   }
 
+  /** 卸载全部已加载插件并关闭目录监听（用于优雅关闭） */
+  unloadAll() {
+    for (const timer of this._reloadTimers.values()) {
+      clearTimeout(timer);
+    }
+    this._reloadTimers.clear();
+    for (const watcher of this.watchers) {
+      try { watcher.close(); } catch { /* 退出路径不抛 */ }
+    }
+    this.watchers = [];
+    for (const name of [...this.plugins.keys()]) {
+      const plugin = this.plugins.get(name);
+      if (plugin && plugin.status === 'loaded') {
+        this._unloadPlugin(name);
+      }
+    }
+  }
+
   /** 按插件名重新加载 */
   async _reloadPlugin(name) {
     const plugin = this.plugins.get(name);

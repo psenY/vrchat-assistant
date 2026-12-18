@@ -247,6 +247,7 @@ async function tryFetchOnce(url) {
  * 任一实例返回非空 RSS 即成功；全部失败时抛 NITTER_UNREACHABLE（含诊断）。
  */
 export async function fetchCreatorRss(screenName) {
+  const startedAt = Date.now();
   const errors = [];
   for (const base of NITTER_INSTANCES) {
     const url = `${base}/${encodeURIComponent(screenName)}/rss`;
@@ -267,6 +268,7 @@ export async function fetchCreatorRss(screenName) {
         errors.push(`${base} → RSS 无推文条目`);
         continue;
       }
+      logExtSuccess('X', `@${screenName} Nitter RSS 抓取`, { durationMs: Date.now() - startedAt });
       return tweets; // 首个可用实例
     } catch (e) {
       errors.push(`${base} → ${e.code || e.message.slice(0, 60)}`);
@@ -344,6 +346,7 @@ function parseSearchTimelineTweets(respObj, screenName) {
  * 返回结构与 fetchCreatorRss 一致；失败时抛 X_SEARCH_UNREACHABLE。
  */
 export async function fetchCreatorViaSearchTimeline(screenName, { maxTweets = 50 } = {}) {
+  const startedAt = Date.now();
   let guestToken;
   try {
     guestToken = await getXGuestToken();
@@ -401,6 +404,7 @@ export async function fetchCreatorViaSearchTimeline(screenName, { maxTweets = 50
     err.code = 'X_SEARCH_UNREACHABLE';
     throw err;
   }
+  logExtSuccess('X', `@${screenName} SearchTimeline 抓取`, { durationMs: Date.now() - startedAt });
   return all;
 }
 
@@ -724,6 +728,7 @@ export function buildTweetFromBrowserItem({ text, url, time, links }) {
 }
 
 export async function fetchCreatorViaBrowser(screenName) {
+  const startedAt = Date.now();
   const pw = await getPlaywright();
   const proxy = resolveProxy();
   const cfg = getXPlaywrightConfig();
@@ -800,10 +805,23 @@ export async function fetchCreatorViaBrowser(screenName) {
         throw new Error(`轮询等待推文超时（${timeoutMs}ms），最后${lastChallenge ? '检测到挑战页' : '未检测到 .tweet-content'}`);
       }
 
-      // 成功后持久化 storageState，供下次扫描复用
+      // 成功后持久化 storageState，供下次扫描复用（强制 0o700 父目录 + 0o600 文件权限，防止泄露 X 会话 Cookie）
       if (stateFile) {
-        try { await page.context().storageState({ path: stateFile }); }
-        catch (e) { log(`x-world storageState 保存失败：${e.message}`); }
+        try {
+          const { mkdirSync, chmodSync, statSync } = await import('node:fs');
+          const pathMod = await import('node:path');
+          const stateDir = pathMod.default.dirname(stateFile);
+          try {
+            mkdirSync(stateDir, { recursive: true, mode: 0o700 });
+            chmodSync(stateDir, 0o700);
+          } catch { /* ignore */ }
+          await page.context().storageState({ path: stateFile });
+          chmodSync(stateFile, 0o600);
+          try {
+            const m = statSync(stateFile).mode & 0o777;
+            if (m & 0o077) log(`[警告] x-world storageState 权限仍为 ${m.toString(8)}，未能收紧到 600：${stateFile}`);
+          } catch { /* ignore */ }
+        } catch (e) { log(`x-world storageState 保存失败：${e.message}`); }
       }
 
       const rawTweets = await page.evaluate(() => {
@@ -830,7 +848,10 @@ export async function fetchCreatorViaBrowser(screenName) {
       await browser.close();
       browser = null;
       const tweets = rawTweets.map(t => buildTweetFromBrowserItem(t));
-      if (tweets.length > 0) return tweets;
+      if (tweets.length > 0) {
+        logExtSuccess('X', `@${screenName} 浏览器抓取`, { durationMs: Date.now() - startedAt });
+        return tweets;
+      }
       errors.push(`${base} → 页面无推文`);
     } catch (e) {
       errors.push(`${base} → ${e.message || e.code || '未知错误'}`);
@@ -966,6 +987,7 @@ export function extractTcoLinks(text) {
 
 /** 解包单个 t.co 短链 → 真实 URL（抓 200 HTML 解析 meta refresh URL=；失败返回 null） */
 export async function resolveTcoLink(url, { timeoutMs = 8000 } = {}) {
+  const startedAt = Date.now();
   try {
     const resp = await tryFetchWithProxy(url, {
       headers: { 'User-Agent': UA, 'Accept': 'text/html,application/xhtml+xml,*/*' },
@@ -973,9 +995,11 @@ export async function resolveTcoLink(url, { timeoutMs = 8000 } = {}) {
     });
     const body = resp.body || '';
     const m = body.match(/URL=([^"'\s]+)/i);
+    logExtSuccess('X', 't.co 短链解包', { durationMs: Date.now() - startedAt });
     if (m) return m[1].trim();
     return null;
-  } catch {
+  } catch (e) {
+    logExtFailure('X', 't.co 短链解包', e, { durationMs: Date.now() - startedAt });
     return null; // 解包失败静默，不影响主流程
   }
 }
@@ -1403,6 +1427,7 @@ export async function scanCreatorWorlds({ force = false } = {}) {
       continue;
     }
     if (results.length > 0) await sleep(creatorDelayMs);
+    const creatorStartedAt = Date.now();
     try {
       const { tweets } = await fetchCreatorTweets(screen);
       totalTweets += tweets.length;
@@ -1445,7 +1470,7 @@ export async function scanCreatorWorlds({ force = false } = {}) {
       results.push({ screen_name: screen, name: creator.name || screen, tweets: tweets.length, worlds: saved });
     } catch (e) {
       log(`[失败] x-world scan @${screen}: ${e.message}`);
-      logExtFailure('X', `@${screen} 推荐抓取`, e, { durationMs: 0 });
+      logExtFailure('X', `@${screen} 推荐抓取`, e, { durationMs: Date.now() - creatorStartedAt });
       // 结构化错误：三通道均失败 → 用户可读的降级提示
       const errorInfo = e.code === 'X_FETCH_ALL_FAILED'
         ? `X API / 浏览器 / Nitter / X SearchTimeline 均不可用（2026 上游反向爬 + 网络受限），该通道当前无法获取新推荐。`

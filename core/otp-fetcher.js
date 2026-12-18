@@ -19,15 +19,15 @@ export async function fetchOtpFromEmail() {
     throw new Error('fetch-otp.py 不存在');
   }
   const creds = JSON.parse(readFileSync(CRED_FILE, 'utf-8'));
-  const { execSync } = await import('node:child_process');
+  const { execFileSync } = await import('node:child_process');
   const authCode = creds.imap_auth_code || creds.qqmail_auth_code || '';
   const pythonBin = process.env.VRC_MONITOR_PYTHON || 'python';
-  let cmd = `"${pythonBin}" "${otpScript}" "${creds.email}" "${authCode}"`;
-  if (creds.imap_host) cmd += ` "${creds.imap_host}"`;
+  const args = [otpScript, String(creds.email || ''), String(authCode)];
+  if (creds.imap_host) args.push(String(creds.imap_host));
   const startedAt = Date.now();
   let otp;
   try {
-    otp = execSync(cmd, { timeout: 15000, encoding: 'utf-8' }).trim();
+    otp = execFileSync(pythonBin, args, { timeout: 15000, encoding: 'utf-8', windowsHide: true }).trim();
   } catch (err) {
     const signal = err && (err.signal || (err.killed ? 'SIGTERM' : ''));
     const isTimeout =
