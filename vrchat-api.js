@@ -176,16 +176,18 @@ export class VrchatApiClient {
       } catch (e) {
         log.warn(`[auth] cookie 文件写入或收紧权限失败（${e.message}）：${this._cookiePath}`);
       }
-      // 无论是否报错，落盘后都回读真实权限；不达标就通过 logger 明确告警
-      try {
-        const m = statSync(this._cookiePath).mode & 0o777;
-        if (m & 0o077) {
-          log.warn(
-            `[auth] cookie 文件权限仍为 ${m.toString(8)}，未能收紧到 600：${this._cookiePath}`
-            + '（该文件里是有效登录凭据，请手动 chmod）'
-          );
-        }
-      } catch { /* stat 失败（例如文件尚未成功创建）跳过 */ }
+      // 无论是否报错，落盘后都回读真实权限；不达标就通过 logger 明确告警（Windows NTFS 不暴露 POSIX 权限位，跳过）
+      if (process.platform !== 'win32') {
+        try {
+          const m = statSync(this._cookiePath).mode & 0o777;
+          if (m & 0o077) {
+            log.warn(
+              `[auth] cookie 文件权限仍为 ${m.toString(8)}，未能收紧到 600：${this._cookiePath}`
+              + '（该文件里是有效登录凭据，请手动 chmod）'
+            );
+          }
+        } catch { /* stat 失败（例如文件尚未成功创建）跳过 */ }
+      }
     }
   }
 

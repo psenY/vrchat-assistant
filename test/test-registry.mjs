@@ -120,6 +120,8 @@ if (safeMode) {
     'move_world_group',       // move_ 不在 §7 前缀；删旧建新非原子（同上）
     'move_friend_group',      // 同上
     'x_remove_creator',       // 中段命名 _remove_；移除追踪博主（**只靠本清单兜底**）
+    'set_group_announcement', // set_ 不在 §7 前缀；覆盖既有群组公告（插件侧已声明 destructive: true 并同步 DESTRUCTIVE_TOOLS）
+    'update_group_post',      // update_ 不在 §7 前缀；覆盖既有群组帖子（插件侧已声明 destructive: true 并同步 DESTRUCTIVE_TOOLS）
   ];
   const unrecognized = DESTRUCTIVE_TOOLS.filter(n =>
     !DESTRUCTIVE_TOOL_NAME_PREFIXES.some(p => n.startsWith(p)) && !PREFIX_UNRECOGNIZED_EXCEPTIONS.includes(n)

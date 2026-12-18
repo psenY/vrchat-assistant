@@ -33,7 +33,9 @@ function tempDir() {
   return mkdtempSync(path.join(tmpdir(), 'vrca-cookie-'));
 }
 
-test('新建 cookie 文件必须是 600（不能是 644）', () => {
+const skipWin32Posix = process.platform === 'win32' ? 'Windows NTFS 不暴露 POSIX 0600 权限位（由 Linux CI 覆盖）' : false;
+
+test('新建 cookie 文件必须是 600（不能是 644）', { skip: skipWin32Posix }, () => {
   const dir = tempDir();
   try {
     const p = path.join(dir, 'auth_cookie.txt');
@@ -46,7 +48,7 @@ test('新建 cookie 文件必须是 600（不能是 644）', () => {
   }
 });
 
-test('已存在的 644 cookie 会被收紧到 600（旧版本写出来的不会被自动修正）', () => {
+test('已存在的 644 cookie 会被收紧到 600（旧版本写出来的不会被自动修正）', { skip: skipWin32Posix }, () => {
   const dir = tempDir();
   try {
     const p = path.join(dir, 'auth_cookie.txt');
@@ -63,7 +65,7 @@ test('已存在的 644 cookie 会被收紧到 600（旧版本写出来的不会�
   }
 });
 
-test('group/other 权限位必须全部清零（不是只去掉 one bit）', () => {
+test('group/other 权限位必须全部清零（不是只去掉 one bit）', { skip: skipWin32Posix }, () => {
   const dir = tempDir();
   try {
     const p = path.join(dir, 'auth_cookie.txt');
