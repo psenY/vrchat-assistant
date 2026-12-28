@@ -535,7 +535,8 @@ export function registerDashboardServices(loader, ctx) {
       f.display_name AS friendDisplayName,
       f.avatar_image_url AS avatarUrl, f.user_icon AS userIcon, f.trust_level AS trustLevel,
       COALESCE(NULLIF(wc.name,''), e.world_name, '') AS world_name,
-      wc.image_url AS world_image_url
+      wc.image_url AS world_image_url,
+      wc.updated_at AS world_cache_updated_at
       FROM events e LEFT JOIN friends f ON f.user_id = e.user_id
       LEFT JOIN world_cache wc ON wc.world_id = e.world_id
       ${execWhere}
@@ -747,6 +748,7 @@ export function registerDashboardServices(loader, ctx) {
       }
       return ans >= 0 ? list[ans].icon : '';
     };
+    const staleWorldIds = new Set();
     const result = rows.map((row) => {
       // 无子类型的原始 friend-update/user-update 重推副本：diff 子事件已带完整详情，
       // 原始副本只会显示成无详情的"资料变化"噪音 → 不进动态流
@@ -761,6 +763,9 @@ export function registerDashboardServices(loader, ctx) {
       const world = content.world || {};
       const worldId = row.world_id || content.worldId || world.id || '';
       const worldName = row.world_name || world.name || '';
+      if (worldId && String(worldId).startsWith('wrld_') && worldName && worldCacheStale(row.world_cache_updated_at)) {
+        staleWorldIds.add(worldId);
+      }
       // VRChat 的「传送中」实际推的是 location = traveling:traveling（不是纯 traveling，2026-09-25 生产实测）：
       //  它既躲过 parseLocInfo 的特殊值特判（instType 回落成 public、instId 变成 traveling），
       //  也躲过前端 x.location === 'traveling' 的判断 ⇒ 位置行会渲染成荒谬的「公开 · traveling」。
@@ -1104,29 +1109,29 @@ export function registerDashboardServices(loader, ctx) {
       if (ev.avatarName && !isPlausibleAvatarName(ev.avatarName)) ev.avatarName = '';
       if (ev.previousAvatarName && !isPlausibleAvatarName(ev.previousAvatarName)) ev.previousAvatarName = '';
     }
-    // 世界名预热（2026-10-17 用户报「有些获取不到地图名」）：
-    // 事件列 e.world_name 是**写入那一刻**的快照；自己的位置事件写入时，那个世界往往还没进
-    // world_cache（只有好友列表 / 最近游玩那两条路会预热）⇒ 这些行永远只剩「好友＋ · JP · 12345」。
-    // 这里对本次窗口里**缺名字**的世界按同一「限流 + 失败冷却」回填。回源是异步的：
-    // **本次响应里这些行仍是空的**（首帧恒空），回填进 world_cache 后由 DTO 的
-    // COALESCE(world_cache.name, e.world_name) 在**下一次请求**起显示世界名 ✓
+    // 世界名预热与过期缓存刷新：
+    // 缺名世界优先回填；剩余配额刷新超过 VRC_MONITOR_WORLD_CACHE_TTL_DAYS 的旧缓存（更新过期缩略图/改名）。
     try {
       const worldSvc = loader.services.get('dashboard.world');
       if (worldSvc) {
-        const need = [...new Set(result
+        const missingNames = [...new Set(result
           .filter((e) => e.worldId && String(e.worldId).startsWith('wrld_') && !e.worldName)
           .map((e) => e.worldId))]
-          .filter((id) => !isWorldInCooldown(id))
-          .slice(0, 5);
+          .filter((id) => !isWorldInCooldown(id));
+        const missingSet = new Set(missingNames);
+        const staleIds = [...staleWorldIds]
+          .filter((id) => !missingSet.has(id) && !worldUnavailable.has(id) && !isWorldInCooldown(id));
+        const need = [...missingNames, ...staleIds].slice(0, 5);
         if (need.length) {
           (async () => {
             try {
               for (const id of need) {
                 try {
+                  const isMissing = missingSet.has(id);
                   const w = await worldFetchOnce(worldSvc, id);   // 与 friends 预热共享同一张 in-flight 表
-                  if (w && w.unavailable) addBoundedSet(worldUnavailable, id, MAX_WORLD_UNAVAILABLE);   // 404/403：本次取不到，供出口标注（取到名字时会撤销）
+                  if (w && w.unavailable && isMissing) addBoundedSet(worldUnavailable, id, MAX_WORLD_UNAVAILABLE);   // 404/403：仅对缺名世界标注不可得，避免瞬时异常误伤已有世界
                   const name = w && w.name;
-                  if (name) for (const ev of result) if (ev.worldId === id) ev.worldName = name;
+                  if (name && isMissing) for (const ev of result) if (ev.worldId === id) ev.worldName = name;
                 } catch { /* 单个世界失败不影响响应（失败冷却由 dashboard.world 记录） */ }
               }
             } finally {
