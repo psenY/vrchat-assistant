@@ -229,6 +229,7 @@ button:focus-visible, a[href]:focus-visible, [role="button"]:focus-visible, [tab
   transition: width 0.16s ease;
 }
 .nav-rail.collapsed { width: var(--rail-mini-w); }
+.nav-rail > * { flex-shrink: 0; }
 .nav-item {
   display: flex;
   align-items: center;
@@ -289,9 +290,10 @@ button:focus-visible, a[href]:focus-visible, [role="button"]:focus-visible, [tab
 .right-rail {
   width: var(--rightbar-w);
   flex: none;
+  min-height: 0;
   background: var(--surface);
   border-left: 1px solid var(--border);
-  overflow-y: auto;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
 }

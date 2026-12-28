@@ -297,6 +297,7 @@ function onKey(e) {
 <style scoped>
 .qs-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .qs-list { display: flex; flex-direction: column; gap: 10px; max-height: min(56dvh, 460px); overflow-y: auto; min-width: 0; }
+.qs-list > * { flex-shrink: 0; }
 .qs-sec { display: flex; flex-direction: column; gap: 2px; }
 .qs-label {
   display: flex;

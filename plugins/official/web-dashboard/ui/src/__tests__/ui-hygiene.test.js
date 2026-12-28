@@ -266,4 +266,11 @@ describe('UI source hygiene', () => {
     expect(styles).toMatch(/\.ui-search-box--sm\s*\{[^}]*max-height\s*:\s*32px\b/);
     expect(styles).toMatch(/\.ui-search-box--md\s*\{[^}]*max-height\s*:\s*38px\b/);
   });
+
+  it('10) RightBar.vue prevents flex-shrink squashing of overflow:hidden friend groups inside .rb-inner', () => {
+    const src = readRaw(join(uiSrc, 'components/RightBar.vue'));
+    const styles = getStyles(src).join('\n');
+    expect(styles).toMatch(/\.rb-inner\s*>\s*\*\s*\{[^}]*flex-shrink\s*:\s*0\b/);
+    expect(styles).toMatch(/\.wg\s*\{[^}]*flex\s*:\s*(?:0\s+0\s+auto|none)\b/);
+  });
 });

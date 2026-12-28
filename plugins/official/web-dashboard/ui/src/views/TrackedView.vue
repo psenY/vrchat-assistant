@@ -1159,6 +1159,7 @@ function resetRosterFilters() {
   max-height: calc(100dvh - 290px);
   overflow-y: auto;
 }
+.tk-roster-list > * { flex-shrink: 0; }
 .tk-roster-item {
   width: 100%;
   display: flex;
@@ -1548,6 +1549,7 @@ function resetRosterFilters() {
   max-height: 280px;
   overflow-y: auto;
 }
+.tk-results > * { flex-shrink: 0; }
 .tk-result {
   display: flex;
   align-items: center;
