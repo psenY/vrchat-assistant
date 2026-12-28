@@ -849,6 +849,7 @@ export class EventPipeline {
           type: event.type,
           userId: event.userId || '',
           displayName: event.displayName || '',
+          location: event.location || '',
           worldId: event.worldId || '',
           worldName: worldName || '',
           createdAt: event.receivedAt,

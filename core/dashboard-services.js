@@ -213,26 +213,56 @@ export function registerDashboardServices(loader, ctx) {
   };
   const trackedWatermark = () => {
     try {
-      const f = ctx.storage.get('SELECT COUNT(*) AS n, COALESCE(MAX(rowid), 0) AS m FROM friends');
-      const t = ctx.storage.get("SELECT COUNT(*) AS n, COALESCE(MAX(last_refresh_at), '') AS r FROM tracked_non_friends WHERE removed_at = ''");
-      return `${f ? f.n : 0}:${f ? f.m : 0}:${t ? t.n : 0}:${t ? t.r : ''}`;
+      const f = ctx.storage.get("SELECT COUNT(*) AS n, COALESCE(MAX(rowid), 0) AS m, COALESCE(MAX(updated_at), '') AS u FROM friends");
+      const t = ctx.storage.get("SELECT COUNT(*) AS n, COALESCE(MAX(rowid), 0) AS m, COALESCE(MAX(last_refresh_at), '') AS r, COALESCE(SUM(length(memo)), 0) AS ml, COALESCE(SUM(length(display_name)), 0) AS dl FROM tracked_non_friends WHERE removed_at = ''");
+      return `${f ? f.n : 0}:${f ? f.m : 0}:${f ? f.u : ''}:${t ? t.n : 0}:${t ? t.m : 0}:${t ? t.r : ''}:${t ? t.ml : 0}:${t ? t.dl : 0}:${trackedRev}`;
+    } catch { return ''; }
+  };
+  const friendsWatermark = () => {
+    try {
+      const f = ctx.storage.get("SELECT COUNT(*) AS n, COALESCE(MAX(updated_at), '') AS u, COALESCE(SUM(CASE WHEN is_online = 1 THEN 1 ELSE 0 END), 0) AS onCnt FROM friends");
+      return `${f ? f.n : 0}:${f ? f.u : ''}:${f ? f.onCnt : 0}`;
+    } catch { return ''; }
+  };
+  const worldCacheWatermark = () => {
+    try {
+      const w = ctx.storage.get("SELECT COUNT(*) AS n, COALESCE(MAX(updated_at), '') AS u FROM world_cache");
+      return `${w ? w.n : 0}:${w ? w.u : ''}`;
     } catch { return ''; }
   };
 
   // Instance-level bounded caches for hot read paths and N+1 elimination.
-  const iconTimelineCache = new Map(); // userId -> { lastId, checkedWm, list: [{ t, icon }] }
+  const iconTimelineCache = new Map(); // userId -> { lastId, checkedWm, list: [{ t, icon }], coverFrom }
   const MAX_ICON_TIMELINE = 500;
   const prevLocLRU = new Map();        // `${userId}:${eventId}` -> prevLocation | null
   const MAX_PREV_LOC_LRU = 4000;
+  const INV_MISS_TTL_MS = 6 * 3600 * 1000;
+  const MAX_INV_ITEM_CACHE = 1000;
   let invItemCache = null;
+  const setInvItemCache = (iid, val) => {
+    if (!invItemCache) invItemCache = new Map();
+    setBoundedMap(
+      invItemCache,
+      iid,
+      val,
+      MAX_INV_ITEM_CACHE,
+      (v, now) => !!(v && v.miss && v.until && v.until <= now)
+    );
+  };
+  const isInvMissActive = (entry, now = Date.now()) => !!(entry && entry.miss && (!entry.until || entry.until > now));
   const getInvItemCache = () => {
     if (invItemCache) return invItemCache;
-    invItemCache = {};
+    invItemCache = new Map();
     try {
+      const now = Date.now();
       const invRows = ctx.storage.query(`SELECT key, payload FROM planet_cache WHERE key LIKE 'invitem:%'`);
       for (const r of invRows) {
         const iid = String(r.key).slice('invitem:'.length);
-        try { invItemCache[iid] = JSON.parse(r.payload); } catch { /* ignore */ }
+        try {
+          const parsed = JSON.parse(r.payload);
+          if (parsed && parsed.miss && parsed.until && parsed.until <= now) continue;
+          setBoundedMap(invItemCache, iid, parsed, MAX_INV_ITEM_CACHE, (v, t) => !!(v && v.miss && v.until && v.until <= t));
+        } catch { /* ignore */ }
       }
     } catch { /* ignore if table missing */ }
     return invItemCache;
@@ -606,20 +636,28 @@ export function registerDashboardServices(loader, ctx) {
     //   实测 id 序 ≠ 时间序的老数据上，按 id 排序会让最近图标掉出窗口 ⇒ 静默失效）。
     const HIST_CAP = 40;
     const histFailed = { n: 0 };
+    // 深分页兜底时间线：iconTimelineCache 的窗口是「该好友最新 400 条事件」，
+    // 本页若早于窗口下界（offset 越过 400 条）缓存里查不到当时的图标 ⇒ 回退旧口径：
+    // 以本页上界（pageMaxT）为界取 400 条事件建一份本页专用时间线（不写回主缓存）。
+    const deepIconHistory = new Map();
     {
+      let pageMinT = ''; // 本页需要回填的行里最早的 created_at
       const needUids = [...new Set(rows.filter((r) => {
         const rt = String(r.type || '');
         if (!(rt.startsWith('friend-') || rt.startsWith('user-'))) return false;
         let c = {};
         try { c = JSON.parse(r.content_json || '{}'); } catch { return false; }
         const hasIcon = !!(c.userIcon || c.iconUrl || (c.user && (c.user.iconUrl || c.user.userIcon)));
+        if (!hasIcon && r.created_at && (pageMinT === '' || r.created_at < pageMinT)) pageMinT = r.created_at;
         return !hasIcon;
       }).map((r) => r.user_id).filter(Boolean))];
       const allUids = needUids;
       const uids = allUids.slice(0, HIST_CAP);
+      const pageMaxT = rows.reduce((a, r) => (r.created_at > a ? r.created_at : a), '');
       for (const uid of uids) {
         try {
           const cachedEntry = iconTimelineCache.get(uid);
+          let entry = cachedEntry;
           if (!cachedEntry) {
             const histRows = ctx.storage.query(
               `SELECT id, created_at AS t, content_json AS c FROM events WHERE user_id = $u ORDER BY created_at DESC LIMIT 400`,
@@ -635,7 +673,9 @@ export function registerDashboardServices(loader, ctx) {
               if (icon) list.push({ t: h.t, icon });
             }
             list.sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
-            setBoundedMap(iconTimelineCache, uid, { lastId: maxId, checkedWm: wm, list }, MAX_ICON_TIMELINE);
+            const coverFrom = histRows.length ? histRows[histRows.length - 1].t : '';
+            entry = { lastId: maxId, checkedWm: wm, list, coverFrom };
+            setBoundedMap(iconTimelineCache, uid, entry, MAX_ICON_TIMELINE);
           } else {
             setBoundedMap(iconTimelineCache, uid, cachedEntry, MAX_ICON_TIMELINE);
             if (wm > cachedEntry.checkedWm) {
@@ -660,6 +700,24 @@ export function registerDashboardServices(loader, ctx) {
               cachedEntry.checkedWm = wm;
             }
           }
+          // coverFrom：缓存窗口覆盖到的最早时刻（空串 = 已覆盖全部历史）。
+          // 本页需要的行更早（深分页）⇒ 主缓存查不到当时的图标，按本页上界补一条本页专用时间线。
+          const cacheCoversPage = !entry.coverFrom || pageMinT === '' || pageMinT >= entry.coverFrom;
+          if (!cacheCoversPage) {
+            const deepRows = ctx.storage.query(
+              `SELECT created_at AS t, content_json AS c FROM events WHERE user_id = $u AND created_at <= $t ORDER BY created_at DESC LIMIT 400`,
+              { $u: uid, $t: pageMaxT });
+            const list = [];
+            for (const h of deepRows) {
+              if (!h.c || (!h.c.includes('userIcon') && !h.c.includes('iconUrl'))) continue;
+              let c = {};
+              try { c = JSON.parse(h.c); } catch { continue; }
+              const icon = c.userIcon || c.iconUrl || (c.user && (c.user.iconUrl || c.user.userIcon)) || '';
+              if (icon) list.push({ t: h.t, icon });
+            }
+            list.sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
+            deepIconHistory.set(uid, list);
+          }
         } catch { histFailed.n++; }
       }
       if (allUids.length > uids.length) {
@@ -670,8 +728,10 @@ export function registerDashboardServices(loader, ctx) {
       }
     }
     const histIconAt = (uid, t) => {
-      const entry = iconTimelineCache.get(uid);
-      const list = entry && entry.list;
+      // 深分页：本页建了专用时间线（以本页上界为界）时优先用它 —— 它覆盖本页所有行（含跨窗口边界的行）
+      const list = deepIconHistory.has(uid)
+        ? deepIconHistory.get(uid)
+        : (iconTimelineCache.get(uid) && iconTimelineCache.get(uid).list);
       if (!list || !list.length) return '';
       let lo = 0;
       let hi = list.length - 1;
@@ -772,8 +832,14 @@ export function registerDashboardServices(loader, ctx) {
         unknownContent: row.type === 'unknown' ? JSON.stringify(content).slice(0, 400) : '',
         contentItemId: content.itemId || '',
         contentItemTypeLabel: ({ prop: '道具', bundle: '捆绑包', accessory: '配件', shared: '共享物品' }[content.itemType] || content.itemType || '物品'),
-        contentItemName: (invItemCache && content.itemId && invItemCache[content.itemId]) ? invItemCache[content.itemId].name || '' : '',
-        contentItemImageUrl: imgProxy((invItemCache && content.itemId && invItemCache[content.itemId]) ? invItemCache[content.itemId].imageUrl || '' : ''),
+        contentItemName: (() => {
+          const hit = invItemCache && content.itemId ? invItemCache.get(content.itemId) : null;
+          return hit && !hit.miss ? hit.name || '' : '';
+        })(),
+        contentItemImageUrl: imgProxy((() => {
+          const hit = invItemCache && content.itemId ? invItemCache.get(content.itemId) : null;
+          return hit && !hit.miss ? hit.imageUrl || '' : '';
+        })()),
         location,
         summary: row.type === 'friend-location' ? '位置变化'
           : row.type === 'friend-update' ? ({ avatar: '更换模型', status: '状态变化', bio: '简介变化', user_icon: '更新用户头像', pronouns: '更新代词' }[content.type] || '资料变化')
@@ -888,37 +954,57 @@ export function registerDashboardServices(loader, ctx) {
       .map((e) => e.groupId))].slice(0, 5);
     if (needGroup.length) {
       (async () => {
-        for (const gid of needGroup) {
-          try {
-            const g = await ctx.rateLimiter.execute(() => ctx.api._request('GET', `/groups/${gid}`));
-            const name = g && g.data && g.data.name;
-            if (name) {
-              try { ctx.storage.upsertGroupCache({ groupId: gid, name, description: g.data.description || '', memberCount: g.data.memberCount || 0 }); } catch { /* 落缓存失败忽略 */ }
-              for (const ev of result) if (ev.groupId === gid) ev.notiGroupName = name;
-            }
-          } catch { /* 拉取失败下次再试 */ }
+        try {
+          for (const gid of needGroup) {
+            try {
+              const g = await ctx.rateLimiter.execute(() => ctx.api._request('GET', `/groups/${encodeURIComponent(gid)}`));
+              const name = g && g.data && g.data.name;
+              if (name) {
+                try { ctx.storage.upsertGroupCache({ groupId: gid, name, description: g.data.description || '', memberCount: g.data.memberCount || 0 }); } catch { /* 落缓存失败忽略 */ }
+                for (const ev of result) if (ev.groupId === gid) ev.notiGroupName = name;
+              }
+            } catch { /* 拉取失败下次再试 */ }
+          }
+        } finally {
+          eventsMetaRev += 1;
+          hotEventsPageCache.clear();
         }
       })();
     }
     // 内容库物品名/图补全（限流 + planet_cache 落盘）：GET /inventory/{id}。
-    // add 的物品在库存内可解析；delete 已移除的可能 404 → 保留 ID 显示（如实）。
+    // add 的物品在库存内可解析；delete 已移除或无权访问（404/403）写 6h 有界负缓存避免反复请求。
+    const invNow = Date.now();
     const needInv = [...new Set(result
-      .filter((e) => e.type === 'content-refresh' && e.contentItemId && !e.contentItemName)
+      .filter((e) => {
+        if (e.type !== 'content-refresh' || !e.contentItemId || e.contentItemName) return false;
+        const hit = invItemCache ? invItemCache.get(e.contentItemId) : null;
+        return !isInvMissActive(hit, invNow);
+      })
       .map((e) => e.contentItemId))].slice(0, 5);
     if (needInv.length) {
       (async () => {
         try {
           for (const iid of needInv) {
             try {
-              const r = await ctx.rateLimiter.execute(() => ctx.api._request('GET', `/inventory/${iid}`));
+              const r = await ctx.rateLimiter.execute(() => ctx.api._request('GET', `/inventory/${encodeURIComponent(iid)}`));
               const it = r && r.data;
-              if (it && it.name) {
+              if (r && (r.status === 404 || r.status === 403)) {
+                const miss = { name: '', imageUrl: '', miss: true, until: Date.now() + INV_MISS_TTL_MS };
+                try { ctx.storage.setPlanetCache(`invitem:${iid}`, miss); } catch { /* 落盘失败忽略 */ }
+                setInvItemCache(iid, miss);
+              } else if (it && it.name) {
                 const info = { name: it.name, imageUrl: it.imageUrl || '', itemType: it.itemType || '', at: Date.now() };
                 try { ctx.storage.setPlanetCache(`invitem:${iid}`, info); } catch { /* 落盘失败忽略 */ }
-                getInvItemCache()[iid] = info;
-                for (const ev of result) if (ev.contentItemId === iid) { ev.contentItemName = info.name; ev.contentItemImageUrl = info.imageUrl; }
+                setInvItemCache(iid, info);
+                for (const ev of result) if (ev.contentItemId === iid) { ev.contentItemName = info.name; ev.contentItemImageUrl = imgProxy(info.imageUrl); }
               }
-            } catch { /* 404（已移除）或失败：保留 ID 显示 */ }
+            } catch (err) {
+              if (err && (err.status === 404 || err.status === 403)) {
+                const miss = { name: '', imageUrl: '', miss: true, until: Date.now() + INV_MISS_TTL_MS };
+                try { ctx.storage.setPlanetCache(`invitem:${iid}`, miss); } catch { /* 落盘失败忽略 */ }
+                setInvItemCache(iid, miss);
+              }
+            }
           }
         } finally {
           eventsMetaRev += 1;
@@ -1105,9 +1191,10 @@ export function registerDashboardServices(loader, ctx) {
   loader.services.set('dashboard.recentWorlds', ({ limit = 12 } = {}) => {
     const l = Math.min(Math.max(Number(limit) || 12, 1), 60);
     const wm = eventsWatermark();
+    const wcm = worldCacheWatermark();
     const now = Date.now();
     const memoHit = recentWorldsMemo.get(l);
-    if (memoHit && memoHit.wm === wm && now - memoHit.at < 60_000) return memoHit.value;
+    if (memoHit && memoHit.wm === wm && memoHit.wcm === wcm && now - memoHit.at < 60_000) return memoHit.value;
     const worlds = ctx.storage.query(`SELECT e.world_id AS worldId,
         COALESCE(NULLIF(wc.name,''), e.world_name, '') AS worldName,
         wc.image_url AS imageUrl,
@@ -1173,7 +1260,7 @@ export function registerDashboardServices(loader, ctx) {
       }
     }
     const out = worlds.map((w) => ({ ...w, visits: segCount.get(w.worldId) || 0, minutes: minutes.get(w.worldId) || 0 }));  // 保持数组契约（路由层再包 {worlds: [...]}）；visits 统一为进入段数
-    setBoundedMap(recentWorldsMemo, l, { wm, at: now, value: out }, 32);
+    setBoundedMap(recentWorldsMemo, l, { wm, wcm, at: now, value: out }, 32);
     return out;
   });
   loader.serviceOwners.set('dashboard.recentWorlds', 'core');
@@ -1456,9 +1543,10 @@ export function registerDashboardServices(loader, ctx) {
   loader.services.set('dashboard.stats', ({ days = 7 } = {}) => {
     const d = Math.min(Math.max(Number(days) || 7, 1), 90);
     const wm = eventsWatermark();
+    const fwm = friendsWatermark();
     const now = Date.now();
     const memoHit = statsMemo.get(d);
-    if (memoHit && memoHit.wm === wm && now - memoHit.at < 30_000) return memoHit.value;
+    if (memoHit && memoHit.wm === wm && memoHit.fwm === fwm && now - memoHit.at < 15_000) return memoHit.value;
     const since = new Date(now - d * 86400000).toISOString();
     const params = { $since: since };
     const byType = ctx.storage.query(
@@ -1487,7 +1575,7 @@ export function registerDashboardServices(loader, ctx) {
       byHour,
       topFriends,
     };
-    setBoundedMap(statsMemo, d, { wm, at: now, value: out }, 32);
+    setBoundedMap(statsMemo, d, { wm, fwm, at: now, value: out }, 32);
     return out;
   });
   loader.serviceOwners.set('dashboard.stats', 'core');
@@ -1626,6 +1714,22 @@ export function registerDashboardServices(loader, ctx) {
   loader.serviceOwners.set('dashboard.worldHistory', 'core');
 
   // 世界实时实例（在线实例列表是实时数据，不缓存——每次拉最新 /worlds/{id}）
+  // 房主信息缓存与并发闸挂在服务作用域，跨请求复用（TTL 5 分钟、有界 500 条、并发上限 6）
+  const instOwnerCache = new Map();
+  const MAX_INST_OWNER_CACHE = 500;
+  const IO_TTL = 5 * 60 * 1000;
+  const IO_MAX = 6;
+  let _ioActive = 0;
+  const _ioWaiters = [];
+  const _ioAcquire = () => {
+    if (_ioActive < IO_MAX) { _ioActive++; return Promise.resolve(); }
+    return new Promise((res) => _ioWaiters.push(res));
+  };
+  const _ioRelease = () => {
+    const next = _ioWaiters.shift();
+    if (next) next();          // 名额直接转交，不先减再加
+    else _ioActive--;
+  };
   loader.services.set('dashboard.worldInstances', async ({ worldId } = {}) => {
     if (typeof worldId !== 'string' || !worldId.startsWith('wrld_')) return { instances: [], publicOccupants: 0, privateOccupants: 0, occupants: 0 };
     if (!ctx.api || !ctx.rateLimiter) return { instances: [], publicOccupants: 0, privateOccupants: 0, occupants: 0 };
@@ -1655,27 +1759,6 @@ export function registerDashboardServices(loader, ctx) {
             friendMap[fr.user_id] = { name: fr.display_name || '', avatar: avatarOf(fr.user_icon, fr.avatar_image_url) };
           }
         } catch { /* 好友查询失败不影响实例 */ }
-        const instOwnerCache = new Map();
-        const IO_TTL = 5 * 60 * 1000;
-        // ★ 2026-12-07：并发闸（最多 6 个同时在飞）。
-        //   起因：上面那句「并行拉取（不走全局限流）」原先是安全的——只有
-        //   private/friends 这类实例会走到 /instances 回源。本次改动让 public
-        //   实例也回源（4.2 起 public 可带 owner，需要 instanceName），热门世界
-        //   可能同时挂着几十个 public 实例 ⇒ 几十个并发请求打出去有触发限流的风险。
-        //   这里加一个简单的信号量把并发压到 6，其余排队；
-        //   单个请求本身仍有 8s 超时，整体最坏等待可控。
-        const IO_MAX = 6;
-        let _ioActive = 0;
-        const _ioWaiters = [];
-        const _ioAcquire = () => {
-          if (_ioActive < IO_MAX) { _ioActive++; return Promise.resolve(); }
-          return new Promise((res) => _ioWaiters.push(res));
-        };
-        const _ioRelease = () => {
-          const next = _ioWaiters.shift();
-          if (next) next();          // 名额直接转交，不先减再加
-          else _ioActive--;
-        };
         const fetchInstApi = async (path) => {
           if (!ctx.api) return null;
           await _ioAcquire();
@@ -1737,7 +1820,15 @@ export function registerDashboardServices(loader, ctx) {
                 };
               }
             }
-            if (v) instOwnerCache.set(key, { t: Date.now(), v });
+            if (v) {
+              setBoundedMap(
+                instOwnerCache,
+                key,
+                { t: Date.now(), v },
+                MAX_INST_OWNER_CACHE,
+                (entry, now) => !entry || now - entry.t >= IO_TTL
+              );
+            }
           } catch { /* owner 解析失败置空 */ }
           return v;
         };
@@ -1881,8 +1972,9 @@ export function registerDashboardServices(loader, ctx) {
     // 见面统计（VRCX 对齐）：
     // VRCX 桌面用本地 gamelog（世界内 OnPlayerJoined/Left）——我在场时对方进出，joinCount=COUNT(DISTINCT location)、timeSpent=SUM(停留时长)。
     // 服务端没有该数据源，用 WS 位置事件推算同屏：我的位置段 ∩ 对方位置段 且 instance 相同（段重叠）。
-    const mySegRaw = q1(`SELECT json_extract(content_json,'$.location') loc, created_at at FROM events WHERE type='user-location' AND json_extract(content_json,'$.location') LIKE '%:%' ORDER BY created_at ASC`);
-    const theirSegRaw = q1(`SELECT json_extract(content_json,'$.location') loc, created_at at FROM events WHERE user_id=$u AND type='friend-location' AND json_extract(content_json,'$.location') LIKE '%:%' ORDER BY created_at ASC`, { $u: userId });
+    const segSince = new Date(Date.now() - 90 * 86400000).toISOString();
+    const mySegRaw = q1(`SELECT json_extract(content_json,'$.location') loc, created_at at FROM events WHERE type='user-location' AND created_at >= $since AND json_extract(content_json,'$.location') LIKE '%:%' ORDER BY created_at ASC`, { $since: segSince });
+    const theirSegRaw = q1(`SELECT json_extract(content_json,'$.location') loc, created_at at FROM events WHERE user_id=$u AND type='friend-location' AND created_at >= $since AND json_extract(content_json,'$.location') LIKE '%:%' ORDER BY created_at ASC`, { $u: userId, $since: segSince });
     const buildSegs = (rows) => {
       const segs = [];
       for (let i = 0; i < rows.length; i++) {
@@ -1943,7 +2035,7 @@ export function registerDashboardServices(loader, ctx) {
     // 2026-09-22：把追踪行的本地备注一起带出（弹窗里直接编辑；免得多挂一个常驻 Dialog）
     let trackedMemo = '';
     try {
-      const tm = ctx.storage.query('SELECT memo FROM tracked_non_friends WHERE user_id = $u', { $u: uid })[0];
+      const tm = ctx.storage.query('SELECT memo FROM tracked_non_friends WHERE user_id = $u', { $u: userId })[0];
       trackedMemo = (tm && tm.memo) || '';
     } catch { /* 忽略 */ }
     return {

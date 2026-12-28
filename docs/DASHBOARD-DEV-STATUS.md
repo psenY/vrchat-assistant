@@ -1446,3 +1446,22 @@ status；`user-update + trust_level` 也是 status ⇒ `trustLevel` 只认 `frie
 - **Layer 4 — HTTP 传输压缩优化（`plugins/official/web-dashboard/server/http.js`）**：`sendHtml` 优先协商 Brotli `br`（`BROTLI_PARAM_QUALITY: 6`）并兼容 `gzip`（`level: 9`）与 `Vary: Accept-Encoding` + `ETag` `304` 校验；`sendJson` 将压缩级别调优为 `gzip level: 1` 降低同步压缩 CPU 耗时。
 - **Layer 5 — 前端视图保活与请求/渲染去抖（`plugins/official/web-dashboard/ui/src/`）**：`App.vue` 通过 `<KeepAlive :max="8">` 缓存最近访问视图实例并同步 `main.js` 全局 `route` 导航钩子；`store.js` 移除 `setView` 切换节流延迟并保持并发安全；`api.js` 为 `GET` 请求增加 `inFlightGets` 并发去重；`FeedView.vue` 将滚动监听器标记为 `{ passive: true }`，`style.css` 对 `.fv-row` / `.ev-mcard` / `.fc` / `.wc` 等高频长列表卡片启用 `content-visibility: auto`。
 - **测试与护栏同步**：新增 `test/perf-storage-and-cache.test.mjs` 与 `ui/src/__tests__/perf-frontend.test.js`，更新 `test/dashboard-http-etag.test.mjs` 同时覆盖 `gzip` 与 `br` 的 `304` 协商路径。
+
+## 2026-12-29 全仓审计加固（后端/安全/UI/运行时）
+
+由 AI Agent 协作完成全仓前后端与真实无头浏览器（Edge CDP）深度审计修复：
+
+- **Core 与插件安全加固**：
+  - `core/plugin-api.js`：收紧插件 SQL 沙箱校验，堵住逗号连接、`USING`、`WITH ... INSERT`、`PRAGMA main.*` 及大小写 `as` 绕过，并避免 `rewrite()` 改写字符串字面量或注释。
+  - `core/http-server.js`、`core/safe-mode.js`、`core/storage.js`、`core/domains/world-store.js`、`core/event-pipeline.js`、`core/tools/notifications.js`、`core/ws-manager.js`、`start-monitor.js`、`vrchat-api.js`：为未配置 token 的状态变更请求增加浏览器 CSRF 防护（`Sec-Fetch-Site` / `Origin` 校验）、修复 `/health` 的 `uptime` 解析（兼容字符串/数值 `serverState.started` 避免返回 `null`）、修复 `groups.resolve` 缓存未命中空指针、JSON-RPC 缺失 `params` 异常、`_rawRequest` 丢弃 `url.search` 与 GET 错误 `Content-Type`、WS 断连冷却与 `saveCookieToFile` 目录权限边界、`run(sql, null)` 防御及 `backfillWorldKbInfo` 空行保护；将 `delete_friend_reminder` 纳入 `DESTRUCTIVE_TOOLS`；`vrchat-api.js` 缓存 `timeoutMs` 保持超时错误日志与定时器一致。
+  - `core/dashboard-services.js`：补齐 `iconTimelineCache` 的 `coverFrom` 与 `deepIconHistory` 深度翻页头像历史回填（对齐上游修复）。
+  - `plugins/official/social-insights/index.js`、`plugins/official/groups/index.js`、`plugins/official/media/index.js`：修复好友收藏读取链路（改读 `/favorites?type=friend`），补齐路径参数 `encodeURIComponent` 编码。
+- **Web Dashboard 服务端加固**：
+  - `server/http.js`：`readJsonBody` 改为 `Buffer[]` 拼接避免多字节 UTF-8 截断，超限/断连立即 reject；`sendHtml` 正确解析 `Accept-Encoding` `q` 权重；`sendJson` 补齐 `Vary: Accept-Encoding`。
+  - `server/state.js`、`index.js`、`routes/favorites.js`、`routes/avatars.js`、`routes/social.js`：导出 `isCacheablePayload` 与 `invalidateCachePrefix`，阻止错误响应/空 `me` 写入持久化 SWR 缓存；按 `limit` 拆分 `favoriteWorlds`/`favoriteAvatars`/`avatars`/`prints`/`gallery` 缓存键；修复 `invite-response` 双重序列化；上传路由放宽 `readJsonBody` 至 22 MB 并使用 `randomUUID()` + `0o600`；为 `singleflight` 增加超时清理与损坏缓存行自愈；写操作后精准失效关联缓存。
+  - `server/routes/image-proxy.js`：强制 `https:`、手动跟随最多 3 跳并逐跳校验白名单域名、响应体上限 10 MB、仅放行 `image/{png,jpeg,gif,webp}` 且全响应附带 `X-Content-Type-Options: nosniff`；内存缓存上限 32 MB 并动态遵循 `VRC_MONITOR_DIR`；负缓存拆分为 `404/410` 60s（`public, max-age=60`）与瞬时 `429/5xx`/超时 5s（`no-store`）。
+- **Web Dashboard 前端修复与 Edge 复审闭环**：
+  - 统一 `safeHttpUrl` 外链校验、调整 `RightBar` 展示细节、补齐 `KeepAlive` 与视图筛选/竞态防护、修复 `WeeklyReportView` 拼写（`VRChat`/`worldsVisited`）与 KPI 单行防折行（同步覆盖 `ChartsView`）。
+  - 修复移动端 `announcements` 长群名截断、`players` 徽章避让、`GroupDialog` 标题与 banner 分离、`.ui-seg` 按内容收缩、`tracked` 消除嵌套滚动与抽屉文本域行数、PrimeVue 日历中文本地化、`prints`/`booth`/`friends` 布局细节。
+  - 修复 `style.css` 移动端 `content-visibility` 级联覆盖导致 `avatars` 滚动高度跳动、`App.vue` `.to-top` 被 `.ui-btn--sm` `max-height: 32px` 压扁为椭圆，以及 `utils.js` `isPrivateInstance` 对纯值 `'private'`（大小写不敏感）的漏判。
+- **测试与验证**：新增 `test/audit-core-security.test.mjs`、`test/audit-web-server.test.mjs`，更新 `test/image-proxy-resilience.test.mjs`、`test/rate-limiter-timeout.test.mjs`、`test/location-labels-pure.test.mjs` 等；UI 单测/构建、全量后端单测、`check-deident.mjs`、`check-doc-drift.py --json`、独立套件与无头 Edge 11 项视觉/几何复审全部通过。

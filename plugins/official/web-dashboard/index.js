@@ -1,13 +1,27 @@
+import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseLimit, readJsonBody, sendHtml, sendJson } from './server/http.js';
-import { CACHE_TTLS, attachPersistentCache, createDashboardState, getCached, getStale, persistGet, persistSet, setBoundedMap, setCached, singleflight } from './server/state.js';
+import {
+  CACHE_TTLS,
+  attachPersistentCache,
+  createDashboardState,
+  getCached,
+  getStale,
+  invalidateCachePrefix,
+  isCacheablePayload,
+  persistGet,
+  persistSet,
+  setBoundedMap,
+  setCached,
+  singleflight,
+} from './server/state.js';
 import { safeModeBlockIrreversible } from './server/safe-mode.js';
 import { registerSearchRoutes, userSearchSub } from './server/routes/search.js';
 import { readLoggerEntries, loggerFileInfo } from './server/logger-file.js';
 import { registerFavoriteRoutes } from './server/routes/favorites.js';
-import { registerAvatarRoutes, loadMe, loadAvatarName } from './server/routes/avatars.js';
+import { registerAvatarRoutes, loadMe, loadAvatarName, clearMeCache } from './server/routes/avatars.js';
 import { registerSocialRoutes } from './server/routes/social.js';
 import { registerImageProxyRoutes } from './server/routes/image-proxy.js';
 
@@ -117,6 +131,7 @@ export default function register(api) {
   attachPersistentCache(dashboardState, api);
   const { homeFavorites: homeFavCache } = dashboardState;
   const HOME_FAV_TTL = CACHE_TTLS.homeFavorites;
+  const logSwrErr = (label, err) => api?.log?.(`[dashboard] SWR ${label} 刷新失败: ${err?.message || err}`);
   let disposed = false;
   const sseClients = new Set();
 
@@ -160,7 +175,10 @@ export default function register(api) {
         if (hit) return sendJson(res, hit);
         const payload = await singleflight(dashboardState, 'playerList', async () => {
           const me = await api.vrchat.fetch('/auth/user').catch(() => null);
-          const myLoc = (me && me.location) || '';
+          if (!me) {
+            return { inInstance: false, location: 'offline', error: 'auth-unavailable' };
+          }
+          const myLoc = me.location || '';
           if (!myLoc || myLoc === 'offline' || !myLoc.includes(':')) {
             return setCached(dashboardState, 'playerList', { inInstance: false, location: myLoc || 'offline' });
           }
@@ -345,12 +363,13 @@ export default function register(api) {
         const fav = (ov && ov.mode === 'overview' && ov.groups && ov.groups.length)
           ? await api.tools.call('get_favorite_friends_locations', { groupName: ov.groups[0].groupName }).catch(() => ov)
           : ov;
-        return setCached(dashboardState, 'homeFavorites', fav);
+        if (isCacheablePayload(fav)) setCached(dashboardState, 'homeFavorites', fav);
+        return fav;
       });
       if (now - homeFavCache.at < HOME_FAV_TTL && homeFavCache.data) {
         favoriteFriends = homeFavCache.data;
       } else if (homeFavCache.data) {
-        refreshHomeFav().catch(() => {});
+        refreshHomeFav().catch((err) => logSwrErr('homeFavorites', err));
         favoriteFriends = homeFavCache.data;
       } else {
         try {
@@ -590,13 +609,14 @@ export default function register(api) {
         const cached = persistGet(dashboardState, ck);
         const refresh = () => singleflight(dashboardState, ck, async () => {
           const r = await api.tools.call('get_weekly_report', { days });
-          return persistSet(dashboardState, ck, r);
+          if (isCacheablePayload(r)) persistSet(dashboardState, ck, r);
+          return r;
         });
         if (cached && Date.now() - cached.at < CACHE_TTLS.weeklyReport) {
           return sendJson(res, cached.data);
         }
         if (cached && cached.data) {
-          refresh().catch(() => {});
+          refresh().catch((err) => logSwrErr(ck, err));
           return sendJson(res, cached.data);
         }
         sendJson(res, await refresh());
@@ -651,7 +671,7 @@ export default function register(api) {
     handler: async (_req, res) => {
       try {
         // 抓取较慢（Nitter/浏览器通道），fire-and-forget 立即返回，前端稍后刷新
-        api.tools.call('x_scan_creators', {}).catch(() => {});
+        api.tools.call('x_scan_creators', {}).catch((err) => logSwrErr('x_scan_creators', err));
         sendJson(res, { ok: true, started: true });
       } catch (e) {
         sendJson(res, { error: String(e.message || e) });
@@ -684,16 +704,16 @@ export default function register(api) {
       const path = await import('node:path');
       let tmpPath = '';
       try {
-        const body = await readJsonBody(req);
+        const body = await readJsonBody(req, { maxBytes: 22 * 1024 * 1024 });
         const data = String((body && body.data) || '');
         if (!data || data.length < 100) return sendJson(res, { ok: false, error: 'bad-params: 缺少图片数据' });
         const base64 = data.includes(',') ? data.split(',')[1] : data;
         const buf = Buffer.from(base64, 'base64');
         if (buf.length < 100 || buf.length > 15 * 1024 * 1024) return sendJson(res, { ok: false, error: 'bad-params: 图片大小需在 100B-15MB' });
-        tmpPath = path.join(os.tmpdir(), 'dash_gal_' + Date.now() + '.png');
-        fs.writeFileSync(tmpPath, buf);
+        tmpPath = path.join(os.tmpdir(), `dash_gal_${randomUUID()}.png`);
+        fs.writeFileSync(tmpPath, buf, { mode: 0o600 });
         const r = await api.tools.call('upload_gallery_image', { imagePath: tmpPath });
-        try { setCached(dashboardState, 'gallery', null, 0); } catch {}
+        try { invalidateCachePrefix(dashboardState, 'gallery'); } catch {}
         sendJson(res, r);
       } catch (e) {
         sendJson(res, { ok: false, error: String(e.message || e) });
@@ -714,7 +734,7 @@ export default function register(api) {
         if (!fileId.startsWith('file_')) return sendJson(res, { ok: false, error: 'bad-params: 需要 file_ 开头的 fileId' });
         if (await safeModeBlockIrreversible(api, res, '删除画廊图片')) return;
         const r = await api.tools.call('remove_gallery_image', { fileId, confirm: true });
-        try { setCached(dashboardState, 'gallery', null, 0); } catch {}
+        try { invalidateCachePrefix(dashboardState, 'gallery'); } catch {}
         sendJson(res, r);
       } catch (e) {
         sendJson(res, { ok: false, error: String(e.message || e) });
@@ -730,16 +750,17 @@ export default function register(api) {
       try {
         const url = new URL(req.url, 'http://localhost');
         const limit = parseLimit(url.searchParams.get('limit') || 100, 100, 100);
-        const hit = getCached(dashboardState, 'gallery');
-        if (hit) return sendJson(res, hit);
-        const refresh = () => singleflight(dashboardState, 'gallery', async () => {
+        const ck = `gallery:${limit}`;
+        const hit = persistGet(dashboardState, ck);
+        if (hit && hit.data && Date.now() - hit.at < CACHE_TTLS.gallery) return sendJson(res, hit.data);
+        const refresh = () => singleflight(dashboardState, ck, async () => {
           const r = await api.tools.call('get_gallery_images', { limit });
-          return setCached(dashboardState, 'gallery', r);
+          if (isCacheablePayload(r)) persistSet(dashboardState, ck, r);
+          return r;
         });
-        const stale = getStale(dashboardState, 'gallery');
-        if (stale) {
-          refresh().catch(() => {});
-          return sendJson(res, stale);
+        if (hit && hit.data) {
+          refresh().catch((err) => logSwrErr(ck, err));
+          return sendJson(res, hit.data);
         }
         sendJson(res, await refresh());
       } catch (e) {
@@ -828,6 +849,10 @@ export default function register(api) {
         const avatarId = String((body && body.avatarId) || '').trim();
         if (!avatarId.startsWith('avtr_')) return sendJson(res, { ok: false, error: 'bad-params: 需要 avtr_ 开头的 avatarId' });
         const r = await api.vrchat.fetch(`/avatars/${encodeURIComponent(avatarId)}/select`, { method: 'PUT' });
+        if (r) {
+          try { invalidateCachePrefix(dashboardState, 'avatars'); } catch {}
+          clearMeCache();
+        }
         sendJson(res, { ok: !!r, avatarId });
       } catch (e) {
         sendJson(res, { ok: false, error: String(e.message || e) });
@@ -851,7 +876,7 @@ export default function register(api) {
             body: { type: 'avatar', favoriteId: avatarId, tags: ['avatars1'] },
           });
           if (r) {
-            try { setCached(dashboardState, 'favoriteAvatars', null, 0); setCached(dashboardState, 'avatars', null, 0); } catch {}
+            try { invalidateCachePrefix(dashboardState, 'favoriteAvatars'); invalidateCachePrefix(dashboardState, 'avatars'); } catch {}
           }
           sendJson(res, { ok: !!r, avatarId, favorite: true });
         } else {
@@ -862,7 +887,7 @@ export default function register(api) {
           const hit = (Array.isArray(favs) ? favs : []).find((f) => f.favoriteId === avatarId);
           if (!hit) return sendJson(res, { ok: true, avatarId, favorite: false, already: true });
           await api.vrchat.fetch('/favorites/' + encodeURIComponent(hit.id), { method: 'DELETE' });
-          try { setCached(dashboardState, 'favoriteAvatars', null, 0); setCached(dashboardState, 'avatars', null, 0); } catch {}
+          try { invalidateCachePrefix(dashboardState, 'favoriteAvatars'); invalidateCachePrefix(dashboardState, 'avatars'); } catch {}
           sendJson(res, { ok: true, avatarId, favorite: false });
         }
       } catch (e) {
@@ -881,17 +906,17 @@ export default function register(api) {
       const path = await import('node:path');
       let tmpPath = '';
       try {
-        const body = await readJsonBody(req);
+        const body = await readJsonBody(req, { maxBytes: 22 * 1024 * 1024 });
         const data = String((body && body.data) || '');
         const note = String((body && body.note) || '').slice(0, 200);
         if (!data || data.length < 100) return sendJson(res, { ok: false, error: 'bad-params: 缺少图片数据' });
         const base64 = data.includes(',') ? data.split(',')[1] : data;
         const buf = Buffer.from(base64, 'base64');
         if (buf.length < 100 || buf.length > 15 * 1024 * 1024) return sendJson(res, { ok: false, error: 'bad-params: 图片大小需在 100B-15MB' });
-        tmpPath = path.join(os.tmpdir(), 'dash_upload_' + Date.now() + '.png');
-        fs.writeFileSync(tmpPath, buf);
+        tmpPath = path.join(os.tmpdir(), `dash_upload_${randomUUID()}.png`);
+        fs.writeFileSync(tmpPath, buf, { mode: 0o600 });
         const r = await api.tools.call('upload_print', { imagePath: tmpPath, note });
-        try { setCached(dashboardState, 'prints', null, 0); } catch {}
+        try { invalidateCachePrefix(dashboardState, 'prints'); } catch {}
         sendJson(res, r);
       } catch (e) {
         sendJson(res, { ok: false, error: String(e.message || e) });
@@ -912,7 +937,7 @@ export default function register(api) {
         if (!printId.startsWith('prnt_')) return sendJson(res, { ok: false, error: 'bad-params: 需要 prnt_ 开头的 printId' });
         if (await safeModeBlockIrreversible(api, res, '删除照片')) return;
         const r = await api.tools.call('remove_print', { printId, confirm: true });
-        try { setCached(dashboardState, 'prints', null, 0); } catch {}
+        try { invalidateCachePrefix(dashboardState, 'prints'); } catch {}
         sendJson(res, r);
       } catch (e) {
         sendJson(res, { ok: false, error: String(e.message || e) });
@@ -928,16 +953,17 @@ export default function register(api) {
       try {
         const url = new URL(req.url, 'http://localhost');
         const limit = parseLimit(url.searchParams.get('limit') || 100, 100, 100);
-        const hit = getCached(dashboardState, 'prints');
-        if (hit) return sendJson(res, hit);
-        const refresh = () => singleflight(dashboardState, 'prints', async () => {
+        const ck = `prints:${limit}`;
+        const hit = persistGet(dashboardState, ck);
+        if (hit && hit.data && Date.now() - hit.at < CACHE_TTLS.prints) return sendJson(res, hit.data);
+        const refresh = () => singleflight(dashboardState, ck, async () => {
           const r = await api.tools.call('get_prints', { limit });
-          return setCached(dashboardState, 'prints', r);
+          if (isCacheablePayload(r)) persistSet(dashboardState, ck, r);
+          return r;
         });
-        const stale = getStale(dashboardState, 'prints');
-        if (stale) {
-          refresh().catch(() => {});
-          return sendJson(res, stale);
+        if (hit && hit.data) {
+          refresh().catch((err) => logSwrErr(ck, err));
+          return sendJson(res, hit.data);
         }
         sendJson(res, await refresh());
       } catch (e) {
@@ -980,13 +1006,14 @@ export default function register(api) {
         const cached = persistGet(dashboardState, ck);
         const refresh = () => singleflight(dashboardState, ck, async () => {
           const r = await api.tools.call('recommend_worlds', { theme, limit: 10, detail: true });
-          return persistSet(dashboardState, ck, r);
+          if (isCacheablePayload(r)) persistSet(dashboardState, ck, r);
+          return r;
         });
         if (cached && Date.now() - cached.at < CACHE_TTLS.recommendWorlds) {
           return sendJson(res, cached.data);
         }
         if (cached && cached.data) {
-          refresh().catch(() => {});
+          refresh().catch((err) => logSwrErr(ck, err));
           return sendJson(res, cached.data);
         }
         sendJson(res, await refresh());
@@ -1007,6 +1034,7 @@ export default function register(api) {
         const rating = Number(body && body.rating);
         if (!worldId || ![1, -1, 0].includes(rating)) return sendJson(res, { error: 'bad-params: 需要 worldId 与 rating(1|-1|0)' });
         const r = await api.tools.call('rate_world', { worldId, rating });
+        if (isCacheablePayload(r)) invalidateCachePrefix(dashboardState, 'recommend');
         sendJson(res, r);
       } catch (e) {
         sendJson(res, { error: String(e.message || e) });
@@ -1022,6 +1050,7 @@ export default function register(api) {
         const worldId = (body && body.worldId) || '';
         if (!worldId || !worldId.startsWith('wrld_')) return sendJson(res, { error: 'bad-params: 需要 worldId' });
         const r = await api.tools.call('mark_world_visited', { worldId });
+        if (isCacheablePayload(r)) invalidateCachePrefix(dashboardState, 'recommend');
         sendJson(res, r);
       } catch (e) {
         sendJson(res, { error: String(e.message || e) });
@@ -1044,11 +1073,12 @@ export default function register(api) {
           for (const g of groups) {
             if (g.iconUrl) g.iconUrl = imgProxyInline(g.iconUrl);
           }
-          return setCached(dashboardState, 'myGroups', r);
+          if (isCacheablePayload(r)) setCached(dashboardState, 'myGroups', r);
+          return r;
         });
         const stale = getStale(dashboardState, 'myGroups');
         if (stale) {
-          refresh().catch(() => {});
+          refresh().catch((err) => logSwrErr('myGroups', err));
           return sendJson(res, stale);
         }
         sendJson(res, await refresh());
@@ -1068,6 +1098,7 @@ export default function register(api) {
         if (cached) return sendJson(res, cached);
         const refresh = () => singleflight(dashboardState, 'groupInvites', async () => {
           const r = await api.tools.call('get_group_invites', {});
+          if (!isCacheablePayload(r)) return r;
           const data = { invites: (r && r.invites) || [], total: (r && r.total) || 0 };
           for (const g of data.invites) {
             if (g.iconUrl) g.iconUrl = imgProxyInline(g.iconUrl);
@@ -1076,7 +1107,7 @@ export default function register(api) {
         });
         const stale = getStale(dashboardState, 'groupInvites');
         if (stale) {
-          refresh().catch(() => {});
+          refresh().catch((err) => logSwrErr('groupInvites', err));
           return sendJson(res, stale);
         }
         sendJson(res, await refresh());
@@ -1273,6 +1304,7 @@ export default function register(api) {
         const act = actions[body.action];
         if (!id || !act) { sendJson(res, { error: 'bad-params' }); return; }
         await api.tools.call(act[0], act[1]);
+        try { setCached(dashboardState, 'notifications', null, 0); } catch {}
         sendJson(res, { ok: true });
       } catch (e) {
         sendJson(res, { error: String(e.message || e) });

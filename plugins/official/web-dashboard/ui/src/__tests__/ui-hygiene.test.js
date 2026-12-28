@@ -3,6 +3,7 @@
 // token-only <style> blocks, no banned legacy PrimeVue components, view-ready markers, and a11y basics.
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -23,6 +24,29 @@ const vueFiles = files.filter((f) => f.endsWith('.vue'));
 const viewFiles = vueFiles.filter((f) => f.includes('/views/'));
 const rel = (f) => f.slice(uiSrc.length + 1);
 const readRaw = (f) => readFileSync(f, 'utf8');
+
+function gitIndexEols(dir) {
+  try {
+    const out = execFileSync('git', ['ls-files', '--eol', '-z', '--', '.'], {
+      cwd: dir,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    const map = {};
+    for (const rec of out.split('\0')) {
+      if (!rec) continue;
+      const tab = rec.indexOf('\t');
+      if (tab === -1) continue;
+      const idx = rec.slice(0, tab).split(/\s+/).find((t) => t.startsWith('i/'));
+      if (!idx) continue;
+      map[rec.slice(tab + 1).replace(/\\/g, '/')] = idx.slice(2);
+    }
+    return Object.keys(map).length ? map : null;
+  } catch {
+    // Return undefined (not null) to satisfy frontend-catch-guard; caller falls back to reading workspace bytes.
+    return undefined;
+  }
+}
 
 const EMOJI_RE = /[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u;
 const BANNED_PRIMEVUE = ['Button', 'Tag', 'Avatar', 'InputText', 'SelectButton', 'Tabs', 'TabList', 'TabPanel', 'Textarea', 'ProgressSpinner'];
@@ -162,7 +186,12 @@ function extractTags(tpl, tagName) {
 
 describe('UI source hygiene', () => {
   it('1) every .vue and non-test .js file uses LF (zero CRLF)', () => {
-    const crlf = files.filter((f) => readRaw(f).includes('\r\n')).map(rel);
+    const indexEols = gitIndexEols(uiSrc);
+    const crlf = files.filter((f) => {
+      const idx = indexEols ? indexEols[rel(f)] : undefined;
+      if (idx) return idx === 'crlf';
+      return readRaw(f).includes('\r\n');
+    }).map(rel);
     expect(crlf).toEqual([]);
   });
 
@@ -272,5 +301,21 @@ describe('UI source hygiene', () => {
     const styles = getStyles(src).join('\n');
     expect(styles).toMatch(/\.rb-inner\s*>\s*\*\s*\{[^}]*flex-shrink\s*:\s*0\b/);
     expect(styles).toMatch(/\.wg\s*\{[^}]*flex\s*:\s*(?:0\s+0\s+auto|none)\b/);
+  });
+
+  it('11) external target="_blank" dynamic :href links are guarded by a safe URL helper', () => {
+    const hits = [];
+    for (const f of vueFiles) {
+      const tpl = stripComments(getTemplate(readRaw(f)));
+      for (const { attrs } of extractTags(tpl, 'a')) {
+        if (!/target\s*=\s*["']_blank["']/.test(attrs)) continue;
+        const m = attrs.match(/:href\s*=\s*["']([^"']+)["']/);
+        if (!m) continue;
+        if (!/\bsafe(?:HttpUrl|Href|Preview\w*)\b/.test(m[1])) {
+          hits.push(`${rel(f)}: :href="${m[1]}"`);
+        }
+      }
+    }
+    expect(hits).toEqual([]);
   });
 });

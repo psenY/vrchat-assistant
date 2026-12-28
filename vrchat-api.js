@@ -159,34 +159,34 @@ export class VrchatApiClient {
 
   saveCookieToFile(cookiePath) {
     this._cookiePath = cookiePath || this._cookiePath;
-    if (this._cookiePath) {
-      // ★ 2026-12-07：写认证 cookie 必须 0600，父目录必须 0700（DEVELOPMENT.md §4.x）。
-      //   authCookie 是 VRChat 的有效登录凭据（拿着它就能冒充账号），
-      //   禁止在 catch 里退回不带 mode 的 writeFileSync；落盘后回读 stat 校验并用 logger 告警。
-      const dir = dirname(this._cookiePath);
+    if (!this._cookiePath) return;
+    const dir = dirname(this._cookiePath);
+    if (dir && dir !== '.' && dir !== dirname(dir)) {
       try {
         mkdirSync(dir, { recursive: true, mode: 0o700 });
         chmodSync(dir, 0o700);
       } catch (dirErr) {
         log.warn(`[auth] cookie 目录权限未能收紧到 700（${dirErr.message}）：${dir}`);
       }
+    }
+    try {
+      writeFileSync(this._cookiePath, this.authCookie, { mode: 0o600 });
+      chmodSync(this._cookiePath, 0o600);
+    } catch (err) {
+      log.warn(`[auth] cookie 文件写入或收紧权限失败（${err.message}）：${this._cookiePath}`);
+      return;
+    }
+    if (process.platform !== 'win32') {
       try {
-        writeFileSync(this._cookiePath, this.authCookie, { mode: 0o600 });
-        chmodSync(this._cookiePath, 0o600);
-      } catch (e) {
-        log.warn(`[auth] cookie 文件写入或收紧权限失败（${e.message}）：${this._cookiePath}`);
-      }
-      // 无论是否报错，落盘后都回读真实权限；不达标就通过 logger 明确告警（Windows NTFS 不暴露 POSIX 权限位，跳过）
-      if (process.platform !== 'win32') {
-        try {
-          const m = statSync(this._cookiePath).mode & 0o777;
-          if (m & 0o077) {
-            log.warn(
-              `[auth] cookie 文件权限仍为 ${m.toString(8)}，未能收紧到 600：${this._cookiePath}`
-              + '（该文件里是有效登录凭据，请手动 chmod）'
-            );
-          }
-        } catch { /* stat 失败（例如文件尚未成功创建）跳过 */ }
+        const mode = statSync(this._cookiePath).mode & 0o777;
+        if (mode & 0o077) {
+          log.warn(
+            `[auth] cookie 文件权限仍为 ${mode.toString(8).padStart(3, '0')}，未能收紧到 600：${this._cookiePath}`
+            + '（该文件里是有效登录凭据，请手动 chmod）'
+          );
+        }
+      } catch (err) {
+        log.warn(`[auth] 检查 cookie 文件权限失败（${err.message}）：${this._cookiePath}`);
       }
     }
   }
@@ -468,8 +468,9 @@ export class VrchatApiClient {
       // [警告] 注：Node req.setTimeout 是「socket 空闲超时」(idle timeout)——仅在 socket 无任何
       //    活动时触发；「持续小流量但永不 end」的响应不会被它覆盖（由 rateLimiter 的
       //    任务级超时兜底，见 core/rate-limiter.js）。
-      req.setTimeout(requestTimeoutMs(), () => {
-        req.destroy(new Error(`VRChat API 请求超时 (${requestTimeoutMs()}ms): ${method} ${path}`));
+      const timeoutMs = requestTimeoutMs();
+      req.setTimeout(timeoutMs, () => {
+        req.destroy(new Error(`VRChat API 请求超时 (${timeoutMs}ms): ${method} ${path}`));
       });
 
       req.on('error', reject);
@@ -620,8 +621,9 @@ export class VrchatApiClient {
       // [警告] 注：Node req.setTimeout 是「socket 空闲超时」(idle timeout)——仅在 socket 无任何
       //    活动时触发；「持续小流量但永不 end」的响应不会被它覆盖（由 rateLimiter 的
       //    任务级超时兜底，见 core/rate-limiter.js）。
-      req.setTimeout(requestTimeoutMs(), () => {
-        req.destroy(new Error(`VRChat API 请求超时 (${requestTimeoutMs()}ms): ${method} ${path}`));
+      const timeoutMs = requestTimeoutMs();
+      req.setTimeout(timeoutMs, () => {
+        req.destroy(new Error(`VRChat API 请求超时 (${timeoutMs}ms): ${method} ${path}`));
       });
 
       req.on('error', reject);
@@ -646,11 +648,11 @@ export class VrchatApiClient {
       const url = new URL(apiBase() + path);
       const lib = pickRequestLib(url);
       const options = {
-        hostname: url.hostname, port: url.port || undefined, path: url.pathname, method,
+        hostname: url.hostname, port: url.port || undefined, path: url.pathname + url.search, method,
         headers: {
           'User-Agent': 'VRCX-0-Actions-MCP/1.0',
-          'Content-Type': 'application/json',
           'Accept': 'application/json',
+          ...(body ? { 'Content-Type': 'application/json' } : {}),
           ...(cookieStr ? { 'Cookie': cookieStr } : {}),
         },
       };
@@ -664,8 +666,9 @@ export class VrchatApiClient {
       // [警告] 注：Node req.setTimeout 是「socket 空闲超时」(idle timeout)——仅在 socket 无任何
       //    活动时触发；「持续小流量但永不 end」的响应不会被它覆盖（由 rateLimiter 的
       //    任务级超时兜底，见 core/rate-limiter.js）。
-      req.setTimeout(requestTimeoutMs(), () => {
-        req.destroy(new Error(`VRChat API 请求超时 (${requestTimeoutMs()}ms): ${method} ${path}`));
+      const timeoutMs = requestTimeoutMs();
+      req.setTimeout(timeoutMs, () => {
+        req.destroy(new Error(`VRChat API 请求超时 (${timeoutMs}ms): ${method} ${path}`));
       });
 
       req.on('error', reject);
@@ -1041,8 +1044,9 @@ export class VrchatApiClient {
       // [警告] 注：Node req.setTimeout 是「socket 空闲超时」(idle timeout)——仅在 socket 无任何
       //    活动时触发；「持续小流量但永不 end」的响应不会被它覆盖（由 rateLimiter 的
       //    任务级超时兜底，见 core/rate-limiter.js）。
-      req.setTimeout(requestTimeoutMs(), () => {
-        req.destroy(new Error(`VRChat API 请求超时 (${requestTimeoutMs()}ms): ${method} ${path}`));
+      const timeoutMs = requestTimeoutMs();
+      req.setTimeout(timeoutMs, () => {
+        req.destroy(new Error(`VRChat API 请求超时 (${timeoutMs}ms): ${method} ${path}`));
       });
 
       req.on('error', reject);
@@ -1122,8 +1126,9 @@ export class VrchatApiClient {
       // [警告] 注：Node req.setTimeout 是「socket 空闲超时」(idle timeout)——仅在 socket 无任何
       //    活动时触发；「持续小流量但永不 end」的响应不会被它覆盖（由 rateLimiter 的
       //    任务级超时兜底，见 core/rate-limiter.js）。
-      req.setTimeout(requestTimeoutMs(), () => {
-        req.destroy(new Error(`VRChat API 下载超时 (${requestTimeoutMs()}ms): ${url}`));
+      const timeoutMs = requestTimeoutMs();
+      req.setTimeout(timeoutMs, () => {
+        req.destroy(new Error(`VRChat API 下载超时 (${timeoutMs}ms): ${url}`));
       });
 
       req.on('error', reject);

@@ -1,7 +1,17 @@
 import { parseLimit, readJsonBody, sendJson } from '../http.js';
-import { CACHE_TTLS, getCached, persistGet, persistSet, setBoundedMap, setCached, singleflight } from '../state.js';
+import {
+  CACHE_TTLS,
+  getCached,
+  isCacheablePayload,
+  persistGet,
+  persistSet,
+  setBoundedMap,
+  setCached,
+  singleflight,
+} from '../state.js';
 
 export function registerSocialRoutes(api, dashboardState) {
+  const logSwrErr = (label, err) => api?.log?.(`[dashboard] SWR ${label} 刷新失败: ${err?.message || err}`);
   // groups 缓存（VRChat API 限流，用户群组少变：10 分钟 + stale-while-revalidate，对齐 VRCX 本地库思路）
   const groupsCache = new Map();
   const GROUPS_TTL = 10 * 60_000;
@@ -19,13 +29,14 @@ export function registerSocialRoutes(api, dashboardState) {
       const cached = persistGet(dashboardState, ck);
       const refresh = () => singleflight(dashboardState, ck, async () => {
         const r = await api.tools.call('get_recent_cooplay', { days, limit });
-        return persistSet(dashboardState, ck, r);
+        if (isCacheablePayload(r)) persistSet(dashboardState, ck, r);
+        return r;
       });
       if (cached && Date.now() - cached.at < CACHE_TTLS.coPlay) {
         return sendJson(res, cached.data);
       }
       if (cached && cached.data) {
-        refresh().catch(() => {});
+        refresh().catch((err) => logSwrErr(ck, err));
         return sendJson(res, cached.data);
       }
       try {
@@ -94,7 +105,9 @@ export function registerSocialRoutes(api, dashboardState) {
       if (c) {
         // 过期有旧数据：先返回秒开，后台刷新
         sendJson(res, c.data);
-        api.tools.call('get_user_groups', { userId, withDetails: false }).then((d) => setBoundedMap(groupsCache, userId, { at: Date.now(), data: d }, GROUPS_CACHE_MAX, GROUPS_TTL)).catch(() => {});
+        api.tools.call('get_user_groups', { userId, withDetails: false })
+          .then((d) => setBoundedMap(groupsCache, userId, { at: Date.now(), data: d }, GROUPS_CACHE_MAX, GROUPS_TTL))
+          .catch((err) => logSwrErr(`groups(${userId})`, err));
         return;
       }
       try {
@@ -156,17 +169,33 @@ export function registerSocialRoutes(api, dashboardState) {
         notifications,
         history: history.status === 'fulfilled' ? history.value : [],
       };
-      if (isDefaultQuery) setCached(dashboardState, 'notifications', payload);
+      if (isDefaultQuery && isCacheablePayload(payload)) setCached(dashboardState, 'notifications', payload);
       sendJson(res, payload);
     },
   });
+
+  const NOTIF_COUNT_TTL = 30_000;
+  // 软过期：超过 TTL 但有旧值时**先回旧值**，后台刷新（stale-while-revalidate）。
+  // 硬过期：超过 10 分钟才认为旧值不可用（必须先拿新的）。
+  // 依据：冷请求实测 3.87s（VRChat 限流队列）；导航徽标显示一个刚过期几秒的数字
+  // 远好于让首屏或轮询卡 3.87s。
+  const NOTIF_COUNT_HARD_TTL = 600_000;
+  let notifCountCache = { at: 0, data: null };
+  let notifRefreshing = null;   // 2026-11-17 第 114 轮：存 Promise 而不是 boolean
+  let lastNotifError = '';
+  const invalidateNotifications = () => {
+    try { setCached(dashboardState, 'notifications', null, 0); } catch {}
+    notifCountCache = { at: 0, data: null };
+  };
 
   api.http.registerRoute({
     method: 'POST',
     path: '/api/dashboard/notifications/see',
     handler: async (req, res) => {
       const body = await readJsonBody(req);
-      sendJson(res, await api.tools.call('see_notification', { notificationId: body.notificationId }));
+      const r = await api.tools.call('see_notification', { notificationId: body.notificationId });
+      if (isCacheablePayload(r)) invalidateNotifications();
+      sendJson(res, r);
     },
   });
 
@@ -182,6 +211,7 @@ export function registerSocialRoutes(api, dashboardState) {
         for (const n of list) {
           try { await api.tools.call('see_notification', { notificationId: n.id }); seen++; } catch { /* 单条失败继续 */ }
         }
+        invalidateNotifications();
         sendJson(res, { ok: true, seen, total: list.length });
       } catch (e) {
         sendJson(res, { ok: false, error: String(e.message || e) });
@@ -189,19 +219,6 @@ export function registerSocialRoutes(api, dashboardState) {
     },
   });
 
-  // 2026-11-17 第 107 轮：加 30s 内存缓存。
-  // 实测这条端点耗时 1.2s / 1.7s / 3.3s（三次递增，走 VRChat 限流队列），
-  // 而它被三处调用（store 首屏、导航徽标轮询、useNotif），每次都实时打 VRChat API。
-  // 导航徽标不需要秒级准确 —— 30s 缓存足以，且能显著降低首屏排队压力。
-  const NOTIF_COUNT_TTL = 30_000;
-  // 软过期：超过 TTL 但有旧值时**先回旧值**，后台刷新（stale-while-revalidate）。
-  // 硬过期：超过 10 分钟才认为旧值不可用（必须先拿新的）。
-  // 依据：冷请求实测 3.87s（VRChat 限流队列）；导航徽标显示一个刚过期几秒的数字
-  // 远好于让首屏或轮询卡 3.87s。
-  const NOTIF_COUNT_HARD_TTL = 600_000;
-  let notifCountCache = { at: 0, data: null };
-  let notifRefreshing = null;   // 2026-11-17 第 114 轮：存 Promise 而不是 boolean
-  let lastNotifError = '';
   // 为什么改：原来 `if (notifRefreshing) return;` 会让**硬过期路径**的 `await` 立即返回
   // （另一个请求正在刷新时），随后 `sendJson(notifCountCache.data)` 发的是 >10 分钟的陈旧值 ——
   // 而硬过期路径的语义是「必须等新的」。改为存 Promise，后来的调用等同一个 Promise。
@@ -213,8 +230,10 @@ export function registerSocialRoutes(api, dashboardState) {
         const list = (Array.isArray(r) ? r : []).filter((x) => !x.hidden && !x.seen);
         notifCountCache = { at: Date.now(), data: { count: list.length } };
         lastNotifError = '';
-      } catch (e) { lastNotifError = String((e && e.message) || e || 'fetch failed'); /* 后台失败保留旧值，记录错误供冷缓存报错 */ }
-      finally { notifRefreshing = null; }
+      } catch (e) {
+        lastNotifError = String((e && e.message) || e || 'fetch failed');
+        logSwrErr('notifCount', e);
+      } finally { notifRefreshing = null; }
     })();
     return notifRefreshing;
   };
@@ -255,6 +274,7 @@ export function registerSocialRoutes(api, dashboardState) {
           notificationId,
           confirm: confirmed === true,
         });
+        invalidateNotifications();
         sendJson(res, { ok: true, ...result });
       } catch (e) {
         sendJson(res, { ok: false, error: String(e.message || e) });
@@ -270,11 +290,11 @@ export function registerSocialRoutes(api, dashboardState) {
         const body = await readJsonBody(req);
         const { notificationId, accept } = body;
         if (!notificationId) return sendJson(res, { ok: false, error: '参数不完整' });
-        const r = await api.vrchat.fetch(`/invite/${encodeURIComponent(notificationId)}/response`, {
+        await api.vrchat.fetch(`/invite/${encodeURIComponent(notificationId)}/response`, {
           method: 'PUT',
-          body: JSON.stringify({ responseSlot: accept ? 0 : 1 }),
-          headers: { 'Content-Type': 'application/json' },
+          body: { responseSlot: accept ? 0 : 1 },
         });
+        invalidateNotifications();
         sendJson(res, { ok: true, accepted: !!accept });
       } catch (e) {
         sendJson(res, { ok: false, error: String(e.message || e) });
@@ -290,7 +310,8 @@ export function registerSocialRoutes(api, dashboardState) {
         const body = await readJsonBody(req);
         const groupId = (body && body.groupId) || '';
         if (!groupId || !groupId.startsWith('grp_')) return sendJson(res, { ok: false, error: '缺少群组 ID' });
-        const r = await api.vrchat.fetch(`/groups/${encodeURIComponent(groupId)}/join`, { method: 'POST' });
+        await api.vrchat.fetch(`/groups/${encodeURIComponent(groupId)}/join`, { method: 'POST' });
+        invalidateNotifications();
         sendJson(res, { ok: true, joined: true });
       } catch (e) {
         sendJson(res, { ok: false, error: String(e.message || e) });
@@ -306,7 +327,7 @@ export function registerSocialRoutes(api, dashboardState) {
       const userId = url.searchParams.get('userId') || '';
       if (!userId) return sendJson(res, {});
       try {
-        const user = await api.vrchat.fetch(`/users/${userId}`);
+        const user = await api.vrchat.fetch(`/users/${encodeURIComponent(userId)}`);
         // 简介真值来自 GET /profile/{id}（新版资料系统已把 bio 移出 user 对象，2026-10-07 实测）；
         // 取不到就留空、不阻塞资料返回（此前该字段恒空 ⇒ 资料弹窗简介永远空白）
         let bio = '';
